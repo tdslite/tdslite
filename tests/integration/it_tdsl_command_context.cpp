@@ -1116,12 +1116,17 @@ TEST_F(tds_command_ctx_it_fixture, request_too_large_query_is_not_executed) {
  * its length prefix was still sent).
  */
 TEST_F(tds_command_ctx_it_fixture, request_too_large_rpc_is_not_executed) {
-    const std::u16string big(k_asio_network_buffer_size / 2, u'x');
+    // Each parameter is a valid NVARCHAR(4000) (8000 bytes), but together
+    // they don't fit into the network buffer. (A single parameter larger
+    // than 8000 bytes is rejected earlier with invalid_parameter.)
+    const std::u16string big(4000, u'x');
+    static_assert(3 * 4000 * 2 > k_asio_network_buffer_size, "must exceed the network buffer");
     tdsl::detail::sql_parameter_nvarchar p0{};
     p0 = tdsl::wstring_view{big.data(), static_cast<tdsl::uint32_t>(big.size())};
-    tdsl::detail::sql_parameter_binding params [] = {p0};
+    tdsl::detail::sql_parameter_binding params [] = {p0, p0, p0};
 
-    const auto result = command_ctx.execute_rpc(tdsl::string_view{"SELECT LEN(@p0)"}, params);
+    const auto result = command_ctx.execute_rpc(
+        tdsl::string_view{"SELECT LEN(@p0) + LEN(@p1) + LEN(@p2)"}, params);
     ASSERT_FALSE(static_cast<bool>(result));
     EXPECT_EQ(tdsl::detail::e_rpc_error_code::request_too_large, result.error());
 
