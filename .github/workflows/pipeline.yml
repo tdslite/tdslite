@@ -73,8 +73,15 @@ jobs:
       credentials:
         username: ${{ github.actor }}
         password: ${{ secrets.github_token }}
-      options: --user root
+      # --privileged lets the step below change the (ephemeral) runner's
+      # kernel settings; vm.* sysctls are not namespaced.
+      options: --user root --privileged
     steps:
+      - name: Lower ASLR entropy for sanitizer builds
+        # Kernels >= 6.5 may default vm.mmap_rnd_bits to 32, which makes the
+        # ASan/LSan runtime of LLVM <= 17 (clang-16 preset) segfault randomly
+        # at startup/exit. 28 is the long-standing default and works with it.
+        run: sysctl -w vm.mmap_rnd_bits=28
       - name: Wait for 90 seconds until SQL server is online
         # We don't need any external tools since mssql docker
         # container already have sqlcmd available
