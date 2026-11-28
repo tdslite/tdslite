@@ -101,6 +101,45 @@ jobs:
           path: build
       - name: Test
         run: ctest --preset=${{ matrix.cmake_preset }} --parallel $(nproc) --output-junit ut_reports/all-tests.xml
+  AVR-Simulation:
+    # Runs the tdslite test firmware on simulated AVR boards (simavr), with a
+    # real SQL Server on the other end. See tests/simulation/avr/run.sh.
+    # Not in the devenv container: simavr can't be installed there.
+    runs-on: ubuntu-24.04
+    services:
+      mssql:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env:
+          MSSQL_SA_PASSWORD: "2022-tds-lite-test!"
+          ACCEPT_EULA: "Y"
+        ports:
+          - 1433:1433
+        options: >-
+          --health-cmd "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P '2022-tds-lite-test!' -Q 'SELECT 1'"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 30
+    steps:
+      - uses: actions/checkout@v3
+      - uses: actions/cache@v3
+        with:
+          path: |
+            ~/.cache/pip
+            ~/.platformio/.cache
+          key: ${{ runner.os }}-pio-avr-sim
+      - uses: actions/setup-python@v4
+        with:
+          python-version: "3.12"
+      - name: Install simavr and PlatformIO
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends simavr libsimavr-dev libelf-dev
+          pip install --upgrade platformio
+      - name: Run tests on simulated boards
+        env:
+          SIM_SQL_SERVER: "127.0.0.1"
+          SIM_TIMEOUT: "300"
+        run: tests/simulation/avr/run.sh
   Device-Toolchain-Build:
     runs-on: ubuntu-latest
     steps:
