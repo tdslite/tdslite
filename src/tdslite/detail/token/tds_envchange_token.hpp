@@ -14,6 +14,7 @@
 
 #include <tdslite/detail/tdsl_envchange_type.hpp>
 #include <tdslite/util/tdsl_span.hpp>
+#include <tdslite/util/tdsl_u16le_view.hpp>
 
 namespace tdsl {
     /**
@@ -23,9 +24,9 @@ namespace tdsl {
         // Environment change type
         detail::e_tds_envchange_type type = {static_cast<detail::e_tds_envchange_type>(0)};
         // New value (if applicable)
-        tdsl::u16char_view new_value      = {};
+        tdsl::u16le_view new_value        = {};
         // Previous value (if applicable)
-        tdsl::u16char_view old_value      = {};
+        tdsl::u16le_view old_value        = {};
     };
 } // namespace tdsl
 

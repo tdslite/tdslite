@@ -14,6 +14,7 @@
 
 #include <tdslite/util/tdsl_inttypes.hpp>
 #include <tdslite/util/tdsl_span.hpp>
+#include <tdslite/util/tdsl_u16le_view.hpp>
 
 namespace tdsl {
 
@@ -36,7 +37,7 @@ namespace tdsl {
         /**
          * The name of the server
          */
-        tdsl::u16char_view prog_name = {};
+        tdsl::u16le_view prog_name   = {};
 
         // The server version
         struct {

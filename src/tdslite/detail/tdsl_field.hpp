@@ -15,6 +15,7 @@
 
 #include <tdslite/util/tdsl_expected.hpp>
 #include <tdslite/util/tdsl_span.hpp>
+#include <tdslite/util/tdsl_u16le_view.hpp>
 #include <tdslite/util/tdsl_inttypes.hpp>
 #include <tdslite/util/tdsl_binary_reader.hpp>
 #include <tdslite/util/tdsl_type_traits.hpp>
@@ -55,7 +56,21 @@ namespace tdsl {
         template <typename T,
                   typename traits::enable_when::template_instance_of<T, tdsl::span> = true>
         inline auto as_impl(byte_view data, const tdsl::tds_column_info &) -> T {
+            // Field data is not aligned, so it can only be viewed as bytes.
+            static_assert(sizeof(typename T::element_type) == 1,
+                          "Field data may be misaligned: use as<tdsl::u16le_view>() for "
+                          "NCHAR/NVARCHAR/NTEXT fields instead of a char16_t span");
             return data.rebind_cast<typename T::element_type>();
+        }
+
+        // --------------------------------------------------------------------------------
+
+        /**
+         * NCHAR/NVARCHAR/NTEXT fields (UTF-16LE)
+         */
+        template <typename T, typename traits::enable_when::same<T, tdsl::u16le_view> = true>
+        inline auto as_impl(byte_view data, const tdsl::tds_column_info &) -> T {
+            return tdsl::u16le_view{data};
         }
 
         // --------------------------------------------------------------------------------

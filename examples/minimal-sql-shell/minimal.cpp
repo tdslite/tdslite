@@ -31,13 +31,16 @@ struct table_context {
     bool header_put = {false};
 };
 
-static inline std::string u16str_as_ascii(tdsl::u16char_view span) noexcept {
+// Works for tdsl::u16le_view (strings in server responses) and
+// tdsl::u16char_view (column names)
+template <typename U16View>
+static inline std::string u16str_as_ascii(const U16View & view) noexcept {
     // (mgilor): It's a shame that both C and C++ standard
     // libraries lack char16_t string print support.
     std::string r;
-    r.reserve(span.size_bytes() / 2);
-    for (unsigned int i = 0; i < span.size(); i++) {
-        r.append(1, (*reinterpret_cast<const char *>(span.data() + i)));
+    r.reserve(view.size());
+    for (unsigned int i = 0; i < view.size(); i++) {
+        r.append(1, static_cast<char>(view [i]));
     }
     return r;
 }
@@ -83,7 +86,7 @@ static std::string field2str(const tdsl::tds_column_info & colinfo,
         case tdsl::data_type::NCHARTYPE:
         case tdsl::data_type::NVARCHARTYPE:
         case tdsl::data_type::NTEXTTYPE: {
-            const auto sv = field.as<tdsl::u16char_view>();
+            const auto sv = field.as<tdsl::u16le_view>();
             return u16str_as_ascii(sv);
         } break;
 

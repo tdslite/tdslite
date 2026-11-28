@@ -646,8 +646,8 @@ TEST_F(tds_command_ctx_it_fixture, test_rpc_nvarchar) {
         ASSERT_EQ(c.columns.size(), 1);
         ASSERT_EQ(r.size(), 1);
         ASSERT_EQ(c.columns [0].type, tdsl::detail::e_tds_data_type::NVARCHARTYPE);
-        ASSERT_EQ(r [0].as<tdsl::u16char_view>().size(), 3);
-        ASSERT_EQ(r [0].as<tdsl::u16char_view>().size_bytes(), 6);
+        ASSERT_EQ(r [0].as<tdsl::u16le_view>().size(), 3);
+        ASSERT_EQ(r [0].as<tdsl::u16le_view>().size_bytes(), 6);
     };
 
     // Create the table
@@ -816,8 +816,8 @@ TEST_F(tds_command_ctx_it_fixture, test_rpc_nchar) {
         ASSERT_EQ(c.columns.size(), 1);
         ASSERT_EQ(r.size(), 1);
         ASSERT_EQ(c.columns [0].type, tdsl::detail::e_tds_data_type::NCHARTYPE);
-        ASSERT_EQ(r [0].as<tdsl::u16char_view>().size(), 3);
-        ASSERT_EQ(r [0].as<tdsl::u16char_view>().size_bytes(), 6);
+        ASSERT_EQ(r [0].as<tdsl::u16le_view>().size(), 3);
+        ASSERT_EQ(r [0].as<tdsl::u16le_view>().size_bytes(), 6);
     };
 
     // Create the table
@@ -1380,8 +1380,12 @@ TEST_F(tds_command_ctx_it_fixture, null_ntext_value) {
         [](void * u, const tdsl::tds_colmetadata_token &, const tdsl::tdsl_row & row) {
             auto & s = *static_cast<state_t *>(u);
             s.nulls.push_back(row [0].is_null());
-            const auto t = row [0].as<tdsl::u16char_view>();
-            s.texts.push_back(std::u16string(t.data(), t.size()));
+            const auto t = row [0].as<tdsl::u16le_view>();
+            std::u16string str;
+            for (const char16_t ch : t) {
+                str.push_back(ch);
+            }
+            s.texts.push_back(str);
             s.ints.push_back(row [1].as<tdsl::int32_t>());
         },
         &st);
@@ -1553,13 +1557,8 @@ namespace {
             message_t m;
             m.is_info = token.is_info();
             m.number  = token.number;
-            // msgtext points into the network buffer and may be misaligned
-            // for char16_t, so copy the bytes instead of reading elements.
-            const auto bytes = token.msgtext.size_bytes();
-            const auto * raw = reinterpret_cast<const unsigned char *>(token.msgtext.data());
-            for (tdsl::size_t i = 0; i + 1 < bytes; i += 2) {
-                char16_t ch;
-                std::memcpy(&ch, raw + i, sizeof(ch));
+            // msgtext points into the network buffer, at any alignment
+            for (const char16_t ch : token.msgtext) {
                 m.text.push_back(static_cast<char>(ch));
             }
             self.messages.push_back(m);

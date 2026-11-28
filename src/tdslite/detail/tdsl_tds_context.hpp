@@ -417,16 +417,16 @@ namespace tdsl { namespace detail {
 
                     tds_envchange_token envchange_info{};
                     envchange_info.type      = ect;
-                    envchange_info.new_value = nvval.rebind_cast<char16_t>();
-                    envchange_info.old_value = ovval.rebind_cast<char16_t>();
+                    envchange_info.new_value = tdsl::u16le_view{nvval};
+                    envchange_info.old_value = tdsl::u16le_view{ovval};
 
                     if (ect == envchange_type::packet_size) {
                         // Parse the packet size (UCS-2 encoded decimal string).
                         // Returns 0 if the value is not a plain decimal number,
                         // or if it does not fit into 16 bits. Zero is an invalid
                         // packet size, so it's ignored by set_tds_packet_size().
-                        auto u16v_to_u16 = [](tdsl::u16char_view v) -> tdsl::uint16_t {
-                            const auto as_bv   = v.rebind_cast<const tdsl::uint8_t>();
+                        auto u16v_to_u16 = [](tdsl::u16le_view v) -> tdsl::uint16_t {
+                            const auto as_bv   = v.bytes();
                             tdsl::uint32_t val = {0};
                             if (as_bv.size_bytes() == 0) {
                                 return 0;
@@ -515,9 +515,9 @@ namespace tdsl { namespace detail {
             TDSL_RETIF_LESS_BYTES(rr, sizeof(tdsl::uint16_t));
             info_msg.line_number = rr.read<tdsl::uint16_t>();
 
-            info_msg.msgtext     = msgtext.rebind_cast<char16_t>();
-            info_msg.server_name = server_name.rebind_cast<char16_t>();
-            info_msg.proc_name   = proc_name.rebind_cast<char16_t>();
+            info_msg.msgtext     = tdsl::u16le_view{msgtext};
+            info_msg.server_name = tdsl::u16le_view{server_name};
+            info_msg.proc_name   = tdsl::u16le_view{proc_name};
 
             TDSL_ASSERT_MSG(
                 rr.remaining_bytes() == 0,
@@ -576,7 +576,7 @@ namespace tdsl { namespace detail {
             token.prog_version.min         = rr.read<tdsl::uint8_t>();
             token.prog_version.buildnum_hi = rr.read<tdsl::uint8_t>();
             token.prog_version.buildnum_lo = rr.read<tdsl::uint8_t>();
-            token.prog_name                = progname.rebind_cast<char16_t>();
+            token.prog_name                = tdsl::u16le_view{progname};
 
             TDSL_DEBUG_PRINT("received login ack token -> interface [%d] | tds version [0x%x] | ",
                              +token.interface, token.tds_version);
