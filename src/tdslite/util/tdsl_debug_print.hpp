@@ -26,7 +26,7 @@
 #define TDSL_DEBUG_WPRINTLN(...)       std::wprintf(__VA_ARGS__), std::wprintf("\n")
 #define TDSL_DEBUG_PRINT_U16_AS_MB(U16SPAN)                                                        \
     for (unsigned int i = 0; i < U16SPAN.size(); i++) {                                            \
-        putchar(*reinterpret_cast<const char *>(U16SPAN.data() + i));                              \
+        putchar(static_cast<char>(U16SPAN [i]));                                                   \
     }
 #else
 
@@ -66,7 +66,7 @@
 #define TDSL_TRACE_WPRINTLN(...)       std::wprintf(__VA_ARGS__), std::wprintf("\n")
 #define TDSL_TRACE_PRINT_U16_AS_MB(U16SPAN)                                                        \
     for (unsigned int i = 0; i < U16SPAN.size(); i++) {                                            \
-        putchar(*reinterpret_cast<const char *>(U16SPAN.data() + i));                              \
+        putchar(static_cast<char>(U16SPAN [i]));                                                   \
     }
 #else
 

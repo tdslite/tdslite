@@ -55,11 +55,12 @@
     Serial.flush()
 
 #define SERIAL_PRINT_U16_AS_MB(U16SPAN)                                                            \
-    [](tdsl::u16char_view v) {                                                                     \
-        for (const auto ch : v) {                                                                  \
-            Serial.print(static_cast<char>(ch));                                                   \
+    do {                                                                                           \
+        /* Works with tdsl::u16le_view and tdsl::u16char_view */                                   \
+        for (unsigned int u16i_ = 0; u16i_ < (U16SPAN).size(); u16i_++) {                          \
+            Serial.print(static_cast<char>((U16SPAN) [u16i_]));                                    \
         }                                                                                          \
-    }(U16SPAN)
+    } while (0)
 #else
 #define SERIAL_PRINTF_PROGMEM(FMTPM, ...)
 #define SERIAL_PRINTF(FMTSTR, ...)

@@ -16,10 +16,13 @@
 #include <tdslite/detail/sqltypes/sql_decimal.hpp>
 #include <tdslite/detail/tdsl_field.hpp>
 #include <tdslite/util/tdsl_span.hpp>
+#include <tdslite/util/tdsl_string_view.hpp>
+#include <tdslite/util/tdsl_u16le_view.hpp>
 #include <gtest/gtest.h>
 #include <gmock/gmock.h>
 
 #include <cstring>
+#include <string>
 
 tdsl::tds_column_info col{};
 using uut_t = tdsl::tdsl_field;
@@ -100,34 +103,54 @@ TEST_F(tdsl_field_fixture, field_as_string_view) {
 
 // --------------------------------------------------------------------------------
 
-TEST_F(tdsl_field_fixture, field_as_u16char_view) {
+TEST_F(tdsl_field_fixture, field_as_u16le_view) {
     constexpr tdsl::uint8_t buf [28] = {0x74, 0x00, 0x68, 0x00, 0x69, 0x00, 0x73, 0x00, 0x20, 0x00,
                                         0x69, 0x00, 0x73, 0x00, 0x20, 0x00, 0x61, 0x00, 0x20, 0x00,
                                         0x74, 0x00, 0x65, 0x00, 0x73, 0x00, 0x74, 0x00};
     field                            = buf;
-    const constexpr char16_t str []  = u"this is a test";
-    tdsl::u16char_view expected_span{str, (sizeof(str) / sizeof(char16_t)) - 1};
-    auto result = field.as<tdsl::u16char_view>();
+    auto result                      = field.as<tdsl::u16le_view>();
     ASSERT_EQ(result.size(), 14);
     ASSERT_EQ(result.size_bytes(), 28);
-    ASSERT_THAT(result, testing::ElementsAreArray(expected_span));
+    EXPECT_TRUE(result.equals(tdsl::wstring_view{u"this is a test"}));
+    std::u16string copy;
+    for (char16_t ch : result) {
+        copy.push_back(ch);
+    }
+    EXPECT_EQ(u"this is a test", copy);
 }
 
 // --------------------------------------------------------------------------------
 
-TEST_F(tdsl_field_fixture, field_as_u32string_view) {
-    constexpr tdsl::uint8_t buf [56] = {
-        0x74, 0x00, 0x00, 0x00, 0x68, 0x00, 0x00, 0x00, 0x69, 0x00, 0x00, 0x00, 0x73, 0x00,
-        0x00, 0x00, 0x20, 0x00, 0x00, 0x00, 0x69, 0x00, 0x00, 0x00, 0x73, 0x00, 0x00, 0x00,
-        0x20, 0x00, 0x00, 0x00, 0x61, 0x00, 0x00, 0x00, 0x20, 0x00, 0x00, 0x00, 0x74, 0x00,
-        0x00, 0x00, 0x65, 0x00, 0x00, 0x00, 0x73, 0x00, 0x00, 0x00, 0x74, 0x00, 0x00, 0x00};
+/**
+ * Field data in a TDS message is not aligned. Reading it must not depend on
+ * the alignment (UBSan reports misaligned char16_t loads).
+ */
+TEST_F(tdsl_field_fixture, field_as_u16le_view_misaligned) {
+    // 'h', 'i', U+00E7 ('ç'), U+4E2D (CJK), at an odd address
+    alignas(4) tdsl::uint8_t storage [16] = {0xff, 0x68, 0x00, 0x69, 0x00,
+                                            0xe7, 0x00, 0x2d, 0x4e};
+    field                                 = tdsl::byte_view{storage + 1, 8};
+    const auto v                          = field.as<tdsl::u16le_view>();
+    ASSERT_EQ(4u, v.size());
+    EXPECT_EQ(u'h', v [0]);
+    EXPECT_EQ(u'i', v [1]);
+    EXPECT_EQ(u'\u00e7', v [2]);
+    EXPECT_EQ(u'\u4e2d', v [3]);
+
+    char16_t out [8] = {};
+    EXPECT_EQ(4u, v.copy_to(out, 8));
+    EXPECT_EQ(u'\u4e2d', out [3]);
+    EXPECT_EQ(2u, v.copy_to(out, 2));
+}
+
+// --------------------------------------------------------------------------------
+
+TEST_F(tdsl_field_fixture, field_as_u16le_view_odd_byte_count) {
+    constexpr tdsl::uint8_t buf [3] = {0x41, 0x00, 0x42};
     field                           = buf;
-    const constexpr char32_t str [] = U"this is a test";
-    tdsl::u32char_view expected_span{str, (sizeof(str) / sizeof(char32_t)) - 1};
-    auto result = field.as<tdsl::u32char_view>();
-    ASSERT_EQ(result.size(), 14);
-    ASSERT_EQ(result.size_bytes(), 56);
-    ASSERT_THAT(result, testing::ElementsAreArray(expected_span));
+    const auto v                    = field.as<tdsl::u16le_view>();
+    ASSERT_EQ(1u, v.size());
+    EXPECT_EQ(u'A', v [0]);
 }
 
 // --------------------------------------------------------------------------------

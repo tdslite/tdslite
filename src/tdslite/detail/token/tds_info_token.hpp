@@ -13,6 +13,7 @@
 #define TDSL_DETAIL_TOKEN_TDS_INFO_TOKEN_HPP
 
 #include <tdslite/util/tdsl_span.hpp>
+#include <tdslite/util/tdsl_u16le_view.hpp>
 #include <tdslite/util/tdsl_inttypes.hpp>
 
 namespace tdsl {
@@ -21,9 +22,9 @@ namespace tdsl {
         tdsl::uint8_t state                    = {0};
         tdsl::uint8_t class_                   = {0};
         tdsl::uint16_t line_number             = {0};
-        tdsl::span<const char16_t> msgtext     = {};
-        tdsl::span<const char16_t> server_name = {};
-        tdsl::span<const char16_t> proc_name   = {};
+        tdsl::u16le_view msgtext               = {};
+        tdsl::u16le_view server_name           = {};
+        tdsl::u16le_view proc_name             = {};
 
         // --------------------------------------------------------------------------------
 

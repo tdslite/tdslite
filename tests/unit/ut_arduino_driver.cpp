@@ -1862,8 +1862,12 @@ namespace {
                        const tdsl::tdsl_row & row) {
             auto & self = *static_cast<ntext_row_collector *>(uptr);
             self.text_null.push_back(row [0].is_null());
-            const auto t = row [0].as<tdsl::u16char_view>();
-            self.text.push_back(std::u16string(t.data(), t.size()));
+            const auto t = row [0].as<tdsl::u16le_view>();
+            std::u16string str;
+            for (char16_t ch : t) {
+                str.push_back(ch);
+            }
+            self.text.push_back(str);
             self.ints.push_back(row [1].as<tdsl::int32_t>());
         }
 
