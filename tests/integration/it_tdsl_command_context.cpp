@@ -27,6 +27,8 @@
 #include <gmock/gmock.h>
 
 #include <chrono>
+#include <cstring>
+#include <string>
 
 /**
  * The type of the unit-under-test
@@ -1475,4 +1477,321 @@ TEST_F(tds_command_ctx_it_fixture, read_null_and_unsupported_values) {
     EXPECT_EQ(12, st.smallm);
     EXPECT_FALSE(st.dec_valid);
     EXPECT_EQ(0, st.null_int);
+}
+
+// --------------------------------------------------------------------------------
+// Stored procedures and batches with multiple result sets
+// --------------------------------------------------------------------------------
+
+namespace {
+
+    /**
+     * Records everything a query delivers: each row (with its column metadata)
+     * and each INFO/ERROR message.
+     */
+    struct response_recorder {
+        struct row_t {
+            tdsl::size_t column_count = {0};
+            std::vector<tdsl::detail::e_tds_data_type> types;
+            std::vector<std::string> values; // integers as decimal, strings as-is, NULL as "NULL"
+        };
+
+        struct message_t {
+            bool is_info = {false};
+            tdsl::uint32_t number = {0};
+            std::string text;
+        };
+
+        std::vector<row_t> rows;
+        std::vector<message_t> messages;
+
+        static void on_row(void * u, const tdsl::tds_colmetadata_token & colmd,
+                           const tdsl::tdsl_row & row) {
+            auto & self = *static_cast<response_recorder *>(u);
+            row_t r;
+            r.column_count = colmd.columns.size();
+            for (tdsl::uint32_t i = 0; i < row.size(); i++) {
+                const auto & field = row [i];
+                const auto type    = colmd.columns [i].type;
+                r.types.push_back(type);
+                if (field.is_null()) {
+                    r.values.emplace_back("NULL");
+                    continue;
+                }
+                switch (type) {
+                    case tdsl::detail::e_tds_data_type::BIGVARCHRTYPE:
+                    case tdsl::detail::e_tds_data_type::BIGCHARTYPE:
+                        r.values.emplace_back(reinterpret_cast<const char *>(field.data()),
+                                              field.size());
+                        break;
+                    default:
+                        switch (field.size()) {
+                            case 1:
+                                r.values.push_back(std::to_string(field.as<tdsl::uint8_t>()));
+                                break;
+                            case 2:
+                                r.values.push_back(std::to_string(field.as<tdsl::int16_t>()));
+                                break;
+                            case 4:
+                                r.values.push_back(std::to_string(field.as<tdsl::int32_t>()));
+                                break;
+                            case 8:
+                                r.values.push_back(std::to_string(field.as<tdsl::int64_t>()));
+                                break;
+                            default:
+                                r.values.emplace_back("?");
+                                break;
+                        }
+                        break;
+                }
+            }
+            self.rows.push_back(r);
+        }
+
+        static void on_message(void * u, const tdsl::tds_info_token & token) noexcept {
+            auto & self = *static_cast<response_recorder *>(u);
+            message_t m;
+            m.is_info = token.is_info();
+            m.number  = token.number;
+            // msgtext points into the network buffer and may be misaligned
+            // for char16_t, so copy the bytes instead of reading elements.
+            const auto bytes = token.msgtext.size_bytes();
+            const auto * raw = reinterpret_cast<const unsigned char *>(token.msgtext.data());
+            for (tdsl::size_t i = 0; i + 1 < bytes; i += 2) {
+                char16_t ch;
+                std::memcpy(&ch, raw + i, sizeof(ch));
+                m.text.push_back(static_cast<char>(ch));
+            }
+            self.messages.push_back(m);
+        }
+
+        std::vector<std::string> first_column() const {
+            std::vector<std::string> v;
+            for (const auto & r : rows) {
+                v.push_back(r.values.empty() ? std::string{} : r.values [0]);
+            }
+            return v;
+        }
+    };
+
+} // namespace
+
+struct tds_command_ctx_response_it_fixture : public tds_command_ctx_it_fixture {
+
+    virtual void SetUp() override {
+        tds_command_ctx_it_fixture::SetUp();
+        tds_ctx.callbacks.info = {&response_recorder::on_message, &rec};
+    }
+
+    static tdsl::string_view sv(const char * s) noexcept {
+        return tdsl::string_view{s, static_cast<tdsl::uint32_t>(std::strlen(s))};
+    }
+
+    uut_t::query_result run(const char * query) {
+        return command_ctx.execute_query(sv(query), &response_recorder::on_row, &rec);
+    }
+
+    // Must be the only statement in its batch
+    void create_procedure(const char * definition) {
+        const auto r = command_ctx.execute_query(sv(definition));
+        ASSERT_TRUE(static_cast<bool>(r)) << definition;
+    }
+
+    // The connection must still be in sync after whatever ran before
+    void expect_connection_usable() {
+        response_recorder probe;
+        const auto r = command_ctx.execute_query(tdsl::string_view{"SELECT CAST(42 AS INT);"},
+                                                 &response_recorder::on_row, &probe);
+        EXPECT_TRUE(static_cast<bool>(r));
+        EXPECT_EQ(std::vector<std::string>{"42"}, probe.first_column());
+    }
+
+    response_recorder rec;
+};
+
+TEST_F(tds_command_ctx_response_it_fixture, procedure_rows_and_return_status) {
+    ASSERT_TRUE(static_cast<bool>(run("CREATE TABLE #proc_t(a INT NOT NULL);")));
+    create_procedure("CREATE PROCEDURE #proc_rows AS BEGIN "
+                     "INSERT INTO #proc_t VALUES (1), (2), (3); "
+                     "SELECT a FROM #proc_t ORDER BY a; "
+                     "RETURN 5; END");
+
+    // The response has DONEINPROC tokens for each statement, a RETURNSTATUS
+    // token and a DONEPROC token.
+    const auto r = run("EXEC #proc_rows;");
+    EXPECT_TRUE(static_cast<bool>(r));
+    EXPECT_EQ((std::vector<std::string>{"1", "2", "3"}), rec.first_column());
+    // Not checking affected_rows: it is the count of the last DONE token that
+    // has one, and SQL Server ends the procedure with an extra DONEINPROC
+    // (count 1) after the SELECT's.
+    expect_connection_usable();
+
+    // Again, the procedure must not leave anything behind in the stream
+    rec.rows.clear();
+    const auto r2 = run("EXEC #proc_rows;");
+    EXPECT_TRUE(static_cast<bool>(r2));
+    EXPECT_EQ(6u, rec.rows.size());
+    expect_connection_usable();
+}
+
+TEST_F(tds_command_ctx_response_it_fixture, procedure_output_parameter_in_batch) {
+    create_procedure("CREATE PROCEDURE #proc_out @in INT, @out INT OUTPUT AS "
+                     "SET @out = @in * 2;");
+    const auto r = run("DECLARE @o INT; EXEC #proc_out 21, @o OUTPUT; SELECT @o;");
+    EXPECT_TRUE(static_cast<bool>(r));
+    EXPECT_EQ(std::vector<std::string>{"42"}, rec.first_column());
+    expect_connection_usable();
+}
+
+TEST_F(tds_command_ctx_response_it_fixture, procedure_raiserror_is_reported) {
+    create_procedure("CREATE PROCEDURE #proc_err AS BEGIN "
+                     "SELECT CAST(1 AS INT); "
+                     "RAISERROR('tdslite test error', 16, 1); "
+                     "SELECT CAST(2 AS INT); END");
+    const auto r = run("EXEC #proc_err;");
+    // Severity 16 doesn't abort the procedure: both result sets arrive...
+    EXPECT_EQ((std::vector<std::string>{"1", "2"}), rec.first_column());
+    // ...but the error must be reported
+    EXPECT_FALSE(static_cast<bool>(r));
+    EXPECT_FALSE(r.network_error);
+    EXPECT_FALSE(r.response_error);
+    ASSERT_EQ(1u, rec.messages.size());
+    EXPECT_FALSE(rec.messages [0].is_info);
+    EXPECT_EQ(50000u, rec.messages [0].number);
+    EXPECT_EQ("tdslite test error", rec.messages [0].text);
+    expect_connection_usable();
+}
+
+TEST_F(tds_command_ctx_response_it_fixture, procedure_print_is_delivered_as_info) {
+    create_procedure("CREATE PROCEDURE #proc_print AS BEGIN "
+                     "PRINT 'hello from a procedure'; SELECT CAST(7 AS INT); END");
+    const auto r = run("EXEC #proc_print;");
+    EXPECT_TRUE(static_cast<bool>(r));
+    EXPECT_EQ(std::vector<std::string>{"7"}, rec.first_column());
+    ASSERT_EQ(1u, rec.messages.size());
+    EXPECT_TRUE(rec.messages [0].is_info);
+    EXPECT_EQ("hello from a procedure", rec.messages [0].text);
+    expect_connection_usable();
+}
+
+TEST_F(tds_command_ctx_response_it_fixture, nested_procedures) {
+    create_procedure("CREATE PROCEDURE #proc_inner @v INT AS SELECT @v, CAST('in' AS VARCHAR(4));");
+    create_procedure("CREATE PROCEDURE #proc_outer AS BEGIN "
+                     "SELECT CAST(1 AS BIGINT); EXEC #proc_inner 2; EXEC #proc_inner 3; "
+                     "RETURN 1; END");
+    const auto r = run("EXEC #proc_outer;");
+    EXPECT_TRUE(static_cast<bool>(r));
+    ASSERT_EQ(3u, rec.rows.size());
+    EXPECT_EQ(1u, rec.rows [0].column_count);
+    EXPECT_EQ(tdsl::detail::e_tds_data_type::INTNTYPE, rec.rows [0].types [0]);
+    EXPECT_EQ("1", rec.rows [0].values [0]);
+    for (int i = 1; i < 3; i++) {
+        EXPECT_EQ(2u, rec.rows [i].column_count);
+        EXPECT_EQ(std::to_string(i + 1), rec.rows [i].values [0]);
+        EXPECT_EQ("in", rec.rows [i].values [1]);
+    }
+    expect_connection_usable();
+}
+
+TEST_F(tds_command_ctx_response_it_fixture, procedure_with_nocount_on) {
+    ASSERT_TRUE(static_cast<bool>(run("CREATE TABLE #proc_nc(a INT);")));
+    create_procedure("CREATE PROCEDURE #proc_nocount AS BEGIN SET NOCOUNT ON; "
+                     "INSERT INTO #proc_nc VALUES (1), (2); END");
+    const auto r = run("EXEC #proc_nocount;");
+    EXPECT_TRUE(static_cast<bool>(r));
+    EXPECT_TRUE(rec.rows.empty());
+    EXPECT_EQ(0u, r.affected_rows);
+    expect_connection_usable();
+}
+
+// --------------------------------------------------------------------------------
+
+TEST_F(tds_command_ctx_response_it_fixture, result_sets_have_their_own_metadata) {
+    const auto r = run("SELECT CAST(1 AS INT); "
+                       "SELECT CAST('x' AS VARCHAR(4)), CAST(2 AS SMALLINT); "
+                       "SELECT CAST(3 AS BIGINT);");
+    EXPECT_TRUE(static_cast<bool>(r));
+    ASSERT_EQ(3u, rec.rows.size());
+
+    EXPECT_EQ(1u, rec.rows [0].column_count);
+    EXPECT_EQ("1", rec.rows [0].values [0]);
+
+    EXPECT_EQ(2u, rec.rows [1].column_count);
+    EXPECT_EQ(tdsl::detail::e_tds_data_type::BIGVARCHRTYPE, rec.rows [1].types [0]);
+    EXPECT_EQ("x", rec.rows [1].values [0]);
+    EXPECT_EQ("2", rec.rows [1].values [1]);
+
+    EXPECT_EQ(1u, rec.rows [2].column_count);
+    EXPECT_EQ("3", rec.rows [2].values [0]);
+    EXPECT_EQ(1u, r.affected_rows);
+    expect_connection_usable();
+}
+
+TEST_F(tds_command_ctx_response_it_fixture, empty_result_set_between_others) {
+    const auto r = run("SELECT CAST(1 AS INT); "
+                       "SELECT CAST('never' AS VARCHAR(8)) WHERE 1 = 0; "
+                       "SELECT CAST(3 AS INT);");
+    EXPECT_TRUE(static_cast<bool>(r));
+    ASSERT_EQ(2u, rec.rows.size());
+    EXPECT_EQ(1u, rec.rows [0].column_count);
+    EXPECT_EQ("1", rec.rows [0].values [0]);
+    EXPECT_EQ(1u, rec.rows [1].column_count);
+    EXPECT_EQ(tdsl::detail::e_tds_data_type::INTNTYPE, rec.rows [1].types [0]);
+    EXPECT_EQ("3", rec.rows [1].values [0]);
+    expect_connection_usable();
+}
+
+TEST_F(tds_command_ctx_response_it_fixture, set_statements_between_result_sets) {
+    const auto r = run("SET ARITHABORT ON; SELECT CAST(1 AS INT); "
+                       "SET ARITHABORT ON; SELECT CAST(2 AS INT);");
+    EXPECT_TRUE(static_cast<bool>(r));
+    EXPECT_EQ((std::vector<std::string>{"1", "2"}), rec.first_column());
+    expect_connection_usable();
+}
+
+TEST_F(tds_command_ctx_response_it_fixture, affected_rows_is_from_last_counted_statement) {
+    ASSERT_TRUE(static_cast<bool>(run("CREATE TABLE #ar(a INT);")));
+    auto r = run("INSERT INTO #ar VALUES (1), (2), (3); UPDATE #ar SET a = a + 1 WHERE a < 3;");
+    EXPECT_TRUE(static_cast<bool>(r));
+    EXPECT_EQ(2u, r.affected_rows);
+
+    // A statement without a row count doesn't reset it (#ar is {2, 3, 3})
+    r = run("DELETE FROM #ar WHERE a = 3; SET ARITHABORT ON;");
+    EXPECT_TRUE(static_cast<bool>(r));
+    EXPECT_EQ(2u, r.affected_rows);
+
+    // NOCOUNT ON: no counts at all
+    r = run("SET NOCOUNT ON; INSERT INTO #ar VALUES (9); SET NOCOUNT OFF;");
+    EXPECT_TRUE(static_cast<bool>(r));
+    EXPECT_EQ(0u, r.affected_rows);
+    expect_connection_usable();
+}
+
+TEST_F(tds_command_ctx_response_it_fixture, many_result_sets_in_one_batch) {
+    // Each result set allocates new column metadata
+    std::string q;
+    for (int i = 0; i < 100; i++) {
+        q += "SELECT CAST(" + std::to_string(i) + " AS INT), CAST('v" + std::to_string(i) +
+             "' AS VARCHAR(8));";
+    }
+    const auto r = run(q.c_str());
+    EXPECT_TRUE(static_cast<bool>(r));
+    ASSERT_EQ(100u, rec.rows.size());
+    for (int i = 0; i < 100; i++) {
+        EXPECT_EQ(std::to_string(i), rec.rows [i].values [0]);
+        EXPECT_EQ("v" + std::to_string(i), rec.rows [i].values [1]);
+    }
+    expect_connection_usable();
+}
+
+TEST_F(tds_command_ctx_response_it_fixture, error_in_middle_result_set) {
+    const auto r = run("SELECT CAST(1 AS INT); SELECT 1 / 0; SELECT CAST(3 AS INT);");
+    EXPECT_FALSE(static_cast<bool>(r));
+    EXPECT_FALSE(r.network_error);
+    EXPECT_FALSE(r.response_error);
+    // Divide by zero ends the statement, the batch continues
+    EXPECT_EQ((std::vector<std::string>{"1", "3"}), rec.first_column());
+    ASSERT_FALSE(rec.messages.empty());
+    EXPECT_EQ(8134u, rec.messages.back().number); // Divide by zero error encountered
+    expect_connection_usable();
 }
