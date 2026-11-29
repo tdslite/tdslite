@@ -1,11 +1,10 @@
 <p align="center">
-  <img width="600" height="213" src="./extras/markdown-assets/img/banner.png">
+  <img width="600" height="213" src="./extras/markdown-assets/img/banner.png" alt="tdslite banner">
 </p>
 
 ----
 <p align="center">
-<a href="https://www.arduino.cc/reference/en/libraries/tdslite/"><img src="https://www.ardu-badge.com/badge/tdslite.svg" alt="Arduino Library Index" /></a> <a href="https://registry.platformio.org/libraries/mustafakemalgilor/tdslite"><img src="https://badges.registry.platformio.org/packages/mustafakemalgilor/library/tdslite.svg" alt="PlatformIO Registry" /></a> <a href="https://github.com/tdslite/tdslite/blob/main/CONTRIBUTING.md"><img src="https://img.shields.io/badge/contributions-welcome-orange.svg"/></a> <a href="https://opensource.org/licenses/MIT"><img src="https://img.shields.io/badge/license-MIT-blue.svg"/></a> <a href="https://github.com/tdslite/tdslite/issues"><img src="https://img.shields.io/github/issues/tdslite/tdslite.svg"/></a> <img src="https://img.shields.io/github/stars/tdslite/tdslite"/> <img src="https://img.shields.io/github/downloads/tdslite/tdslite/total"/> <img src="https://img.shields.io/github/v/release/tdslite/tdslite?include_prereleases"/>  <a href="https://github.com/tdslite/tdslite/actions/workflows/pipeline.yml"><img src="https://github.com/tdslite/tdslite/actions/workflows/pipeline.yml/badge.svg"></a> <img src="https://img.shields.io/github/repo-size/tdslite/tdslite"/> <a href="https://registry.platformio.org/libraries/mustafakemalgilor/tdslite">
-
+<a href="https://www.arduino.cc/reference/en/libraries/tdslite/"><img src="https://www.ardu-badge.com/badge/tdslite.svg" alt="Arduino Library Index" /></a> <a href="https://registry.platformio.org/libraries/mustafakemalgilor/tdslite"><img src="https://badges.registry.platformio.org/packages/mustafakemalgilor/library/tdslite.svg" alt="PlatformIO Registry" /></a> <a href="https://github.com/tdslite/tdslite/actions/workflows/pipeline.yml"><img src="https://github.com/tdslite/tdslite/actions/workflows/pipeline.yml/badge.svg"></a> <img src="https://img.shields.io/github/v/release/tdslite/tdslite?include_prereleases"/> <a href="https://opensource.org/licenses/MIT"><img src="https://img.shields.io/badge/license-MIT-blue.svg"/></a>
 </p>
 <p align="center">
     <i>Lightweight</i>, platform independent Microsoft SQL Server (MSSQL) connector (MS-TDS implementation) written in pure C++11 that can work with just <strong>2kB</strong> of SRAM!
@@ -18,49 +17,7 @@ Built around C++'s `zero cost / only pay for what you use` mantra. The implement
 
 ----
 
-## Getting started
-
-Take a look into examples below to get your hands dirty!
-
-[➤ 01 - Initialize Library](https://github.com/tdslite/tdslite/tree/main/examples/arduino/01-initialize-library)
-
-Example code illustrating how to initialize the library.
-
-[➤ 02 - CRUD with tdslite](https://github.com/tdslite/tdslite/tree/main/examples/arduino/02-create-insert-select-delete)
-
-The four basic operations: Create, read, update, delete.
-
-[➤ 03 - Read rows from table](https://github.com/tdslite/tdslite/tree/main/examples/arduino/03-select-rows)
-
-Retrieve a result set with a query (a.k.a `SELECT`ing rows)
-
-[➤ 04 - Read info/error messages](https://github.com/tdslite/tdslite/tree/main/examples/arduino/04-info-callback)
-
-How to use info callback function to read info/error messages sent by the server.
-
-[➤ 05 - Execute query with parameters](https://github.com/tdslite/tdslite/tree/main/examples/arduino/05-query-with-parameters)
-
-Learn how to use and bind parameters in queries with tdslite.
-
-[➤ 06 - Custom memory allocator functions](https://github.com/tdslite/tdslite/tree/main/examples/arduino/06-custom-malloc)
-
-Learn how to set user-defined malloc/free functions for tdslite's memory allocation.
-
-[➤ ESP WiFi example](https://github.com/tdslite/tdslite/tree/main/tests/sketches/esp/esp.cpp)
-
-tdslite, but with WiFiClient instead of EthernetClient.
-
-[➤ Fiddle with minimal-sql-shell](https://github.com/tdslite/tdslite/tree/main/examples/minimal-sql-shell)
-
-It's a playground to try sql commands. Compile the project, and just run `./build/bin/tdslite.examples.minimal` executable.
-
-[➤ Sketches](https://github.com/tdslite/tdslite/tree/main/tests/sketches)
-
-Verificaton sketches for the library
-
-[➤ Board-specific examples](https://github.com/tdslite/tdslite/tree/main/examples/boards)
-
-- [Arduino Uno WiFi rev.2](https://github.com/tdslite/tdslite/tree/main/examples/boards/uno_wifi_r2/uno_wifi_r2.ino): Uses WiFiNINA & tdslite to perform INSERT & SELECT.
+**Contents:** [Key features](#key-features) · [What is supported](#what-is-supported) · [Installing](#installing-the-library) · [Quick start](#quick-start) · [Queries with parameters](#queries-with-parameters) · [Handling errors](#handling-errors) · [Memory usage](#memory-usage) · [Examples](#examples) · [The design](#the-design) · [Tested hardware](#tested-hardware) · [Troubleshooting](#troubleshooting)
 
 ----
 
@@ -75,158 +32,344 @@ Verificaton sketches for the library
 - Decoupled networking design that can be easily extended
 - Callback based design that reduces the memory consumption
 - Supports networking interfaces that implement Arduino's `EthernetClient`.
-- Supports:
-  - ... query execution `driver.execute_query(...)`
-  - ... queries with parameters `driver.execute_rpc(...)`
-  - ... reading result sets
+
+----
+
+## What is supported
+
+| | |
+|---|---|
+| **SQL Server versions** | The integration tests run against SQL Server 2017, 2019 and 2022 on every pull request. |
+| **C++ standard** | C++11 or newer. The unit tests are also compiled in C++14, C++17 and C++20 modes. |
+| **Authentication** | SQL Server authentication (user name and password). Windows (integrated) authentication is not implemented. |
+| **Encryption** | Not implemented. The login and all the data are sent unencrypted, so use it on networks you trust. A server that forces encryption rejects the connection (`connect` returns `login_failed`). |
+| **Protocol** | tdslite logs in as a TDS 7.1 client. |
+| **Queries** | SQL batches with `driver.execute_query(...)`, and parameterized queries (`sp_executesql`) with `driver.execute_rpc(...)`. |
+| **Result sets** | Rows are delivered one by one to a callback function, so a result set can be much larger than the network buffer. Each row must fit into the network buffer, see [Memory usage](#memory-usage). |
+
+### Reading column values
+
+A field of a row is read with `row[i].as<T>()`. For integer and floating point types, `T` must have the same size as the column: a narrower column, or a `NULL`, reads as zero. Use `row[i].is_null()` to tell a `NULL` from a zero or an empty value.
+
+| SQL type | Read as |
+|---|---|
+| `bit` | `as<bool>()` |
+| `tinyint` | `as<tdsl::uint8_t>()` |
+| `smallint` | `as<tdsl::int16_t>()` |
+| `int` | `as<tdsl::int32_t>()` |
+| `bigint` | `as<tdsl::int64_t>()` |
+| `real` | `as<float>()` |
+| `float` | `as<double>()`, on platforms where `double` is 8 bytes |
+| `char`, `varchar`, `text` | `as<tdsl::char_view>()`. The view is not null-terminated, use its `data()` and `size()`. |
+| `nchar`, `nvarchar`, `ntext` | `as<tdsl::u16le_view>()`, a view of UTF-16 code units |
+| `money`, `smallmoney` | `as<tdsl::sql_money>()`, which has `integer()`, `fraction()` (four decimal digits) and `raw()` |
+| `binary`, `varbinary`, `image`, `uniqueidentifier`, `timestamp` | the field itself is a view of the raw bytes (`data()`, `size_bytes()`) |
+
+Because tdslite is a TDS 7.1 client, SQL Server converts the newer types before sending them:
+
+- `date`, `time`, `datetime2` and `datetimeoffset` arrive as `nvarchar` strings (e.g. `2020-01-02 03:04:05.0000000`).
+- `varchar(max)`, `nvarchar(max)` and `xml` arrive as `text`, `ntext` and `ntext`; `varbinary(max)` arrives as `image`.
+
+`sql_variant` columns are not supported: the query result reports `response_error`.
+
+### Query parameters
+
+`execute_rpc` accepts the following parameter types:
+
+| SQL type | Parameter type |
+|---|---|
+| `bit` | `tdsl::sql_parameter_bit` |
+| `tinyint` | `tdsl::sql_parameter_tinyint` |
+| `smallint` | `tdsl::sql_parameter_smallint` |
+| `int` | `tdsl::sql_parameter_int` |
+| `bigint` | `tdsl::sql_parameter_bigint` |
+| `real` | `tdsl::sql_parameter_float4` |
+| `char`, `varchar` | `tdsl::sql_parameter_char`, `tdsl::sql_parameter_varchar` |
+| `nchar`, `nvarchar` | `tdsl::sql_parameter_nchar`, `tdsl::sql_parameter_nvarchar` |
+| `binary`, `varbinary` | `tdsl::sql_parameter_binary`, `tdsl::sql_parameter_varbinary` |
+| `uniqueidentifier` | `tdsl::sql_parameter_guid` |
+
+`float` (8 bytes), `decimal`, `numeric`, `money` and the date/time types cannot be bound as parameters yet.
 
 ----
 
 ## Installing the library
 
-Import the `tdslite-<version>.zip` into your libraries. See [releases](https://github.com/tdslite/tdslite/releases).
-
-### ... via Platform IO
-
-```bash
-    pio pkg install --library "mustafakemalgilor/tdslite"
-```
-
-See [the official PlatformIO registry page](https://registry.platformio.org/libraries/tdslite/tdslite/installation) for details.
-
 ### ... via the Arduino IDE library manager
 
 Just search for `tdslite`, and install it.
 
-Also, take a look at [ardu-badge](https://www.ardu-badge.com/tdslite) page for a detailed installation guide.
+Also, take a look at the [ardu-badge](https://www.ardu-badge.com/tdslite) page for a detailed installation guide.
+
+### ... via PlatformIO
+
+```bash
+pio pkg install --library "mustafakemalgilor/tdslite"
+```
+
+See [the official PlatformIO registry page](https://registry.platformio.org/libraries/tdslite/tdslite/installation) for details.
 
 ### ... via the Arduino IDE, manually
 
-`Sketch -> Include Library -> Add .ZIP Library...` and then select the downloaded `tdslite-<version>.zip` file.
+Download the `tdslite-<version>.zip` from the [releases](https://github.com/tdslite/tdslite/releases) page, then `Sketch -> Include Library -> Add .ZIP Library...` and select the downloaded file.
+
+----
+
+## Quick start
+
+Connect to a server, run a query and read the rows:
+
+```c++
+#include <Ethernet.h>
+#include <tdslite.h>
+
+// The buffer that the library will use for network I/O
+tdsl::uint8_t net_buf [768] = {};
+tdsl::arduino_driver<EthernetClient> driver{net_buf};
+
+// Invoked once for each row in the result set
+static void row_callback(void *, const tdsl::tds_colmetadata_token &,
+                         const tdsl::tdsl_row & row) {
+    const auto name = row [0].as<tdsl::char_view>();
+    Serial.write(name.data(), name.size());
+    Serial.print(' ');
+    Serial.println(row [1].as<tdsl::int32_t>());
+}
+
+void setup() {
+    Serial.begin(115200);
+
+    byte mac [] = {0xDE, 0xAD, 0xBE, 0xEF, 0xFE, 0xEE};
+    Ethernet.begin(mac, IPAddress(192, 168, 1, 244));
+
+    // Connection parameters are stored in program memory to save SRAM
+    decltype(driver)::progmem_connection_parameters params;
+    params.server_name = TDSL_PMEMSTR("192.168.1.22");
+    params.port        = 1433;
+    params.user_name   = TDSL_PMEMSTR("sa");
+    params.password    = TDSL_PMEMSTR("<your-password>");
+    params.db_name     = TDSL_PMEMSTR("master");
+    params.packet_size = {512};
+
+    if (not(decltype(driver)::e_driver_error_code::success == driver.connect(params))) {
+        Serial.println(F("Database connection failed!"));
+        while (true) {
+            delay(1000);
+        }
+    }
+
+    driver.execute_query(TDSL_PMEMSTR("CREATE TABLE #example_table(a varchar(12), b int);"));
+    driver.execute_query(TDSL_PMEMSTR("INSERT INTO #example_table VALUES('test', 1)"));
+}
+
+void loop() {
+    auto result = driver.execute_query(TDSL_PMEMSTR("SELECT * FROM #example_table"), row_callback);
+    Serial.println(result.affected_rows);
+    delay(10000);
+}
+```
+
+See [the examples](#examples) below for complete, commented sketches.
+
+----
+
+## Queries with parameters
+
+Parameters are named `@p0`, `@p1`, ... in the order they are given:
+
+```c++
+tdsl::sql_parameter_varchar a{"test"};
+tdsl::sql_parameter_int b{1};
+tdsl::sql_parameter_binding params []{a, b};
+
+auto result = driver.execute_rpc(
+    TDSL_PMEMSTR("SELECT * FROM #example_table WHERE a = @p0 AND b = @p1"), params,
+    tdsl::rpc_mode::executesql, row_callback);
+
+if (result) {
+    Serial.println(result.get()); // number of rows
+}
+```
+
+`execute_rpc` returns the number of rows on success, and a `tdsl::detail::e_rpc_error_code` (`result.error()`) on failure. The query text is limited to 4000 characters. Unlike `execute_query`, `execute_rpc` does not accept a plain string literal: wrap it with `TDSL_PMEMSTR(...)` or `tdsl::string_view{...}`.
+
+----
+
+## Handling errors
+
+The result of `execute_query` converts to `false` when the query failed, and tells why:
+
+```c++
+driver.set_info_callback(info_callback);
+
+auto result = driver.execute_query(TDSL_PMEMSTR("SELECT * FROM #example_table"), row_callback);
+
+if (not result) {
+    if (result.request_too_large) {
+        // The query does not fit into the network buffer. Nothing was sent.
+    } else if (result.network_error) {
+        // The connection is lost. Call driver.connect(...) again.
+    } else if (result.response_error) {
+        // The response could not be processed (e.g. unsupported column
+        // type, out of memory). The result set might be incomplete.
+    } else {
+        // The server reported an error. The message was delivered to
+        // the info callback.
+    }
+}
+```
+
+The messages that the server sends (e.g. `Invalid object name 'no_such_table'.`) are delivered to the info callback:
+
+```c++
+// Invoked for every info/error message that the server sends
+static void info_callback(void *, const tdsl::tds_info_token & token) noexcept {
+    Serial.print(token.is_error() ? F("error ") : F("info "));
+    Serial.print(token.number);
+    Serial.print(F(": "));
+    for (char16_t c : token.msgtext) {
+        Serial.print(static_cast<char>(c));
+    }
+    Serial.println();
+}
+```
+
+The connection stays usable after an error that is reported by the server. `driver.connect(...)` can be called again on the same driver object to reconnect; it starts a new session, so temporary tables of the previous session are gone.
+
+----
+
+## Memory usage
+
+tdslite uses the network buffer that you give to the driver for both sending and receiving, and allocates the column and field descriptors of a result set from the heap (`malloc`/`free` by default, see the [custom memory allocator example](https://github.com/tdslite/tdslite/tree/main/examples/arduino/06-custom-malloc)).
+
+The size of the network buffer determines two things:
+
+- **The longest query.** Queries are sent as UTF-16, so every character takes two bytes: `execute_query` can send a query of at most *buffer size / 2* characters (384 characters with a 768 byte buffer). A longer query is not sent, and the result reports `request_too_large`.
+- **The largest row.** Every row of a result set must fit into the network buffer. For example, a row with a single `varchar` field of 760 characters can be read with a 768 byte buffer, but one of 800 characters cannot. A row that does not fit ends the query with `network_error`, and the driver must be reconnected.
+
+The number of rows does not matter: a 500 row result set can be read through a 256 byte buffer.
+
+Some numbers for the Arduino Uno (ATmega328P, 2 kB of SRAM):
+
+| Sketch | Network buffer | Packet size | RAM | Flash |
+|---|---|---|---|---|
+| The [quick start](#quick-start) sketch above, with the Ethernet library (2.0.2) | 768 bytes | 512 | 1236 bytes used by global variables, out of 2048 | 23296 bytes |
+| The [simulation test firmware](https://github.com/tdslite/tdslite/tree/main/tests/simulation/avr), which runs queries, parameterized queries and multi-packet result sets on a simulated Uno | 640 bytes | 512 | 501 bytes free while running | 25848 bytes |
+
+The `packet_size` connection parameter must be between 512 and 32767.
+
+----
+
+## Examples
+
+Take a look at the examples below to get your hands dirty!
+
+- [01 - Initialize library](https://github.com/tdslite/tdslite/tree/main/examples/arduino/01-initialize-library): how to initialize the library.
+- [02 - CRUD with tdslite](https://github.com/tdslite/tdslite/tree/main/examples/arduino/02-create-insert-select-delete): the four basic operations: create, read, update, delete.
+- [03 - Read rows from table](https://github.com/tdslite/tdslite/tree/main/examples/arduino/03-select-rows): retrieve a result set with a query (a.k.a. `SELECT`ing rows).
+- [04 - Read info/error messages](https://github.com/tdslite/tdslite/tree/main/examples/arduino/04-info-callback): use the info callback to read info/error messages sent by the server.
+- [05 - Execute query with parameters](https://github.com/tdslite/tdslite/tree/main/examples/arduino/05-query-with-parameters): use and bind parameters in queries.
+- [06 - Custom memory allocator functions](https://github.com/tdslite/tdslite/tree/main/examples/arduino/06-custom-malloc): set user-defined malloc/free functions for tdslite's memory allocation.
+- [ESP WiFi example](https://github.com/tdslite/tdslite/blob/main/tests/sketches/esp/esp.cpp): tdslite, but with `WiFiClient` instead of `EthernetClient`.
+- [Arduino Uno WiFi rev.2](https://github.com/tdslite/tdslite/blob/main/examples/boards/uno_wifi_r2/uno_wifi_r2.ino): uses WiFiNINA & tdslite to perform INSERT & SELECT.
+- [minimal-sql-shell](https://github.com/tdslite/tdslite/tree/main/examples/minimal-sql-shell): a desktop playground to try SQL commands. Build the project (see [the contributing guide](https://github.com/tdslite/tdslite/blob/main/CONTRIBUTING.md)) and run the `./build/bin/tdslite.examples.minimal` executable.
+
+----
 
 ## The goal
 
-The main design goal of the project is to enable a wide variety of constrained devices (e.g. embedded, IoT) to talk to a TDS server (e.g. Microsoft SQL Server). The aim is not to implement the TDS standard down to every single letter. Most of the use cases do not require many legacy features that the TDS standard carries along, so the remaining feature set that TDS offer will be implemented on an `as-needed` basis, rather than being implemented upfront.
+The main design goal of the project is to enable a wide variety of constrained devices (e.g. embedded, IoT) to talk to a TDS server (e.g. Microsoft SQL Server). The aim is not to implement the TDS standard down to every single letter. Most of the use cases do not require many legacy features that the TDS standard carries along, so the remaining feature set that TDS offers will be implemented on an `as-needed` basis, rather than being implemented upfront.
 
-`tdslite` is:
+`tdslite` is not tied to any particular architecture, platform or environment. It is a self-contained library with no external dependencies, and it does not rely on the C++ standard library to function. Instead, the needed functionality from the C++ standard library is implemented from scratch (e.g., type_traits, span). The only things used from the toolchain are a few basic C headers (e.g. `stdint.h`, `stddef.h`, `string.h`, `stdlib.h`). Therefore, the only requirement to use this library is **to have a decent, C++11 compliant compiler**.
 
-- a lightweight, production-ready implementation that can work in embedded environments
-- agnostic from any particular architecture, platform, environment or standard library implementation (*except for a few basic things).
-- not embedded-centric, but embedded-suitable
+----
 
 ## The design
 
-`tdslite` is made from two main parts: the `tdslite` library, and the networking implementation. They're located at `tdslite` and `tdslite-net` folders respectively.
+`tdslite` is made from two main parts: the `tdslite` library, and the networking implementation. They're located in the [`src/tdslite`](https://github.com/tdslite/tdslite/tree/main/src/tdslite) and [`src/tdslite-net`](https://github.com/tdslite/tdslite/tree/main/src/tdslite-net) folders respectively.
 
-The main user-facing class of `tdslite` is the `tdslite::driver<T>` class, where the `T` is the networking implementation of choice. `tdslite` does not depend on any concrete networking implementation and can work with anything that satisfies the constraints defined in the [network_io_contract](src/tdslite-net/base/network_io_contract.hpp#L79) class.
+The main user-facing class of `tdslite` is the `tdsl::driver<T>` class, where the `T` is the networking implementation of choice. `tdslite` does not depend on any concrete networking implementation and can work with anything that satisfies the constraints defined in the [network_io_contract](https://github.com/tdslite/tdslite/blob/main/src/tdslite-net/base/network_io_contract.hpp) class.
 
-The `tdslite-net` library provides two of such networking implementations; one of them is based on `Boost.ASIO` (tdslite-net-asio), and the other one being `Arduino EthernetClient` interface compatible one(tdslite-net-arduino). ASIO-based networking implementation is used for the integration tests and the [example `sql shell` application](examples/minimal-sql-shell/minimal.cpp). `tdslite-net-arduino` can work with anything that implements the `EthernetClient` interface (e.g. EthernetClient, WiFiClient):
+The `tdslite-net` library provides two of such networking implementations; one of them is based on `Boost.ASIO` (tdslite-net-asio), and the other one being `Arduino EthernetClient` interface compatible one (tdslite-net-arduino). ASIO-based networking implementation is used for the integration tests and the [example `sql shell` application](https://github.com/tdslite/tdslite/blob/main/examples/minimal-sql-shell/minimal.cpp). `tdslite-net-arduino` can work with anything that implements the `EthernetClient` interface (e.g. EthernetClient, WiFiClient):
 
 ```c++
-    #include <Ethernet.h>
-    #include <WiFi.h>
-    #include <tdslite.h>
+#include <Ethernet.h>
+#include <WiFi.h>
+#include <tdslite.h>
 
-    tdsl::uint8_t net_buf[1024] = {};
+tdsl::uint8_t net_buf [768] = {};
 
-    /* You can use the arduino_driver with EthernetClient: */
-    tdsl::arduino_driver<EthernetClient> driver_e{net_buf};
+/* You can use the arduino_driver with EthernetClient: */
+tdsl::arduino_driver<EthernetClient> driver_e{net_buf};
 
-    /* ... or with WiFiClient: ... */
-    tdsl::arduino_driver<WiFiClient> driver_w{net_buf};
+/* ... or with WiFiClient: ... */
+tdsl::arduino_driver<WiFiClient> driver_w{net_buf};
 
-    /* ... or, even with your own, custom type that implements the EthernetClient interface: */
-    struct my_client {
-        int connect(const char * host, unsigned short port) ;
-        bool connected();
-        int available();
-        void flush();
-        void stop();
-        tdsl::size_t write(const unsigned char * buf, tdsl::size_t len);
-        int read(unsigned char * buf, unsigned long amount);
-        tdsl::uint16_t localPort();
-        tdsl::uint16_t remotePort();
-        IPAddress localIP();
-        IPAddress remoteIP();       
-    };
-    /* use your own custom type */
-    tdsl::arduino_driver<my_client> driver_c{net_buf};
+/* ... or, even with your own, custom type that implements the EthernetClient interface: */
+struct my_client {
+    int connect(const char * host, unsigned short port);
+    bool connected();
+    int available();
+    void flush();
+    void stop();
+    tdsl::size_t write(const unsigned char * buf, tdsl::size_t len);
+    int read(unsigned char * buf, unsigned long amount);
+    /* The two below are only needed when debug printing is enabled (TDSL_DEBUG_PRINT_ENABLED) */
+    tdsl::uint16_t remotePort();
+    IPAddress remoteIP();
+};
+/* use your own custom type */
+tdsl::arduino_driver<my_client> driver_c{net_buf};
 ```
 
 ----
 
-## Runtime dependencies
+## Tested hardware
 
-tdslite is a self-contained library with no external dependencies, and it does not rely on C++ standard library to function. Instead, needed functionality from C++ standard library is implemented from scratch as needed (e.g., type_traits, span). Therefore, the only requirement to use this library is **to have a decent, C++11 compliant compiler**.
+Before each release, the [verification sketches](https://github.com/tdslite/tdslite/tree/main/tests/sketches) must run stable for at least 3 days straight on the following hardware:
 
-----
-
-## The tech stack
-
-The below are the tools and libraries that used for developing this project:
-
-- `CMake`: build system generator for the project
-- `Docker`: The development environment containers
-- `googletest`: unit and integration tests
-- `Conan`: used as dependency manager, fetches dependencies for tests (e.g. Boost, googletest)
-- `Boost`: Used for the ASIO-based `test` network implementation
-- `clang-format`: Code formatting
-- `pio`: Platform.IO CLI, used for HW CI tests
-
-----
-
-## Testing
-
-Tests are under the [tests](tests/) folder. The tests are primarily separated to four categories:
-
-- [unit](tests/unit/) Unit tests.
-- [integration](tests/integration/) tdslite - MSSQL integration tests. These tests use the internal MSSQL server.
-- [cxxcompat](tests/cxxcompat/) All unit tests and integrations tests curated and compiled with C++11/14/17/20 modes.
-- [sketches](tests/sketches/) Verification sketches for real hardware tests
-
-### The release process
-
-There are a few simple criterias before releasing the new version of the `tdslite`.
-
-- All unit, integration and cxxcompat tests must be green.
-- The CI pipeline must be green.
-- The sketches* must run stable for at least 3 days straight in the device farm**, with
-  - No freezes
-  - No restarts
-  - No memory leaks
-
-### Sketches
-
-[sketches](tests/sketches/) that are intended for real hardware testing. These sketches are used for performing stability testing before the releases. The sketches and the used hardware list is as follows.
-
-- [Arduino sketch](tests/sketches/arduino/arduino.cpp):
+- [Arduino sketch](https://github.com/tdslite/tdslite/blob/main/tests/sketches/arduino/arduino.cpp):
   - Arduino Mega
   - Arduino Nano
   - Arduino Uno
   - Arduino Uno WiFi Rev. 2
   - Arduino Portenta H7
-- [ESP sketch](tests/sketches/esp/esp.cpp)
+- [ESP sketch](https://github.com/tdslite/tdslite/blob/main/tests/sketches/esp/esp.cpp):
   - NodeMCU-32 (ESP32S)
   - NodeMCU V3 (ESP8266MOD)
 
 We're intending to make this grow larger with more hardware and different kinds of tests. You can donate real hardware or a few bucks in order to make this list grow bigger.
 
+----
+
 ## Contributing
 
-See [the contributing guide](CONTRIBUTING.md) for detailed instructions on how to get started with our project.
+See [the contributing guide](https://github.com/tdslite/tdslite/blob/main/CONTRIBUTING.md) for detailed instructions on how to get started with our project, including the development environment, the tests and the release process.
 
 We accept different types of contributions, including some that don't require you to write a single line of code.
 
 ----
 
-## Q&A
+## Troubleshooting
 
-Q: My ethernet library is not supported. What can I do?
+**`connect` returns `connection_failed`.** The TCP connection could not be established. Check the server address and the port (1433 by default).
 
-A: Most of the mainstram third-party ethernet libraries are compatible with EthernetClient interface. For the ethernet libraries that are not compatible with EthernetClient interface you may:
+**`connect` returns `login_failed`.** Either the user name or the password is wrong (the info callback receives SQL Server error 18456, `Login failed for user ...`), or the server requires encryption, which tdslite does not support.
 
-- a) roll your own wrapper class
-- b) suggest third-party library author to implement a compatible interface
+**A number reads as zero.** The type given to `as<T>()` is wider than the column. For example, a `smallint` column reads as zero with `as<tdsl::int32_t>()`; use `as<tdsl::int16_t>()`. See [Reading column values](#reading-column-values).
+
+**A string looks garbled, or has a `\0` after every character.** The column is `nchar`/`nvarchar`, which is UTF-16. Read it with `as<tdsl::u16le_view>()` instead of `as<tdsl::char_view>()`.
+
+**The query result reports `request_too_large`.** The query does not fit into the network buffer. Shorten the query or enlarge the buffer, see [Memory usage](#memory-usage).
+
+**The query result reports `network_error` while reading a result set.** Either the connection is lost, or a row is larger than the network buffer. Reconnect with `driver.connect(...)`.
+
+**The query result reports `response_error`.** The response could not be processed: it has a column of an unsupported type (e.g. `sql_variant`), or there is not enough memory.
+
+**My ethernet library is not supported. What can I do?** Most of the mainstream third-party ethernet libraries are compatible with the `EthernetClient` interface. For the ethernet libraries that are not compatible with it, you may:
+
+- a) roll your own wrapper class (see [The design](#the-design))
+- b) suggest the third-party library author to implement a compatible interface
 - c) suggest tdslite inclusion
 
 The option `c` may be feasible if it's a widely adopted Ethernet library.

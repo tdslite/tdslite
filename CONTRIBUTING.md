@@ -63,3 +63,36 @@ If you don't want to use the shipped development environment containers, you'll 
 `tdslite` project treats development environment as a first class citizen. The development environment itself is a crucial part of any project; it has to be well-defined and consistent. Containers are lightweight, portable way to provide just that. With a well-defined development environment, anybody can start contributing to the project immediately without have to hassle with dependencies and prerequisites.
 
 The Github CI pipeline also uses the exact same image as the development environment, therefore the results and expected outcomes will be consistent everywhere.
+
+## The tech stack
+
+Below are the tools and libraries that are used for developing this project:
+
+- `CMake`: build system generator for the project
+- `Docker`: The development environment containers
+- `googletest`: unit and integration tests
+- `Conan`: used as dependency manager, fetches dependencies for tests (e.g. Boost, googletest)
+- `Boost`: Used for the ASIO-based `test` network implementation
+- `clang-format`: Code formatting
+- `pio`: PlatformIO CLI, used for HW CI tests
+
+## Testing
+
+Tests are under the [tests](tests/) folder. The tests are primarily separated into five categories:
+
+- [unit](tests/unit/) Unit tests.
+- [integration](tests/integration/) tdslite - MSSQL integration tests. These tests use the internal MSSQL server.
+- [cxxcompat](tests/cxxcompat/) All unit tests and integration tests curated and compiled with C++11/14/17/20 modes.
+- [simulation](tests/simulation/) End-to-end tests that run the test firmware on simulated AVR boards (simavr) against a real SQL Server.
+- [sketches](tests/sketches/) Verification sketches for real hardware tests: [arduino](tests/sketches/arduino/arduino.cpp), [esp](tests/sketches/esp/esp.cpp), [absolutemin](tests/sketches/absolutemin/absolutemin.cpp) and [progmem](tests/sketches/progmem/progmem.cpp).
+
+## The release process
+
+There are a few simple criteria before releasing a new version of `tdslite`:
+
+- All unit, integration and cxxcompat tests must be green.
+- The CI pipeline must be green.
+- The verification sketches must run stable for at least 3 days straight on the [tested hardware](README.md#tested-hardware), with
+  - No freezes
+  - No restarts
+  - No memory leaks
