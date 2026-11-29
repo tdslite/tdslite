@@ -83,7 +83,7 @@ Tests are under the [tests](tests/) folder. The tests are primarily separated in
 - [unit](tests/unit/) Unit tests.
 - [integration](tests/integration/) tdslite - MSSQL integration tests. These tests use the internal MSSQL server.
 - [cxxcompat](tests/cxxcompat/) All unit tests and integration tests curated and compiled with C++11/14/17/20 modes.
-- [simulation](tests/simulation/) End-to-end tests that run the test firmware on simulated AVR boards (simavr) against a real SQL Server.
+- [simulation](tests/simulation/) End-to-end tests that run the test firmware on simulated boards (AVR in simavr, ESP32 in QEMU) against a real SQL Server.
 - [sketches](tests/sketches/) Verification sketches for real hardware tests: [arduino](tests/sketches/arduino/arduino.cpp), [esp](tests/sketches/esp/esp.cpp), [absolutemin](tests/sketches/absolutemin/absolutemin.cpp) and [progmem](tests/sketches/progmem/progmem.cpp).
 
 ## The release process

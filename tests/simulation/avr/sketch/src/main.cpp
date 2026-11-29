@@ -1,8 +1,8 @@
 /**
  * _________________________________________________
- * End-to-end tdslite test running on a simulated AVR
- * (simavr), talking to a real SQL Server through
- * simavr_netbridge.
+ * End-to-end tdslite test running on a simulated board
+ * (AVR in simavr, ESP32 in QEMU), talking to a real SQL
+ * Server through simavr_netbridge / qemu_netbridge.
  *
  * @file   main.cpp
  *
@@ -13,8 +13,18 @@
  */
 
 #include <Arduino.h>
-#include <MemoryFree.h>
 #include <tdslite.h>
+
+#if defined(ESP32)
+static long free_ram() {
+    return static_cast<long>(ESP.getFreeHeap());
+}
+#else
+#include <MemoryFree.h>
+static long free_ram() {
+    return static_cast<long>(freeMemory());
+}
+#endif
 
 #include "serial_bridge_client.hpp"
 
@@ -24,7 +34,7 @@
 #ifndef SIM_PACKET_SIZE
 #define SIM_PACKET_SIZE 1024
 #endif
-// Resolved by simavr_netbridge on the host
+// Resolved by the netbridge on the host
 #ifndef SIM_SQL_SERVER
 #define SIM_SQL_SERVER "mssql-2022"
 #endif
@@ -108,7 +118,7 @@ static void test_connect() {
     params.port                = 1433;
     params.user_name           = TDSL_PMEMSTR("sa");
     params.password            = TDSL_PMEMSTR("2022-tds-lite-test!");
-    params.client_name         = TDSL_PMEMSTR("simavr");
+    params.client_name         = TDSL_PMEMSTR("tdslite-sim");
     params.app_name            = TDSL_PMEMSTR("tdslite-sim");
     params.db_name             = TDSL_PMEMSTR("master");
     params.packet_size         = {SIM_PACKET_SIZE};
@@ -186,8 +196,14 @@ static void test_server_error_keeps_connection() {
 
 void setup() {
     Serial.begin(115200);
-    LOG("tdslite simavr test, netbuf %d, packet %d, free RAM %d", SIM_NETBUF_SIZE,
-        SIM_PACKET_SIZE, freeMemory());
+#ifdef SIM_SYNC_MARKER
+    // The boot ROM and the bootloader print text to the same UART. The
+    // harness ignores everything until it sees this marker.
+    Serial.print(F(SIM_SYNC_MARKER));
+    Serial.flush();
+#endif
+    LOG("tdslite sim test, netbuf %d, packet %d, free RAM %ld", SIM_NETBUF_SIZE,
+        SIM_PACKET_SIZE, free_ram());
 
     test_connect();
     if (failures == 0) {
@@ -197,7 +213,7 @@ void setup() {
         test_server_error_keeps_connection();
     }
 
-    LOG("free RAM at end %d", freeMemory());
+    LOG("free RAM at end %ld", free_ram());
     if (failures == 0) {
         LOG("@@PASS");
     }
