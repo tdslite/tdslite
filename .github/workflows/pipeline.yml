@@ -200,6 +200,8 @@ jobs:
           pio lib --global install arduino-libraries/WiFiNINA
       - name: board-example-uno-wifi-r2
         run: pio ci --project-option="lib_ignore=CrashMonitor" --board uno_wifi_rev2 examples/boards/uno_wifi_r2/uno_wifi_r2.ino
+      - name: board-example-esp-wifi
+        run: pio ci --project-option="lib_ignore=WiFiNINA" --board nodemcu-32s --board nodemcuv2 examples/boards/esp_wifi/esp_wifi.ino
   Arduino-Library-Lint:
     runs-on: ubuntu-latest
     steps:
