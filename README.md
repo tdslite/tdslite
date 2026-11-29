@@ -270,7 +270,7 @@ Take a look at the examples below to get your hands dirty!
 - [04 - Read info/error messages](https://github.com/tdslite/tdslite/tree/main/examples/arduino/04-info-callback): use the info callback to read info/error messages sent by the server.
 - [05 - Execute query with parameters](https://github.com/tdslite/tdslite/tree/main/examples/arduino/05-query-with-parameters): use and bind parameters in queries.
 - [06 - Custom memory allocator functions](https://github.com/tdslite/tdslite/tree/main/examples/arduino/06-custom-malloc): set user-defined malloc/free functions for tdslite's memory allocation.
-- [ESP WiFi example](https://github.com/tdslite/tdslite/blob/main/tests/sketches/esp/esp.cpp): tdslite, but with `WiFiClient` instead of `EthernetClient`.
+- [ESP32 / ESP8266 (WiFi)](https://github.com/tdslite/tdslite/blob/main/examples/boards/esp_wifi/esp_wifi.ino): connects over WiFi with `WiFiClient`, inserts rows with a parameterized query and reads them back.
 - [Arduino Uno WiFi rev.2](https://github.com/tdslite/tdslite/blob/main/examples/boards/uno_wifi_r2/uno_wifi_r2.ino): uses WiFiNINA & tdslite to perform INSERT & SELECT.
 - [minimal-sql-shell](https://github.com/tdslite/tdslite/tree/main/examples/minimal-sql-shell): a desktop playground to try SQL commands. Build the project (see [the contributing guide](https://github.com/tdslite/tdslite/blob/main/CONTRIBUTING.md)) and run the `./build/bin/tdslite.examples.minimal` executable.
 
