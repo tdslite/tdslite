@@ -50,14 +50,25 @@ fi
 flash_copy="$(mktemp)"
 cp "$flash" "$flash_copy"
 
+# QEMU writes the firmware's serial output (UART0) straight into the log
+# file. QEMU's own messages go to a separate file.
+qemu_out="$(mktemp)"
+: >"$log"
+
 echo "### Running in QEMU (timeout ${timeout_s}s)"
-"$qemu" -nographic -monitor none -machine esp32 \
+"$qemu" -display none -monitor none -machine esp32 \
     -drive "file=$flash_copy,if=mtd,format=raw" \
     -nic user,model=open_eth \
     -global driver=timer.esp32.timg,property=wdt_disable,value=true \
-    >"$log" 2>&1 &
+    -serial "file:$log" \
+    </dev/null >"$qemu_out" 2>&1 &
 qemu_pid=$!
-trap 'kill "$qemu_pid" 2>/dev/null || true; rm -f "$flash_copy" $remove_log' EXIT
+
+# Show the firmware's output while it runs
+tail -n +1 -f "$log" &
+tail_pid=$!
+
+trap 'kill "$qemu_pid" "$tail_pid" 2>/dev/null || true; rm -f "$flash_copy" "$qemu_out" $remove_log' EXIT
 
 result=""
 for _ in $(seq 1 "$timeout_s"); do
@@ -76,7 +87,12 @@ for _ in $(seq 1 "$timeout_s"); do
     sleep 1
 done
 
-cat "$log"
+# Give tail a moment to print the last lines
+sleep 1
+kill "$tail_pid" 2>/dev/null || true
+echo
+echo "### QEMU messages:"
+cat "$qemu_out"
 
 case "$result" in
     pass)
