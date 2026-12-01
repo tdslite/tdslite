@@ -104,6 +104,11 @@ namespace {
         int listen_fd       = {-1};
         tdsl::uint16_t port = {0};
         std::atomic<bool> stopping{false};
+        std::vector<tdsl::uint8_t> received;
+        // NOTE: The function passed to serve() runs in this thread and
+        // may outlive the test body, so it must only refer to static
+        // data or to members of the fixture/server, never to the test's
+        // local variables.
         std::thread worker;
     };
 
@@ -179,15 +184,16 @@ TEST_F(socket_driver_fixture, connect_host_too_long) {
 // --------------------------------------------------------------------------------
 
 TEST_F(socket_driver_fixture, send_header_and_message) {
-    std::vector<tdsl::uint8_t> received;
-    server.serve([&](int fd) { received = loopback_server::read_exactly(fd, 7); });
+    // The server stores what it reads in its own member, which
+    // outlives the server thread (unlike the test's locals).
+    server.serve([this](int fd) { server.received = loopback_server::read_exactly(fd, 7); });
     ASSERT_TRUE(connect_to_server());
 
     const tdsl::uint8_t hdr [] = {1, 2, 3};
     const tdsl::uint8_t msg [] = {4, 5, 6, 7};
     EXPECT_EQ(uut.do_send(tdsl::byte_view{hdr}, tdsl::byte_view{msg}), 0);
     server.worker.join();
-    EXPECT_EQ(received, (std::vector<tdsl::uint8_t>{1, 2, 3, 4, 5, 6, 7}));
+    EXPECT_EQ(server.received, (std::vector<tdsl::uint8_t>{1, 2, 3, 4, 5, 6, 7}));
 }
 
 // --------------------------------------------------------------------------------
@@ -283,12 +289,13 @@ TEST_F(socket_driver_fixture, recv_timeout) {
 // --------------------------------------------------------------------------------
 
 TEST_F(socket_driver_fixture, receive_tds_pdu) {
-    // Two TDS packets, the first one without the EOM flag
-    const tdsl::uint8_t pdu [] = {
+    // Two TDS packets, the first one without the EOM flag.
+    // (static: the server thread must not refer to the test's stack)
+    static const tdsl::uint8_t pdu [] = {
         0x04, 0x00, 0x00, 0x0A, 0x00, 0x00, 0x00, 0x00, 'a', 'b',
         0x04, 0x01, 0x00, 0x0B, 0x00, 0x00, 0x00, 0x00, 'c', 'd', 'e',
     };
-    server.serve([&](int fd) { loopback_server::write_all(fd, pdu, sizeof(pdu)); });
+    server.serve([](int fd) { loopback_server::write_all(fd, pdu, sizeof(pdu)); });
     ASSERT_TRUE(connect_to_server());
 
     std::string payload;
