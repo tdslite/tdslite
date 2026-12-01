@@ -44,6 +44,21 @@
 namespace tdsl { namespace net {
 
     /**
+     * The most data mbedTLS puts into one outgoing TLS record. A larger
+     * write is split into several records, and SQL Server drops a strict
+     * connection when a TDS packet arrives in more than one record, so a
+     * TDS packet must not be larger than this. The default TDS packet size
+     * (4096) fits mbedTLS's default.
+     */
+#if defined(CONFIG_ESP_TLS_USING_MBEDTLS) && defined(CONFIG_MBEDTLS_SSL_OUT_CONTENT_LEN)
+    constexpr tdsl::size_t k_max_tls_record_payload = CONFIG_MBEDTLS_SSL_OUT_CONTENT_LEN;
+#elif defined(CONFIG_ESP_TLS_USING_MBEDTLS) && defined(CONFIG_MBEDTLS_SSL_MAX_CONTENT_LEN)
+    constexpr tdsl::size_t k_max_tls_record_payload = CONFIG_MBEDTLS_SSL_MAX_CONTENT_LEN;
+#else
+    constexpr tdsl::size_t k_max_tls_record_payload = 16384; // TLS's own limit
+#endif
+
+    /**
      * TLS settings of @ref tdsl_netimpl_esp_tls
      *
      * The strings are not copied: they must stay valid while connecting
@@ -120,6 +135,9 @@ namespace tdsl { namespace net {
              * CA certificate can't be parsed)
              */
             tls_setup_failed     = -11,
+            // A TDS packet is larger than a TLS record can hold (see
+            // k_max_tls_record_payload); nothing was sent
+            packet_too_large     = -12,
         };
 
         // --------------------------------------------------------------------------------
@@ -265,14 +283,28 @@ namespace tdsl { namespace net {
          * in front of the message, so the packet goes out in one write.
          *
          * @return 0 on success, e_socket_error otherwise. The connection is
-         *         closed if sending fails.
+         *         closed if sending fails. A packet larger than a TLS record
+         *         (k_max_tls_record_payload, i.e. a TDS packet size above it)
+         *         is not sent (packet_too_large), and the connection stays
+         *         usable: the first packet of a message is its largest, so
+         *         nothing of the message has been sent.
          */
         TDSL_SYMBOL_VISIBLE tdsl::int32_t do_send(byte_view header, byte_view message) noexcept {
             if (not is_connected()) {
                 return static_cast<tdsl::int32_t>(e_socket_error::not_connected);
             }
 
-            if (not write_all(this->as_packet(header, message))) {
+            const auto packet = this->as_packet(header, message);
+            if (packet.size_bytes() > k_max_tls_record_payload) {
+                TDSL_DEBUG_PRINTLN("tdsl_netimpl_esp_tls::do_send(...) -> error, a TDS packet "
+                                   "of %u bytes doesn't fit into a TLS record (%u bytes): use a "
+                                   "smaller TDS packet size",
+                                   static_cast<unsigned>(packet.size_bytes()),
+                                   static_cast<unsigned>(k_max_tls_record_payload));
+                return static_cast<tdsl::int32_t>(e_socket_error::packet_too_large);
+            }
+
+            if (not write_all(packet)) {
                 TDSL_DEBUG_PRINTLN("tdsl_netimpl_esp_tls::do_send(...) -> send failed, "
                                    "disconnecting");
                 do_disconnect();
@@ -480,10 +512,9 @@ namespace tdsl { namespace net {
 
         // --------------------------------------------------------------------------------
 
-        // mbedTLS puts up to CONFIG_MBEDTLS_SSL_OUT_CONTENT_LEN bytes (4096 by
-        // default) into a record: a TDS packet larger than that would be split
-        // into several records, which SQL Server doesn't accept. The default
-        // TDS packet size is 4096.
+        // do_send() makes sure that @p data fits into one TLS record: a
+        // partial write here means WANT_WRITE/WANT_READ, after which mbedTLS
+        // must be called again with the rest of the same data.
         inline bool write_all(byte_view data) noexcept {
             const tdsl::uint8_t * p  = data.data();
             tdsl::size_t remaining   = data.size_bytes();

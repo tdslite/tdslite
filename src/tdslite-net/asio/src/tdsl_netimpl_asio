@@ -69,7 +69,11 @@ namespace tdsl { namespace net {
                 disconnected = -2,
             };
 
-            TDSL_ASSERT(as_tcp(tcp)->is_connected());
+            // Not connected (e.g. disconnected after an I/O error, while
+            // the driver still considers the session logged in)
+            if (not as_tcp(tcp)->is_connected()) {
+                return e_result::disconnected;
+            }
             boost::system::error_code ec                        = {};
 
             const std::array<boost::asio::const_buffer, 2> bufs = {
@@ -135,7 +139,9 @@ namespace tdsl { namespace net {
 
         auto tdsl_netimpl_asio::do_recv(tdsl::uint32_t transfer_amount, byte_span dst_buf)
             -> network_io_result {
-            TDSL_ASSERT(as_tcp(tcp)->is_connected());
+            if (not as_tcp(tcp)->is_connected()) {
+                return tdsl::unexpected(-1); // not connected
+            }
             auto result = asio_detail::read_exactly(*as_tcp(tcp)->socket, transfer_amount, dst_buf);
             if (not result) {
                 do_disconnect();
