@@ -8,7 +8,7 @@
 # SPDX-License-Identifier:    MIT
 # _________________________________________________
 
-set(ALL_TEST_SOURCES ../unit/ut_tdslite.cpp ../unit/ut_binary_reader.cpp ../unit/ut_byte_swap.cpp ../unit/ut_span.cpp ../unit/ut_tdsl_login_context.cpp ../integration/it_tdsl_login_context.cpp)
+set(ALL_TEST_SOURCES ../unit/ut_tdslite.cpp ../unit/ut_binary_reader.cpp ../unit/ut_byte_swap.cpp ../unit/ut_span.cpp ../unit/ut_tdsl_login_context.cpp ../unit/ut_socket_driver.cpp ../integration/it_tdsl_login_context.cpp)
 
 make_component(
     tdslite.tests.cxx14

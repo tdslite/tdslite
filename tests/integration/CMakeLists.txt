@@ -23,6 +23,10 @@ make_component(
             SOURCES it_tdsl_driver.cpp
             LINK PRIVATE tdslite.net.asio
 
+    TARGET  TYPE UNIT_TEST
+            SUFFIX .tdsl_socket_driver
+            SOURCES it_tdsl_socket_driver.cpp
+
     ALL_NO_AUTO_COMPILATION_UNIT
     ALL_WITH_COVERAGE
     ALL_COVERAGE_TARGETS tdslite
