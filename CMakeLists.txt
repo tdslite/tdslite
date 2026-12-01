@@ -14,7 +14,9 @@
 # is all that's needed. The rest of this file is the development build
 # (tests, examples), which must not run in that case.
 if(ESP_PLATFORM)
-    idf_component_register(INCLUDE_DIRS "src" REQUIRES lwip)
+    # esp-tls: for the TLS implementation (tdslite-net/esp-idf/), only
+    # compiled when an application includes it
+    idf_component_register(INCLUDE_DIRS "src" REQUIRES lwip esp-tls)
     return()
 endif()
 
@@ -71,4 +73,4 @@ add_custom_target(
     remove_gcda_files ALL
     COMMAND find "${PROJECT_BINARY_DIR}" -name "*.gcda" -exec rm {} "\;"
     COMMENT "Removing .gcda files..."
-)
+)
