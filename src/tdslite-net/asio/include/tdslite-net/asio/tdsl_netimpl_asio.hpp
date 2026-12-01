@@ -26,11 +26,21 @@
 namespace tdsl { namespace net {
 
     /**
-     * Synchronous ASIO networking code for tdslite
+     * Synchronous ASIO networking code for tdslite. Unencrypted; see
+     * tdsl_netimpl_asio_tls.hpp for TLS.
      */
     struct tdsl_netimpl_asio : public network_io_base<tdsl_netimpl_asio> {
 
         using network_io_base<tdsl_netimpl_asio>::network_io_result;
+
+        /**
+         * do_connect() error codes
+         */
+        enum e_connect_error : int
+        {
+            resolve_failed    = -2,
+            connection_failed = -3,
+        };
 
         // --------------------------------------------------------------------------------
 
@@ -49,16 +59,14 @@ namespace tdsl { namespace net {
         // --------------------------------------------------------------------------------
 
         /**
-         * Connect to the target endpoint @p target : @p port
+         * Connect to the target endpoint @p target : @p port. An existing
+         * connection is closed first.
          *
          * @param [in] target Hostname or IP
          * @param [in] port Port number
          *
-         * @returns 0 when asynchronous resolve is dispatched for @p target and @p port
-         * @returns -1 when socket associated with network implementation is alive, call @ref
-         * do_disconnect first
-         * @returns -2 when asynchronous resolve operation of previous @ref do_connect call is still
-         * in progress
+         * @returns true_type when connected
+         * @returns one of @ref e_connect_error otherwise
          */
         TDSL_SYMBOL_VISIBLE tdsl::expected<tdsl::traits::true_type, int>
         do_connect(tdsl::char_view target, tdsl::uint16_t port);
@@ -81,9 +89,9 @@ namespace tdsl { namespace net {
          *
          * (scatter-gather I/O)
          *
-         * @returns 0 when asynchronous send is in progress
-         * @returns -1 when asynchronous send is not called due to  another
-         *           asynchronous send is already in progress
+         * @returns 0 when sent
+         * @returns -1 when the send was cancelled
+         * @returns -2 when the connection is lost (and closed)
          */
         TDSL_SYMBOL_VISIBLE tdsl::int32_t do_send(byte_view header, byte_view message) noexcept;
 
@@ -113,11 +121,8 @@ namespace tdsl { namespace net {
         // Underlying buffer
         static constexpr tdsl::uint32_t k_buffer_size = {16384};
         std::vector<tdsl::uint8_t> underlying_buffer{std::vector<tdsl::uint8_t>(k_buffer_size)};
-        // Type-erased smart pointers to asio-specific stuff
-        std::shared_ptr<void> io_context{nullptr};
-        std::shared_ptr<void> io_context_work_guard{nullptr};
-        std::shared_ptr<void> socket_handle{nullptr};
-        std::shared_ptr<void> resolver{nullptr};
+        // The TCP connection (type-erased, see tdsl_netimpl_asio_common.hpp)
+        std::shared_ptr<void> tcp{nullptr};
     };
 
 }} // namespace tdsl::net

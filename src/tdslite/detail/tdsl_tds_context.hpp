@@ -115,7 +115,31 @@ namespace tdsl { namespace detail {
             bool reserved : 4;
         } flags = {};
 
+    private:
+        // Network implementations report strict (TDS 8.0) connections with
+        // is_strict_encryption() (see network_io_base). Implementations
+        // without it never make strict connections.
+        template <typename T>
+        static auto strict_of(const T & net, int) noexcept -> decltype(net.is_strict_encryption()) {
+            return net.is_strict_encryption();
+        }
+
+        template <typename T>
+        static bool strict_of(const T &, long) noexcept {
+            return false;
+        }
+
     public:
+        // --------------------------------------------------------------------------------
+
+        /**
+         * Whether the current connection is a TDS 8.0 "strict" one. The
+         * server uses the TDS 7.2+ message framing on those.
+         */
+        inline bool is_strict_connection() const noexcept {
+            return strict_of(static_cast<const NetworkImplementation &>(*this), 0);
+        }
+
         // --------------------------------------------------------------------------------
 
         /**
@@ -292,12 +316,12 @@ namespace tdsl { namespace detail {
                     }
                 }
 
-                auto is_fixed_token_size = [](e_token_type t) -> tdsl::uint32_t {
+                auto is_fixed_token_size = [this](e_token_type t) -> tdsl::uint32_t {
                     switch (t) {
                         case e_token_type::done:
                         case e_token_type::doneinproc:
                         case e_token_type::doneproc:
-                            return 8;
+                            return done_token_size();
                         case e_token_type::offset:
                         case e_token_type::returnstatus:
                             return 4;
@@ -607,16 +631,25 @@ namespace tdsl { namespace detail {
         inline tdsl::uint32_t handle_done_token(tdsl::binary_reader<tdsl::endian::little> & rr) {
             // fe
             // 02 00 e0 00 00 00 00 00
-            static constexpr auto k_min_done_bytes = 8;
-            if (not rr.has_bytes(k_min_done_bytes)) {
-                return k_min_done_bytes - rr.remaining_bytes();
+            const tdsl::uint32_t done_bytes = done_token_size();
+            if (not rr.has_bytes(done_bytes)) {
+                return done_bytes - static_cast<tdsl::uint32_t>(rr.remaining_bytes());
             }
 
             tds_done_token token = {};
 
             token.status.value   = rr.read<tdsl::uint16_t>();
             token.curcmd         = rr.read<tdsl::uint16_t>();
-            token.done_row_count = rr.read<tdsl::uint32_t>();
+            if (is_strict_connection()) {
+                // TDS 7.2+: 64-bit row count. Counts above 2^32 - 1 are
+                // capped, the token keeps 32 bits.
+                const tdsl::uint32_t low  = rr.read<tdsl::uint32_t>();
+                const tdsl::uint32_t high = rr.read<tdsl::uint32_t>();
+                token.done_row_count      = high ? 0xFFFFFFFFu : low;
+            }
+            else {
+                token.done_row_count = rr.read<tdsl::uint32_t>();
+            }
 
             TDSL_DEBUG_PRINTLN(
                 "received done token -> status [%d] | cur_cmd [%d] | done_row_count [%d]",
@@ -626,6 +659,14 @@ namespace tdsl { namespace detail {
             }
             callbacks.done(token);
             return 0;
+        }
+
+        /**
+         * Size of a DONE/DONEPROC/DONEINPROC token, without the token type:
+         * 8 bytes in TDS 7.1, 12 in TDS 7.2+ (strict connections)
+         */
+        inline tdsl::uint32_t done_token_size() const noexcept {
+            return is_strict_connection() ? 12 : 8;
         }
 
         friend struct detail::net_rx_mixin<tds_context<NetworkImplementation>>;

@@ -1,0 +1,252 @@
+/**
+ * ____________________________________________________
+ * Boost.ASIO + OpenSSL based networking implementation
+ * for tdslite: TLS in TDS 8.0 "strict" mode
+ *
+ * @file   tdsl_netimpl_asio_tls.cpp
+ * @author mkg <hello@mkg.dev>
+ * @date   01.12.2026
+ *
+ * SPDX-License-Identifier:    MIT
+ * ____________________________________________________
+ */
+
+// May be enabled for diagnostics:
+// #define TDSL_DEBUG_PRINT_ENABLED
+
+#include <tdslite-net/asio/tdsl_netimpl_asio_tls.hpp>
+#include <tdslite/util/tdsl_debug_print.hpp>
+
+#include "tdsl_netimpl_asio_common.hpp"
+
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wnull-dereference"
+#pragma GCC diagnostic ignored "-Wold-style-cast"
+#pragma GCC diagnostic ignored "-Wuseless-cast"
+#include <boost/asio/ssl.hpp>
+#include <openssl/ssl.h>
+#include <openssl/x509v3.h>
+#pragma GCC diagnostic pop
+
+namespace {
+
+    namespace asio      = tdsl::net::asio_detail::asio;
+    using ssl_context_t = asio::ssl::context;
+    // The TLS stream refers to the socket owned by the TCP connection
+    using tls_stream_t  = asio::ssl::stream<tdsl::net::asio_detail::tcp_socket_t &>;
+
+    // --------------------------------------------------------------------------------
+
+    auto as_tls(std::shared_ptr<void> & v) noexcept -> tls_stream_t * {
+        return reinterpret_cast<tls_stream_t *>(v.get());
+    }
+
+    // --------------------------------------------------------------------------------
+
+    // OpenSSL's SSL_set_tlsext_host_name is a macro with C-style casts
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wold-style-cast"
+#pragma GCC diagnostic ignored "-Wuseless-cast"
+    bool set_sni(SSL * ssl, const char * host_name) noexcept {
+        return SSL_set_tlsext_host_name(ssl, host_name) == 1;
+    }
+#pragma GCC diagnostic pop
+
+} // namespace
+
+namespace tdsl { namespace net {
+
+        using asio_detail::as_tcp;
+
+        // --------------------------------------------------------------------------------
+
+        tdsl_netimpl_asio_tls::tdsl_netimpl_asio_tls() {
+            network_buffer = tdsl_buffer_object{
+                underlying_buffer.data(), static_cast<tdsl::uint32_t>(underlying_buffer.size())};
+            tcp = std::make_shared<asio_detail::tcp_connection>();
+        }
+
+        // --------------------------------------------------------------------------------
+
+        tdsl_netimpl_asio_tls::~tdsl_netimpl_asio_tls() {
+            // The TLS stream refers to the socket: it goes first
+            do_disconnect();
+        }
+
+        // --------------------------------------------------------------------------------
+
+        void tdsl_netimpl_asio_tls::set_tls_options(const tdsl_asio_tls_options & o) {
+            options = o;
+        }
+
+        // --------------------------------------------------------------------------------
+
+        tdsl::expected<tdsl::traits::true_type, int>
+        tdsl_netimpl_asio_tls::do_connect(tdsl::span<const char> target, tdsl::uint16_t port) {
+            // A (re)connect replaces the current connection
+            do_disconnect();
+
+            const std::string host{target.data(), target.size_bytes()};
+            const int r = as_tcp(tcp)->connect(host, port);
+            if (not(r == asio_detail::tcp_connection::connected)) {
+                return tdsl::unexpected(r);
+            }
+
+            // TDS 8.0 (strict): TLS first, then all TDS traffic in it
+            const int tr = start_tls(host);
+            if (not(tr == 0)) {
+                do_disconnect();
+                return tdsl::unexpected(tr);
+            }
+            TDSL_DEBUG_PRINT("tdsl_netimpl_asio_tls::do_connect(...) -> exit, connected\n");
+            return tdsl::traits::true_type{};
+        }
+
+        // --------------------------------------------------------------------------------
+
+        int tdsl_netimpl_asio_tls::start_tls(const std::string & connect_host) {
+            using e_result = e_connect_error;
+            boost::system::error_code ec;
+
+            auto ctx = std::make_shared<ssl_context_t>(ssl_context_t::tls_client);
+            SSL_CTX_set_min_proto_version(ctx->native_handle(), TLS1_2_VERSION);
+
+            if (options.verify) {
+                if (options.ca_file.empty()) {
+                    ctx->set_default_verify_paths(ec);
+                }
+                else {
+                    ctx->load_verify_file(options.ca_file, ec);
+                }
+                if (ec) {
+                    TDSL_DEBUG_PRINT("tdsl_netimpl_asio_tls::start_tls() -> error, cannot load "
+                                     "the CA certificates: %s\n",
+                                     ec.message().c_str());
+                    return e_result::tls_setup_failed;
+                }
+                ctx->set_verify_mode(asio::ssl::verify_peer);
+            }
+            else {
+                ctx->set_verify_mode(asio::ssl::verify_none);
+            }
+
+            auto stream = std::make_shared<tls_stream_t>(*as_tcp(tcp)->socket, *ctx);
+            SSL * ssl   = stream->native_handle();
+
+            const std::string & name =
+                options.host_name.empty() ? connect_host : options.host_name;
+            boost::system::error_code aec;
+            (void) asio::ip::make_address(name, aec);
+            const bool name_is_ip = not aec;
+
+            // SNI is for host names only
+            if (not name_is_ip && not set_sni(ssl, name.c_str())) {
+                return e_result::tls_setup_failed;
+            }
+
+            if (options.verify) {
+                X509_VERIFY_PARAM * param = SSL_get0_param(ssl);
+                X509_VERIFY_PARAM_set_hostflags(param, X509_CHECK_FLAG_NO_PARTIAL_WILDCARDS);
+                const int ok = name_is_ip
+                                   ? X509_VERIFY_PARAM_set1_ip_asc(param, name.c_str())
+                                   : X509_VERIFY_PARAM_set1_host(param, name.c_str(), name.size());
+                if (not(ok == 1)) {
+                    return e_result::tls_setup_failed;
+                }
+            }
+
+            if (options.alpn) {
+                static const unsigned char k_alpn [] = {7, 't', 'd', 's', '/', '8', '.', '0'};
+                // Returns 0 on success (unlike most of OpenSSL)
+                if (not(SSL_set_alpn_protos(ssl, k_alpn, sizeof(k_alpn)) == 0)) {
+                    return e_result::tls_setup_failed;
+                }
+            }
+
+            stream->handshake(asio::ssl::stream_base::client, ec);
+            if (ec) {
+                const long verify_result = SSL_get_verify_result(ssl);
+                TDSL_DEBUG_PRINT("tdsl_netimpl_asio_tls::start_tls() -> error, handshake "
+                                 "failed: %s (certificate: %s)\n",
+                                 ec.message().c_str(),
+                                 X509_verify_cert_error_string(verify_result));
+                return (options.verify && not(verify_result == X509_V_OK))
+                           ? e_result::tls_verify_failed
+                           : e_result::tls_handshake_failed;
+            }
+
+            TDSL_DEBUG_PRINT("tdsl_netimpl_asio_tls::start_tls() -> %s, %s\n",
+                             SSL_get_version(ssl), SSL_get_cipher_name(ssl));
+            tls_context       = std::move(ctx);
+            tls_stream        = std::move(stream);
+            strict_encryption = true;
+            return 0;
+        }
+
+        // --------------------------------------------------------------------------------
+
+        tdsl::int32_t tdsl_netimpl_asio_tls::do_send(byte_view header,
+                                                     byte_view message) noexcept {
+            TDSL_ASSERT(tls_stream);
+            // One TLS record for the whole packet: the TLS stream would
+            // otherwise send the header in a record of its own.
+            tx.assign(header.begin(), header.end());
+            tx.insert(tx.end(), message.begin(), message.end());
+
+            boost::system::error_code ec;
+            asio::write(*as_tls(tls_stream), asio::buffer(tx), ec);
+            if (ec) {
+                TDSL_DEBUG_PRINT("tdsl_netimpl_asio_tls::do_send(...) -> error, %s\n",
+                                 ec.message().c_str());
+                do_disconnect();
+                return -2; // disconnected
+            }
+            return 0;
+        }
+
+        // --------------------------------------------------------------------------------
+
+        auto tdsl_netimpl_asio_tls::do_recv(tdsl::uint32_t transfer_exactly) noexcept
+            -> network_io_result {
+            auto writer = network_buffer.get_writer();
+            if (transfer_exactly > writer->remaining_bytes()) {
+                TDSL_ASSERT(0);
+                return tdsl::unexpected(-2); // not enough space in the buffer
+            }
+
+            auto result = do_recv(transfer_exactly, writer->free_span());
+            if (result) {
+                const auto adv_r = writer->advance(*result);
+                TDSL_ASSERT(adv_r);
+                (void) adv_r;
+            }
+            return result;
+        }
+
+        // --------------------------------------------------------------------------------
+
+        auto tdsl_netimpl_asio_tls::do_recv(tdsl::uint32_t transfer_amount, byte_span dst_buf)
+            -> network_io_result {
+            TDSL_ASSERT(tls_stream);
+            auto result = asio_detail::read_exactly(*as_tls(tls_stream), transfer_amount, dst_buf);
+            if (not result) {
+                do_disconnect();
+            }
+            return result;
+        }
+
+        // --------------------------------------------------------------------------------
+
+        tdsl::int32_t tdsl_netimpl_asio_tls::do_disconnect() noexcept {
+            const bool was_connected = as_tcp(tcp)->is_connected();
+            // No TLS close_notify is sent: a synchronous TLS shutdown waits
+            // for the server's close_notify, and SQL Server doesn't need one.
+            // The TLS stream refers to the socket, so it goes first.
+            tls_stream.reset();
+            tls_context.reset();
+            strict_encryption = false;
+            as_tcp(tcp)->close();
+            return was_connected ? 0 : -1;
+        }
+
+}} // namespace tdsl::net
