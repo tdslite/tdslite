@@ -9,6 +9,9 @@
  *    when the test CA is embedded (see CMakeLists.txt).
  *    Needs SQL Server 2025 with a certificate from that
  *    CA.
+ *  - TLS through the Arduino backend, with a TLS client
+ *    built on esp-tls that writes like the ESP32 Arduino
+ *    core's WiFiClientSecure.
  *
  * @file   main.cpp
  *
@@ -33,6 +36,7 @@
 
 #include <cstdio>
 #include <cstring>
+#include <string>
 
 // --------------------------------------------------------------------------------
 
@@ -362,6 +366,174 @@ static void run_tls_tests() {
         static_cast<long>(heap_before) - static_cast<long>(esp_get_free_heap_size()));
 }
 
+// --------------------------------------------------------------------------------
+// The Arduino backend with a TLS client (tdsl_netimpl_arduino::set_tls_client)
+//
+// There's no WiFiClientSecure in QEMU (the ESP32 Arduino core has no driver for
+// the emulated Ethernet MAC), so this is a client with the same interface on
+// top of esp-tls. Like WiFiClientSecure, it passes each write() of up to 4096
+// bytes to mbedTLS in one call, so in one TLS record.
+
+// The Arduino backend's clock and sleep
+static inline unsigned long millis() {
+    return static_cast<unsigned long>(xTaskGetTickCount()) * portTICK_PERIOD_MS;
+}
+
+static inline void delay(unsigned long ms) {
+    vTaskDelay(pdMS_TO_TICKS(ms));
+}
+
+#include <tdslite.h>
+
+#include <sys/select.h>
+
+struct esp_tls_arduino_client {
+    int connect(const char * host, unsigned short port) {
+        stop();
+        esp_tls_cfg_t cfg = {};
+        cfg.cacert_buf    = reinterpret_cast<const unsigned char *>(test_ca_pem);
+        cfg.cacert_bytes  = static_cast<unsigned int>(std::strlen(test_ca_pem) + 1);
+        cfg.common_name   = CONFIG_TDSLITE_SIM_TLS_HOST_NAME;
+        cfg.timeout_ms    = 10000;
+        tls               = esp_tls_init();
+        if (tls == nullptr) {
+            return 0;
+        }
+        if (esp_tls_conn_new_sync(host, static_cast<int>(std::strlen(host)), port, &cfg, tls) !=
+            1) {
+            stop();
+            return 0;
+        }
+        return 1;
+    }
+
+    size_t write(const unsigned char * buf, size_t len) {
+        if (tls == nullptr) {
+            return 0;
+        }
+        largest_write = len > largest_write ? len : largest_write;
+        size_t sent   = 0;
+        while (sent < len) {
+            const size_t chunk = (len - sent) > 4096 ? 4096 : (len - sent);
+            const ssize_t r    = esp_tls_conn_write(tls, buf + sent, chunk);
+            if (r > 0) {
+                sent += static_cast<size_t>(r);
+            }
+            else if (r != ESP_TLS_ERR_SSL_WANT_READ && r != ESP_TLS_ERR_SSL_WANT_WRITE) {
+                break;
+            }
+        }
+        return sent;
+    }
+
+    // Decrypted data waiting, or encrypted data on the socket
+    int available() {
+        if (tls == nullptr) {
+            return 0;
+        }
+        const ssize_t n = esp_tls_get_bytes_avail(tls);
+        if (n > 0) {
+            return static_cast<int>(n);
+        }
+        int fd = -1;
+        if (esp_tls_get_conn_sockfd(tls, &fd) != ESP_OK || fd < 0) {
+            return 0;
+        }
+        fd_set rfds;
+        FD_ZERO(&rfds);
+        FD_SET(fd, &rfds);
+        timeval tv = {0, 0};
+        return select(fd + 1, &rfds, nullptr, nullptr, &tv) > 0 ? 1 : 0;
+    }
+
+    // > 0: bytes read, < 0: no data yet, 0: connection closed
+    int read(unsigned char * buf, unsigned long amount) {
+        if (tls == nullptr) {
+            return 0;
+        }
+        const ssize_t r = esp_tls_conn_read(tls, buf, amount);
+        if (r > 0) {
+            return static_cast<int>(r);
+        }
+        if (r == ESP_TLS_ERR_SSL_WANT_READ || r == ESP_TLS_ERR_SSL_WANT_WRITE) {
+            return -1;
+        }
+        return 0;
+    }
+
+    void flush() {}
+
+    void stop() {
+        if (tls) {
+            esp_tls_conn_destroy(tls);
+            tls = nullptr;
+        }
+    }
+
+    esp_tls_t * tls      = {nullptr};
+    size_t largest_write = {0};
+};
+
+static tdsl::uint8_t arduino_tls_net_buf [2048] = {};
+static tdsl::arduino_driver<esp_tls_arduino_client> arduino_tls_driver{arduino_tls_net_buf};
+
+static void run_arduino_tls_tests() {
+    using driver_t = tdsl::arduino_driver<esp_tls_arduino_client>;
+    LOG("[suite] TLS through the Arduino backend (a WiFiClientSecure-like client)");
+    arduino_tls_driver.set_info_callback(&info_callback, nullptr);
+
+    LOG("[test] without set_tls_client: logs in, but queries fail");
+    {
+        // The connection is encrypted, but the driver doesn't know. The
+        // login is the same on a strict connection, but requests after it
+        // lack the headers the server requires there (error 4009).
+        CHECK(driver_t::e_driver_error_code::success ==
+              arduino_tls_driver.connect(make_params<driver_t>()));
+        CHECK(!arduino_tls_driver.network().is_strict_encryption());
+        CHECK(!static_cast<bool>(arduino_tls_driver.execute_query("SELECT 1;")));
+    }
+
+    LOG("[test] connect + login with set_tls_client");
+    arduino_tls_driver.network().set_tls_client(true);
+    const bool connected =
+        driver_t::e_driver_error_code::success == arduino_tls_driver.connect(make_params<driver_t>());
+    CHECK(connected);
+    CHECK(arduino_tls_driver.network().is_strict_encryption());
+
+    if (connected) {
+        rows_state s;
+        const auto r = arduino_tls_driver.execute_query(
+            "SELECT CAST(CASE WHEN encrypt_option = 'TRUE' THEN 1 ELSE 0 END AS INT) "
+            "FROM sys.dm_exec_connections WHERE session_id = @@SPID;",
+            collect_rows, &s);
+        LOG("[test] the server sees the connection as encrypted");
+        CHECK(static_cast<bool>(r));
+        CHECK(s.count == 1 && s.a_sum == 1);
+        run_query_tests(arduino_tls_driver);
+
+        // Each TDS packet went out as one write (at most the 2048-byte
+        // network buffer, so in one TLS record)
+        LOG("[test] each packet in one write, %u bytes at most",
+            static_cast<unsigned>(arduino_tls_driver.network().client().largest_write));
+        CHECK(arduino_tls_driver.network().client().largest_write <= sizeof(arduino_tls_net_buf));
+
+        LOG("[test] TDS packet larger than the client's TLS record is refused");
+        arduino_tls_driver.network().set_tls_client(true, /*max_record_payload=*/512);
+        const std::string long_query = "SELECT 1 /*" + std::string(400, '.') + "*/;";
+        const auto big = arduino_tls_driver.execute_query(
+            tdsl::string_view{long_query.data(), static_cast<tdsl::uint32_t>(long_query.size())});
+        CHECK(!static_cast<bool>(big));
+        CHECK(big.network_error);
+        rows_state u;
+        CHECK(static_cast<bool>(arduino_tls_driver.execute_query("SELECT 3;", collect_rows, &u)));
+        CHECK(u.count == 1 && u.a_sum == 3);
+        arduino_tls_driver.network().set_tls_client(true);
+    }
+
+    arduino_tls_driver.network().do_disconnect();
+    CHECK(!arduino_tls_driver.network().is_strict_encryption());
+}
+
 #endif
 
 // --------------------------------------------------------------------------------
@@ -380,6 +552,7 @@ extern "C" void app_main(void) {
         static_cast<unsigned long>(uxTaskGetStackHighWaterMark(nullptr)));
 #if defined(TDSLITE_SIM_TLS)
     run_tls_tests();
+    run_arduino_tls_tests();
 #else
     LOG("[suite] TLS skipped (built without the test CA)");
 #endif
