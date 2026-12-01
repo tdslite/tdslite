@@ -13,6 +13,7 @@
 #include <string>
 #include <algorithm>
 #include <tdslite/detail/tdsl_command_context.hpp>
+#include <tdslite/detail/tdsl_login_context.hpp>
 #include <tdslite/util/tdsl_hex_dump.hpp>
 
 #include <gtest/gtest.h>
@@ -404,13 +405,30 @@ namespace {
             tdsl::binary_reader<tdsl::endian::little> rr{
                 tdsl::byte_view{response.data(), response.size()}
             };
-            packet_cb(packet_uptr, tdsl::detail::e_tds_message_type::tabular_result, rr);
+            needed_bytes =
+                packet_cb(packet_uptr, tdsl::detail::e_tds_message_type::tabular_result, rr);
         }
 
         tdsl::uint32_t (*packet_cb)(void *, tdsl::detail::e_tds_message_type,
                                     tdsl::binary_reader<tdsl::endian::little> &) = nullptr;
         void * packet_uptr                                                       = nullptr;
         std::vector<tdsl::uint8_t> response;
+        // What the parser said it still needs after the last response; 0
+        // when it consumed the response completely
+        tdsl::uint32_t needed_bytes = {0};
+    };
+
+    // Login response: LOGINACK, then a DONE with a 32-bit row count. That's
+    // the 7.1 framing, which SQL Server uses for the login response on
+    // strict connections too.
+    const std::vector<tdsl::uint8_t> k_login_response{
+        0xAD, 0x0C, 0x00,             // LOGINACK, 12 bytes
+        0x01,                         // interface
+        0x71, 0x00, 0x00, 0x01,       // TDS version
+        0x01, 'x',  0x00,             // program name
+        0x10, 0x00, 0x00, 0x00,       // program version
+        0xFD, 0x00, 0x00, 0x00, 0x00, // DONE
+        0x00, 0x00, 0x00, 0x00        // row count (32 bits)
     };
 
     // ALL_HEADERS with one transaction descriptor header
@@ -424,9 +442,31 @@ namespace {
 
     template <bool Strict>
     struct strict_fixture : public ::testing::Test {
-        using net_t  = mock_replying_network_impl<Strict>;
-        using cc_t   = tdsl::detail::command_context<net_t>;
-        using ctx_t  = typename cc_t::tds_context_type;
+        using net_t   = mock_replying_network_impl<Strict>;
+        using cc_t    = tdsl::detail::command_context<net_t>;
+        using ctx_t   = typename cc_t::tds_context_type;
+        using login_t = tdsl::detail::login_context<net_t>;
+
+        // Log in first: the framing switches after the login
+        void SetUp() override {
+            ASSERT_FALSE(tds_ctx.uses_tds72_framing());
+            tds_ctx.response = k_login_response;
+            {
+                login_t login{tds_ctx};
+                typename login_t::login_parameters params;
+                params.server_name = "localhost";
+                params.db_name     = "test";
+                params.user_name   = "sa";
+                params.password    = "test";
+                params.client_name = "unit test";
+                ASSERT_EQ(login.do_login(params), login_t::e_login_status::success);
+            }
+            // The login response is parsed completely, its DONE included
+            ASSERT_EQ(tds_ctx.needed_bytes, 0u);
+            ASSERT_EQ(tds_ctx.uses_tds72_framing(), Strict);
+            tds_ctx.send_buffer.clear();
+        }
+
         ctx_t tds_ctx;
         cc_t command_ctx{tds_ctx};
     };
@@ -496,4 +536,20 @@ TEST_F(non_strict_command_ctx_ut_fixture, no_all_headers_and_32_bit_row_count) {
     EXPECT_EQ(r.affected_rows, 7u);
     // Just the query text
     EXPECT_EQ(tds_ctx.send_buffer.size(), 16u);
+}
+
+// --------------------------------------------------------------------------------
+
+TEST_F(strict_command_ctx_ut_fixture, failed_login_resets_the_framing) {
+    // No LOGINACK this time
+    tds_ctx.response = {0xFD, 0x02, 0x00, 0x00, 0x00, 0, 0, 0, 0};
+    login_t login{tds_ctx};
+    login_t::login_parameters params;
+    params.server_name = "localhost";
+    params.db_name     = "test";
+    params.user_name   = "sa";
+    params.password    = "wrong";
+    params.client_name = "unit test";
+    EXPECT_EQ(login.do_login(params), login_t::e_login_status::failure);
+    EXPECT_FALSE(tds_ctx.uses_tds72_framing());
 }

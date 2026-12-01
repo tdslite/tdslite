@@ -481,14 +481,15 @@ namespace tdsl { namespace detail {
     private:
         /**
          * Write the ALL_HEADERS block that SQL batch and RPC requests start
-         * with in TDS 7.2+. Only on strict (TDS 8.0) connections: the server
-         * uses the 7.2+ framing there, and rejects requests without it.
+         * with in TDS 7.2+. Only after a login on a strict (TDS 8.0)
+         * connection: the server uses the 7.2+ framing there, and rejects
+         * requests without it.
          *
          * Contains a single transaction descriptor header: no transaction
          * (descriptor 0), one outstanding request.
          */
         inline void write_all_headers() noexcept {
-            if (not tds_ctx.is_strict_connection()) {
+            if (not tds_ctx.uses_tds72_framing()) {
                 return;
             }
             tds_ctx.write_le(tdsl::uint32_t{22}); // ALL_HEADERS: total length
