@@ -167,8 +167,8 @@ namespace tdsl { namespace net {
 
             while (attempts--) {
                 TDSL_DEBUG_PRINTLN("tdsl_netimpl_socket::do_connect(...) -> attempting to "
-                                   "connect to %s:%s, %u retries remaining",
-                                   host, service, static_cast<unsigned>(attempts));
+                                   "connect to %s:%s, %lu retries remaining",
+                                   host, service, static_cast<unsigned long>(attempts));
 
                 last_error = try_connect(host, service);
                 if (is_connected()) {
@@ -466,7 +466,8 @@ namespace tdsl { namespace net {
             // usleep() only accepts values below one second
             while (ms > 0) {
                 const tdsl::uint32_t chunk = ms > 500 ? 500 : ms;
-                ::usleep(static_cast<useconds_t>(chunk * 1000));
+                // chunk * 1000 <= 500000, which useconds_t can always hold
+                ::usleep(chunk * 1000);
                 ms -= chunk;
             }
         }
