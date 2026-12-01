@@ -73,6 +73,7 @@ Below are the tools and libraries that are used for developing this project:
 - `googletest`: unit and integration tests
 - `Conan`: used as dependency manager, fetches dependencies for tests (e.g. Boost, googletest)
 - `Boost`: Used for the ASIO-based `test` network implementation
+- `OpenSSL`: TLS for the ASIO-based TLS network implementation (fetched by Conan, linked statically)
 - `clang-format`: Code formatting
 - `pio`: PlatformIO CLI, used for HW CI tests
 

@@ -19,6 +19,7 @@ dependencies:
   idf: ">=5.0"
 examples:
   - path: examples/esp-idf/query
+  - path: examples/esp-idf/query-tls
 files:
   exclude:
     - ".*"

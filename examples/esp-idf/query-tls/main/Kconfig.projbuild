@@ -1,0 +1,44 @@
+menu "tdslite example"
+
+    config TDSLITE_EXAMPLE_SERVER
+        string "SQL Server host name or IP address"
+        default "db.example"
+        help
+            The server's certificate must list this name (or address),
+            unless "Host name in the certificate" names another one.
+
+    config TDSLITE_EXAMPLE_PORT
+        int "SQL Server port"
+        range 1 65535
+        default 1433
+
+    config TDSLITE_EXAMPLE_USER
+        string "User name (SQL Server authentication)"
+        default "sa"
+
+    config TDSLITE_EXAMPLE_PASSWORD
+        string "Password"
+        default ""
+
+    config TDSLITE_EXAMPLE_DATABASE
+        string "Database"
+        default "master"
+
+    config TDSLITE_EXAMPLE_TLS_HOST_NAME
+        string "Host name in the certificate (optional)"
+        default ""
+        help
+            The name to check the server's certificate against, when it
+            differs from the server name above, e.g. when connecting by IP
+            address to a server whose certificate lists host names only.
+            Empty: the server name above.
+
+    config TDSLITE_EXAMPLE_USE_CRT_BUNDLE
+        bool "Use ESP-IDF's certificate bundle instead of main/ca.pem"
+        default n
+        depends on MBEDTLS_CERTIFICATE_BUNDLE
+        help
+            Trust the public CAs of ESP-IDF's certificate bundle, e.g. for
+            Azure SQL, instead of the CA in main/ca.pem.
+
+endmenu
