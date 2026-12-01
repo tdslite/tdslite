@@ -22,7 +22,8 @@ Usage: tds8_probe.py [host] [port]
 Finding from running it against SQL Server 2025: logins work in every
 combination, but the server then uses the TDS 7.2+ message framing on
 strict connections (ALL_HEADERS required, 8-byte DONE row counts). The
-probe only checks logins, not that.
+probe only checks logins; the other scripts in this directory look at what
+happens after the login (see README.md).
 """
 
 import os

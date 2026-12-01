@@ -119,7 +119,7 @@ Download the `tdslite-<version>.zip` from the [releases](https://github.com/tdsl
 idf.py add-dependency "tdslite/tdslite"
 ```
 
-Then use the [BSD sockets](#bsd-sockets) networking implementation (`tdsl::socket_driver`), or `tdsl::esp_tls_driver` for an encrypted connection (see [TLS](#esp-idf)). See [examples/esp-idf/query](https://github.com/tdslite/tdslite/tree/main/examples/esp-idf/query) for a complete project that connects over Wi-Fi or Ethernet. ESP-IDF 5.0 or newer is required; CI builds the example with ESP-IDF 5.3 and the latest ESP-IDF, for ESP32, ESP32-C3 and ESP32-S3, and runs an end-to-end test in QEMU.
+Then use the [BSD sockets](#bsd-sockets) networking implementation (`tdsl::socket_driver`), or `tdsl::esp_tls_driver` for an encrypted connection (see [TLS](#esp-idf)). See [examples/esp-idf/query](https://github.com/tdslite/tdslite/tree/main/examples/esp-idf/query) for a complete project that connects over Wi-Fi or Ethernet, and [examples/esp-idf/query-tls](https://github.com/tdslite/tdslite/tree/main/examples/esp-idf/query-tls) for the same over TLS. ESP-IDF 5.0 or newer is required; CI builds the example with ESP-IDF 5.3 and the latest ESP-IDF, for ESP32, ESP32-C3 and ESP32-S3, and runs an end-to-end test in QEMU.
 
 ----
 
@@ -364,6 +364,8 @@ A failed TLS connection makes `connect` return `connection_failed`. The network 
 
 Link with the `tdslite.net.asio.tls` CMake target, which exists when CMake finds OpenSSL (`tdslite.net.asio.tls: enabled` in the CMake output). The plain `tdsl_netimpl_asio` stays unencrypted and doesn't need OpenSSL.
 
+tdslite's own CMake project gets OpenSSL (3.3.2) from conan, with its other dependencies: there's nothing to install. Conan builds it from source the first time, which takes a minute or so. It is linked statically, so `tdslite.net.asio.tls` doesn't depend on the system's OpenSSL at run time, and on Linux its symbols aren't exported from the library.
+
 ```c++
 #include <tdslite/tdslite.hpp>
 #include <tdslite-net/asio/tdsl_netimpl_asio_tls.hpp>
@@ -380,7 +382,7 @@ The certificate is checked against the host name given to `connect`. When connec
 
 #### ESP-IDF
 
-`tdsl::esp_tls_driver` works like `tdsl::socket_driver` (the caller supplies the network buffer), with esp-tls underneath. The tdslite component already depends on esp-tls.
+`tdsl::esp_tls_driver` works like `tdsl::socket_driver` (the caller supplies the network buffer), with esp-tls underneath. The tdslite component already depends on esp-tls. [examples/esp-idf/query-tls](https://github.com/tdslite/tdslite/tree/main/examples/esp-idf/query-tls) is a complete project.
 
 ```c++
 #include <tdslite-net/esp-idf/tdsl_netimpl_esp_tls.hpp>

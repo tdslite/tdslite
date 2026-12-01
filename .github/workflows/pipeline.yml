@@ -303,6 +303,12 @@ jobs:
           esp_idf_version: ${{ matrix.idf_version }}
           target: ${{ matrix.target }}
           path: examples/esp-idf/query
+      - name: Build examples/esp-idf/query-tls
+        uses: espressif/esp-idf-ci-action@v1
+        with:
+          esp_idf_version: ${{ matrix.idf_version }}
+          target: ${{ matrix.target }}
+          path: examples/esp-idf/query-tls
   ESP-IDF-Simulation:
     # Runs the ESP-IDF test firmware on a simulated ESP32 with an emulated
     # Ethernet MAC, against a real SQL Server: plaintext (BSD sockets
