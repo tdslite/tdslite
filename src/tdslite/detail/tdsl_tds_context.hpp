@@ -112,7 +112,11 @@ namespace tdsl { namespace detail {
             // The final DONE token of the current response is received.
             // Reset at the start of each response.
             bool response_complete : 1;
-            bool reserved : 4;
+            // Requests and responses use the TDS 7.2+ framing (ALL_HEADERS,
+            // 64-bit DONE row counts). Set after a login on a strict
+            // connection, see uses_tds72_framing().
+            bool tds72_framing : 1;
+            bool reserved : 3;
         } flags = {};
 
     private:
@@ -133,11 +137,26 @@ namespace tdsl { namespace detail {
         // --------------------------------------------------------------------------------
 
         /**
-         * Whether the current connection is a TDS 8.0 "strict" one. The
-         * server uses the TDS 7.2+ message framing on those.
+         * Whether the current connection is a TDS 8.0 "strict" one
          */
         inline bool is_strict_connection() const noexcept {
             return strict_of(static_cast<const NetworkImplementation &>(*this), 0);
+        }
+
+        // --------------------------------------------------------------------------------
+
+        /**
+         * Whether the requests and responses use the TDS 7.2+ framing:
+         * ALL_HEADERS at the start of SQL batch and RPC requests, 64-bit row
+         * counts in DONE tokens.
+         *
+         * SQL Server treats a strict connection as TDS 8.0 and uses this
+         * framing after the login, whatever TDS version the login asks for.
+         * The login response itself still uses the 7.1 framing, and the
+         * data types stay those of the TDS version in the login (7.1).
+         */
+        inline bool uses_tds72_framing() const noexcept {
+            return flags.tds72_framing;
         }
 
         // --------------------------------------------------------------------------------
@@ -640,7 +659,7 @@ namespace tdsl { namespace detail {
 
             token.status.value   = rr.read<tdsl::uint16_t>();
             token.curcmd         = rr.read<tdsl::uint16_t>();
-            if (is_strict_connection()) {
+            if (uses_tds72_framing()) {
                 // TDS 7.2+: 64-bit row count. Counts above 2^32 - 1 are
                 // capped, the token keeps 32 bits.
                 const tdsl::uint32_t low  = rr.read<tdsl::uint32_t>();
@@ -663,10 +682,10 @@ namespace tdsl { namespace detail {
 
         /**
          * Size of a DONE/DONEPROC/DONEINPROC token, without the token type:
-         * 8 bytes in TDS 7.1, 12 in TDS 7.2+ (strict connections)
+         * 8 bytes in TDS 7.1, 12 in TDS 7.2+ (see uses_tds72_framing())
          */
         inline tdsl::uint32_t done_token_size() const noexcept {
-            return is_strict_connection() ? 12 : 8;
+            return uses_tds72_framing() ? 12 : 8;
         }
 
         friend struct detail::net_rx_mixin<tds_context<NetworkImplementation>>;

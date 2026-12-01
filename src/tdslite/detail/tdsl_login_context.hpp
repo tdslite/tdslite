@@ -237,6 +237,9 @@ namespace tdsl {
                 // Forget any previous authentication state. The flag is set again
                 // only if the server acknowledges this login (LOGINACK).
                 tds_ctx.flags.authenticated = {false};
+                // The login response itself uses the TDS 7.1 framing, also on
+                // strict connections (see uses_tds72_framing())
+                tds_ctx.flags.tds72_framing = {false};
 
                 if (not has_valid_string_lengths(params)) {
                     TDSL_DEBUG_PRINTLN("login_context::do_login(...) -> error, a login "
@@ -400,6 +403,11 @@ namespace tdsl {
 
                 // Receive the login response
                 tds_ctx.receive_tds_pdu();
+
+                // Everything after a login on a strict connection uses the
+                // TDS 7.2+ framing
+                tds_ctx.flags.tds72_framing = {tds_ctx.is_authenticated() &&
+                                               tds_ctx.is_strict_connection()};
 
                 // TODO: More definitive login error codes
                 return tds_ctx.is_authenticated() ? e_login_status::success
