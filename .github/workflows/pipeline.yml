@@ -41,8 +41,6 @@ jobs:
           path: build
           restore-keys: |
             build-dir-${{ matrix.cmake_preset }}
-      - name: Install OpenSSL (TLS in tdslite.net.asio)
-        run: apt-get -y update && apt-get -y install libssl-dev
       - name: Pre
         run: |
           git --version
@@ -91,7 +89,7 @@ jobs:
           curl https://packages.microsoft.com/keys/microsoft.asc | sudo apt-key add -
           curl https://packages.microsoft.com/config/ubuntu/20.04/prod.list | sudo tee /etc/apt/sources.list.d/msprod.list
           sudo apt-get -y update
-          sudo ACCEPT_EULA=y apt-get -y install mssql-tools unixodbc-dev libssl-dev
+          sudo ACCEPT_EULA=y apt-get -y install mssql-tools unixodbc-dev
           /usr/bin/timeout 90 /bin/bash -c 'until /opt/mssql-tools/bin/sqlcmd -S "mssql-2022" -U "sa" -P "2022-tds-lite-test!" -Q "exit"; do >&2 echo "Database is unavailable - sleeping"; sleep 1; done'
       - uses: actions/checkout@v3
         with:
@@ -127,14 +125,20 @@ jobs:
         password: ${{ secrets.github_token }}
       options: --user root
     steps:
-      - name: Install the Docker CLI and OpenSSL
+      - name: Install the Docker CLI
         # The job container gets the runner's Docker socket, the CLI to use
-        # it may be missing from the image
+        # it may be missing from the image. Not through apt: the image's
+        # package sources have moved on, and installing from them upgrades
+        # half of the system (and fails). OpenSSL for the TLS backend comes
+        # from conan; the openssl command (for the certificates) is in the
+        # image.
         run: |
-          apt-get -y update
-          apt-get -y install libssl-dev openssl
-          command -v docker >/dev/null || apt-get -y install docker.io
+          if ! command -v docker >/dev/null; then
+            curl -fsSL https://download.docker.com/linux/static/stable/x86_64/docker-27.5.1.tgz | tar -xz -C /tmp
+            install -m 0755 /tmp/docker/docker /usr/local/bin/docker
+          fi
           docker version
+          openssl version
       - uses: actions/checkout@v3
         with:
           submodules: "true"

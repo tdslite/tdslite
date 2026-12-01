@@ -10,10 +10,11 @@
 
 # TLS (TDS 8.0 strict mode): tdslite.net.asio.tls, through boost::asio::ssl.
 # Only when OpenSSL is available; the plain tdslite.net.asio doesn't use it.
+# With conan, OpenSSL comes from the conanfile (see .conan/conanfile.py).
 find_package(OpenSSL QUIET)
 set(TDSLITE_ASIO_TLS_TARGET "")
 if(OpenSSL_FOUND)
-    message(STATUS "tdslite.net.asio.tls: enabled (OpenSSL ${OPENSSL_VERSION})")
+    message(STATUS "tdslite.net.asio.tls: enabled (OpenSSL ${OpenSSL_VERSION}${OPENSSL_VERSION})")
     set(TDSLITE_ASIO_TLS_TARGET
         TARGET TYPE SHARED
                SUFFIX .asio.tls
@@ -36,6 +37,13 @@ make_component(
            SOURCES ${CMAKE_CURRENT_LIST_DIR}/src/tdsl_netimpl_asio
     ${TDSLITE_ASIO_TLS_TARGET}
 )
+
+# A static OpenSSL (conan) is linked into the shared library: keep its
+# symbols out of the library's exports, so they can't clash with another
+# OpenSSL in the same program.
+if(TARGET tdslite.net.asio.tls AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    target_link_options(tdslite.net.asio.tls PRIVATE "LINKER:--exclude-libs,ALL")
+endif()
 
 # (mkg): I know this looks stupid but Arduino Library Index picks EVERYTHING
 # listed under the repository, regardless of what's been excluded in
