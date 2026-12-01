@@ -1,10 +1,21 @@
 # Network: the OpenCores Ethernet MAC that Espressif's QEMU emulates
-# (-nic user,model=open_eth), instead of Wi-Fi.
+# (-nic user,model=open_eth), instead of Wi-Fi. QEMU doesn't emulate the
+# ESP32's internal EMAC: using it crashes with LoadStorePIFAddrError.
 CONFIG_EXAMPLE_CONNECT_WIFI=n
 CONFIG_EXAMPLE_CONNECT_ETHERNET=y
-CONFIG_EXAMPLE_USE_OPENETH=y
-CONFIG_ETH_USE_OPENETH=y
 CONFIG_EXAMPLE_CONNECT_IPV6=n
+CONFIG_ETH_USE_OPENETH=y
+
+# ESP-IDF <= 5.5: protocol_examples_common selects the MAC itself
+CONFIG_EXAMPLE_USE_OPENETH=y
+
+# Newer ESP-IDF: protocol_examples_common uses the espressif/ethernet_init
+# component, where OpenCores is only available when the internal EMAC and
+# SPI Ethernet are disabled. (Unknown options are ignored, so both sets can
+# live here.)
+CONFIG_ETHERNET_INTERNAL_SUPPORT=n
+CONFIG_ETHERNET_SPI_SUPPORT=n
+CONFIG_ETHERNET_OPENETH_SUPPORT=y
 
 CONFIG_COMPILER_CXX_EXCEPTIONS=n
 CONFIG_COMPILER_CXX_RTTI=n

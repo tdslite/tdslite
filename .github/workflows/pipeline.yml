@@ -205,6 +205,12 @@ jobs:
     # Runs the ESP-IDF test firmware (BSD sockets backend over lwIP) on a
     # simulated ESP32 with an emulated Ethernet MAC, against a real SQL
     # Server. See tests/simulation/esp-idf/run.sh.
+    strategy:
+      fail-fast: false
+      matrix:
+        # "latest" is ESP-IDF's development branch, where the network
+        # bring-up code of the examples has already changed once.
+        idf_version: ["release-v5.5", "latest"]
     runs-on: ubuntu-24.04
     env:
       QEMU_URL: https://github.com/espressif/qemu/releases/download/esp-develop-9.2.2-20261109/qemu-xtensa-softmmu-esp_develop_9.2.2_20261109-x86_64-linux-gnu.tar.xz
@@ -226,7 +232,7 @@ jobs:
       - name: Build the test firmware
         uses: espressif/esp-idf-ci-action@v1
         with:
-          esp_idf_version: latest
+          esp_idf_version: ${{ matrix.idf_version }}
           target: esp32
           path: tests/simulation/esp-idf
           command: >-
@@ -248,7 +254,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: esp-idf-simulation-firmware
+          name: esp-idf-simulation-firmware-${{ matrix.idf_version }}
           path: |
             tests/simulation/esp-idf/build/flash.bin
             tests/simulation/esp-idf/build/*.elf

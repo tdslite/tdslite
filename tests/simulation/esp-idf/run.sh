@@ -80,6 +80,13 @@ for _ in $(seq 1 "$timeout_s"); do
         result=fail
         break
     fi
+    # A panic reboots the chip, which would just repeat until the timeout
+    if grep -q '^Guru Meditation Error' "$log"; then
+        # Let the register dump and the backtrace reach the log
+        sleep 2
+        result=panic
+        break
+    fi
     if ! kill -0 "$qemu_pid" 2>/dev/null; then
         result=exited
         break
@@ -105,6 +112,11 @@ case "$result" in
     exited)
         echo "### FAILED (QEMU exited)"
         exit 4
+        ;;
+    panic)
+        echo "### FAILED (firmware panic; decode the backtrace with the .elf, e.g."
+        echo "###   xtensa-esp32-elf-addr2line -pfiaC -e build/tdslite-sim-idf.elf <addresses>)"
+        exit 6
         ;;
     *)
         echo "### FAILED (timeout)"
