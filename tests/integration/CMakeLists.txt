@@ -8,6 +8,19 @@
 # SPDX-License-Identifier:    MIT
 # _______________________________________________________
 
+# TLS (TDS 8.0 strict mode), when tdslite.net.asio.tls is built (OpenSSL
+# found). Skipped at run time unless TDSL_TLS_TEST_CA_FILE is set, see the
+# file's header and tests/integration/tls/.
+set(TDSLITE_IT_TLS_TARGET "")
+if(TARGET tdslite.net.asio.tls)
+    set(TDSLITE_IT_TLS_TARGET
+        TARGET  TYPE UNIT_TEST
+                SUFFIX .tdsl_asio_tls
+                SOURCES it_tdsl_asio_tls.cpp
+                LINK PRIVATE tdslite.net.asio.tls
+    )
+endif()
+
 make_component(
     tdslite.tests.it
     TARGET  TYPE UNIT_TEST
@@ -26,6 +39,8 @@ make_component(
     TARGET  TYPE UNIT_TEST
             SUFFIX .tdsl_socket_driver
             SOURCES it_tdsl_socket_driver.cpp
+
+    ${TDSLITE_IT_TLS_TARGET}
 
     ALL_NO_AUTO_COMPILATION_UNIT
     ALL_WITH_COVERAGE

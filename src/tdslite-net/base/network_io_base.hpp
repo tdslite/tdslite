@@ -484,7 +484,22 @@ namespace tdsl {
             // range. Can be larger than the network buffer.
             tdsl::uint16_t tds_packet_size = {4096};
 
+        public:
+            /**
+             * Whether the current connection is a TDS 8.0 "strict" one (TLS
+             * from the first byte). The server then uses the TDS 7.2+ message
+             * framing (ALL_HEADERS, 8-byte DONE row counts), even though
+             * tdslite logs in as TDS 7.1.
+             */
+            inline bool is_strict_encryption() const noexcept {
+                return strict_encryption;
+            }
+
         protected:
+            // Set by the network implementation for strict (TDS 8.0)
+            // connections, cleared on disconnect
+            bool strict_encryption = {false};
+
             // How many attempts the driver should make to establish a connection
             tdsl::uint16_t conn_retry_count{10};
             // The delay between each connection attempt (milliseconds)

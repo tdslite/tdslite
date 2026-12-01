@@ -41,6 +41,8 @@ jobs:
           path: build
           restore-keys: |
             build-dir-${{ matrix.cmake_preset }}
+      - name: Install OpenSSL (TLS in tdslite.net.asio)
+        run: apt-get -y update && apt-get -y install libssl-dev
       - name: Pre
         run: |
           git --version
@@ -89,7 +91,7 @@ jobs:
           curl https://packages.microsoft.com/keys/microsoft.asc | sudo apt-key add -
           curl https://packages.microsoft.com/config/ubuntu/20.04/prod.list | sudo tee /etc/apt/sources.list.d/msprod.list
           sudo apt-get -y update
-          sudo ACCEPT_EULA=y apt-get -y install mssql-tools unixodbc-dev
+          sudo ACCEPT_EULA=y apt-get -y install mssql-tools unixodbc-dev libssl-dev
           /usr/bin/timeout 90 /bin/bash -c 'until /opt/mssql-tools/bin/sqlcmd -S "mssql-2022" -U "sa" -P "2022-tds-lite-test!" -Q "exit"; do >&2 echo "Database is unavailable - sleeping"; sleep 1; done'
       - uses: actions/checkout@v3
         with:
@@ -101,6 +103,98 @@ jobs:
           path: build
       - name: Test
         run: ctest --preset=${{ matrix.cmake_preset }} --parallel $(nproc) --output-junit ut_reports/all-tests.xml
+  TLS-Integration:
+    # TLS (TDS 8.0 strict mode) tests, against SQL Server 2025 (SQL Server
+    # 2022 on Linux has no strict mode). Strict mode needs a configured
+    # certificate, and a service container starts before any step runs: the
+    # certificate from a fresh test CA is copied into it, and the server is
+    # restarted to pick it up.
+    needs: Build
+    runs-on: ubuntu-latest
+    env:
+      CMAKE_PRESET: gcc-13-ci-release
+      SA_PASSWORD: "2022-tds-lite-test!"
+    services:
+      mssql-2025:
+        image: mcr.microsoft.com/mssql/server:2025-latest
+        env:
+          MSSQL_SA_PASSWORD: "2022-tds-lite-test!"
+          ACCEPT_EULA: "Y"
+    container:
+      image: ghcr.io/xmkg/tdslite/tdslite-devenv:0.3.0
+      credentials:
+        username: ${{ github.actor }}
+        password: ${{ secrets.github_token }}
+      options: --user root
+    steps:
+      - name: Install the Docker CLI and OpenSSL
+        # The job container gets the runner's Docker socket, the CLI to use
+        # it may be missing from the image
+        run: |
+          apt-get -y update
+          apt-get -y install libssl-dev openssl
+          command -v docker >/dev/null || apt-get -y install docker.io
+          docker version
+      - uses: actions/checkout@v3
+        with:
+          submodules: "true"
+      - uses: actions/cache@v3
+        with:
+          # will hit
+          key: build-dir-${{ env.CMAKE_PRESET }}-${{ github.run_id }}
+          path: build
+      - name: Create the test certificates
+        run: |
+          ip=$(getent hosts mssql-2025 | awk '{print $1; exit}')
+          [ -n "$ip" ] || { echo "cannot resolve mssql-2025"; exit 1; }
+          echo "SQL Server at $ip"
+          echo "MSSQL_IP=$ip" >> "$GITHUB_ENV"
+          tests/integration/tls/make-test-certs.sh "$RUNNER_TEMP/tls" mssql-2025 "$ip"
+      - name: Configure the certificate and restart SQL Server
+        env:
+          MSSQL_ID: ${{ job.services.mssql-2025.id }}
+        run: |
+          docker exec -u 0 "$MSSQL_ID" mkdir -p /var/opt/mssql/tls
+          docker cp "$RUNNER_TEMP/tls/mssql.pem" "$MSSQL_ID:/var/opt/mssql/tls/mssql.pem"
+          docker cp "$RUNNER_TEMP/tls/mssql.key" "$MSSQL_ID:/var/opt/mssql/tls/mssql.key"
+          docker cp "$RUNNER_TEMP/tls/mssql.conf" "$MSSQL_ID:/var/opt/mssql/mssql.conf"
+          # SQL Server runs as the mssql user
+          docker exec -u 0 "$MSSQL_ID" chown -R mssql /var/opt/mssql/tls /var/opt/mssql/mssql.conf
+          docker exec -u 0 "$MSSQL_ID" chmod 600 /var/opt/mssql/tls/mssql.key
+          docker restart "$MSSQL_ID"
+      - name: Wait for SQL Server
+        env:
+          MSSQL_ID: ${{ job.services.mssql-2025.id }}
+        run: |
+          for i in $(seq 1 120); do
+            if docker exec "$MSSQL_ID" /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P "$SA_PASSWORD" -Q "SELECT 1" >/dev/null 2>&1; then
+              echo "SQL Server is up after ${i}s"
+              docker logs "$MSSQL_ID" 2>&1 | grep -i -E "certificate|tls" | tail -5 || true
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "SQL Server did not come up"
+          docker logs "$MSSQL_ID" 2>&1 | tail -50
+          exit 1
+      - name: Run the TLS tests
+        env:
+          TDSL_TLS_TEST_SERVER: mssql-2025
+        run: |
+          set -o pipefail
+          export TDSL_TLS_TEST_CA_FILE="$RUNNER_TEMP/tls/ca.pem"
+          export TDSL_TLS_TEST_SERVER_IP="$MSSQL_IP"
+          bin=$(find build -type f -perm -u+x -name "*tdsl_asio_tls*" | head -1)
+          [ -n "$bin" ] || { echo "TLS test binary not found (built without OpenSSL?)"; exit 1; }
+          echo "Running $bin"
+          "$bin" 2>&1 | tee tls-tests.log
+          # The tests skip themselves without the CA file: that's a failure here
+          if grep -q "SKIPPED" tls-tests.log; then echo "TLS tests were skipped"; exit 1; fi
+      - name: SQL Server log
+        if: failure()
+        env:
+          MSSQL_ID: ${{ job.services.mssql-2025.id }}
+        run: docker logs "$MSSQL_ID" 2>&1 | tail -100
   AVR-Simulation:
     # Runs the tdslite test firmware on simulated AVR boards (simavr), with a
     # real SQL Server on the other end. See tests/simulation/avr/run.sh.

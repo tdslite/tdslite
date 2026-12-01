@@ -192,6 +192,7 @@ namespace tdsl { namespace detail {
             // Reset query state object & reassign row callback
             qstate              = {};
             qstate.row_callback = {row_callback, rcb_uptr};
+            write_all_headers();
             // Write the SQL command
             string_writer_type::write(tds_ctx, command);
             // Send the command. Do not wait for a response if
@@ -282,6 +283,7 @@ namespace tdsl { namespace detail {
                 }
             }
 
+            write_all_headers();
             // 0xffff means we're going to use special procedure id
             // instead of a procedure name.
             tds_ctx.write_le(tdsl::uint16_t{0xffff});            // procedure name length
@@ -477,6 +479,26 @@ namespace tdsl { namespace detail {
         }
 
     private:
+        /**
+         * Write the ALL_HEADERS block that SQL batch and RPC requests start
+         * with in TDS 7.2+. Only on strict (TDS 8.0) connections: the server
+         * uses the 7.2+ framing there, and rejects requests without it.
+         *
+         * Contains a single transaction descriptor header: no transaction
+         * (descriptor 0), one outstanding request.
+         */
+        inline void write_all_headers() noexcept {
+            if (not tds_ctx.is_strict_connection()) {
+                return;
+            }
+            tds_ctx.write_le(tdsl::uint32_t{22}); // ALL_HEADERS: total length
+            tds_ctx.write_le(tdsl::uint32_t{18}); // header: length
+            tds_ctx.write_le(tdsl::uint16_t{2});  // header: type (transaction descriptor)
+            tds_ctx.write_le(tdsl::uint32_t{0});  // transaction descriptor (8 bytes)
+            tds_ctx.write_le(tdsl::uint32_t{0});
+            tds_ctx.write_le(tdsl::uint32_t{1}); // outstanding request count
+        }
+
         /**
          * The query state object.
          */

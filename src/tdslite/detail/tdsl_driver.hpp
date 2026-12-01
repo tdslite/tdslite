@@ -314,6 +314,16 @@ namespace tdsl { namespace detail {
             command_options.flags.read_colnames = value;
         }
 
+        // --------------------------------------------------------------------------------
+
+        /**
+         * The network implementation, for its own settings
+         * (e.g. timeouts, TLS). Change them before connect().
+         */
+        inline NetImpl & network() noexcept {
+            return tds_ctx;
+        }
+
     private:
         /**
          * Driver's TDS context. All TDS related

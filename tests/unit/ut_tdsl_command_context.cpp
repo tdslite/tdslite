@@ -376,3 +376,124 @@ TEST_F(rpc_param_fixture, command_longer_than_4000_chars_is_rejected) {
     EXPECT_EQ(tdsl::detail::e_rpc_error_code::request_too_large, r.error());
     EXPECT_TRUE(tds_ctx.send_buffer.empty());
 }
+
+// --------------------------------------------------------------------------------
+// Strict (TDS 8.0) connections: the server uses the TDS 7.2+ framing.
+
+namespace {
+
+    /**
+     * Mock network implementation that answers every request with a canned
+     * response, and reports itself as strict or not
+     */
+    template <bool Strict>
+    struct mock_replying_network_impl : public mock_network_impl {
+        inline bool is_strict_encryption() const noexcept {
+            return Strict;
+        }
+
+        void register_packet_data_callback(
+            tdsl::uint32_t (*cb)(void *, tdsl::detail::e_tds_message_type,
+                                 tdsl::binary_reader<tdsl::endian::little> &),
+            void * uptr) {
+            packet_cb   = cb;
+            packet_uptr = uptr;
+        }
+
+        inline void do_receive_tds_pdu() {
+            tdsl::binary_reader<tdsl::endian::little> rr{
+                tdsl::byte_view{response.data(), response.size()}
+            };
+            packet_cb(packet_uptr, tdsl::detail::e_tds_message_type::tabular_result, rr);
+        }
+
+        tdsl::uint32_t (*packet_cb)(void *, tdsl::detail::e_tds_message_type,
+                                    tdsl::binary_reader<tdsl::endian::little> &) = nullptr;
+        void * packet_uptr                                                       = nullptr;
+        std::vector<tdsl::uint8_t> response;
+    };
+
+    // ALL_HEADERS with one transaction descriptor header
+    constexpr std::array<tdsl::uint8_t, 22> k_all_headers{
+        0x16, 0x00, 0x00, 0x00,                         // total length (22)
+        0x12, 0x00, 0x00, 0x00,                         // header length (18)
+        0x02, 0x00,                                     // transaction descriptor
+        0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, // no transaction
+        0x01, 0x00, 0x00, 0x00                          // one outstanding request
+    };
+
+    template <bool Strict>
+    struct strict_fixture : public ::testing::Test {
+        using net_t  = mock_replying_network_impl<Strict>;
+        using cc_t   = tdsl::detail::command_context<net_t>;
+        using ctx_t  = typename cc_t::tds_context_type;
+        ctx_t tds_ctx;
+        cc_t command_ctx{tds_ctx};
+    };
+
+    using strict_command_ctx_ut_fixture     = strict_fixture<true>;
+    using non_strict_command_ctx_ut_fixture = strict_fixture<false>;
+
+} // namespace
+
+TEST_F(strict_command_ctx_ut_fixture, sql_batch_starts_with_all_headers) {
+    tds_ctx.response = {0xFD, 0x00, 0x00, 0xC1, 0x00, 0, 0, 0, 0, 0, 0, 0, 0};
+    command_ctx.execute_query(tdsl::string_view{"SELECT 1"});
+
+    const auto & sent = tds_ctx.send_buffer;
+    ASSERT_EQ(sent.size(), k_all_headers.size() + 16);
+    EXPECT_TRUE(std::equal(k_all_headers.begin(), k_all_headers.end(), sent.begin()));
+    // Then the query text
+    EXPECT_EQ(sent [22], 'S');
+    EXPECT_EQ(sent [23], 0x00);
+}
+
+// --------------------------------------------------------------------------------
+
+TEST_F(strict_command_ctx_ut_fixture, rpc_starts_with_all_headers) {
+    tds_ctx.response = {0xFD, 0x00, 0x00, 0xE0, 0x00, 0, 0, 0, 0, 0, 0, 0, 0};
+    tdsl::detail::sql_parameter_int p0{1};
+    tdsl::detail::sql_parameter_binding params [] = {p0};
+    command_ctx.execute_rpc(tdsl::string_view{"SELECT @p0"}, params);
+
+    const auto & sent = tds_ctx.send_buffer;
+    ASSERT_GT(sent.size(), k_all_headers.size() + 2);
+    EXPECT_TRUE(std::equal(k_all_headers.begin(), k_all_headers.end(), sent.begin()));
+    // Then the procedure name length (0xFFFF: special procedure ID)
+    EXPECT_EQ(sent [22], 0xFF);
+    EXPECT_EQ(sent [23], 0xFF);
+}
+
+// --------------------------------------------------------------------------------
+
+TEST_F(strict_command_ctx_ut_fixture, done_token_has_64_bit_row_count) {
+    // DONE: status DONE_COUNT, curcmd INSERT (0xC3), row count 5 (8 bytes),
+    // followed by a second DONE to make sure the parser stays in sync
+    tds_ctx.response = {0xFD, 0x11, 0x00, 0xC3, 0x00, 0x05, 0, 0, 0, 0, 0, 0, 0,
+                        0xFD, 0x10, 0x00, 0xC3, 0x00, 0x07, 0, 0, 0, 0, 0, 0, 0};
+    const auto r     = command_ctx.execute_query(tdsl::string_view{"INSERT ..."});
+    ASSERT_TRUE(r);
+    EXPECT_EQ(r.affected_rows, 7u);
+}
+
+// --------------------------------------------------------------------------------
+
+TEST_F(strict_command_ctx_ut_fixture, huge_row_count_is_capped) {
+    // 2^32 rows do not fit the 32-bit counter
+    tds_ctx.response = {0xFD, 0x10, 0x00, 0xC3, 0x00, 0, 0, 0, 0, 0x01, 0, 0, 0};
+    const auto r     = command_ctx.execute_query(tdsl::string_view{"UPDATE ..."});
+    ASSERT_TRUE(r);
+    EXPECT_EQ(r.affected_rows, 0xFFFFFFFFu);
+}
+
+// --------------------------------------------------------------------------------
+
+TEST_F(non_strict_command_ctx_ut_fixture, no_all_headers_and_32_bit_row_count) {
+    tds_ctx.response = {0xFD, 0x11, 0x00, 0xC3, 0x00, 0x05, 0, 0, 0,
+                        0xFD, 0x10, 0x00, 0xC3, 0x00, 0x07, 0, 0, 0};
+    const auto r     = command_ctx.execute_query(tdsl::string_view{"SELECT 1"});
+    ASSERT_TRUE(r);
+    EXPECT_EQ(r.affected_rows, 7u);
+    // Just the query text
+    EXPECT_EQ(tds_ctx.send_buffer.size(), 16u);
+}
