@@ -317,9 +317,40 @@ namespace tdsl {
                     return e_send_status::request_too_large;
                 }
 
+                // Each packet's header is written into the network buffer
+                // directly in front of the packet's data, so the network
+                // implementation gets the whole packet as one contiguous
+                // block and can send it with a single write (one TCP segment,
+                // one TLS record: SQL Server drops a strict connection when a
+                // packet arrives in more than one record).
+                //
+                // The first packet's header needs room in front of the
+                // message, so the message is moved forward by the size of a
+                // header first. Every later packet's header overwrites the
+                // last bytes of the packet before it, which are already sent.
+                tdsl::uint8_t * base = {nullptr};
+                {
+                    auto writer             = network_buffer.get_writer();
+                    const tdsl::size_t size = writer->offset();
+                    const tdsl::uint8_t room [sizeof(detail::tds_header)] = {};
+                    if (not writer->write(byte_view{room})) {
+                        TDSL_DEBUG_PRINTLN(
+                            "network_io_base::do_send_tds_pdu(...) -> error, the message "
+                            "does not leave room for the packet header in the network "
+                            "buffer (" TDSL_SIZET_FORMAT_SPECIFIER " bytes), discarding it",
+                            network_buffer.get_underlying_view().size_bytes());
+                        writer->reset();
+                        tx_overflow = false;
+                        return e_send_status::request_too_large;
+                    }
+                    base = writer->data();
+                    memmove(base + sizeof(detail::tds_header), base, size);
+                }
+
                 const tdsl::size_t k_message_segmentation_size =
                     (tds_packet_size - sizeof(detail::tds_header));
                 auto buf_rdr = network_buffer.get_reader();
+                buf_rdr->advance(static_cast<tdsl::ssize_t>(sizeof(detail::tds_header)));
                 // Send the message in packets of at most `tds_packet_size` bytes.
                 // The last packet carrying data has the end-of-message flag set.
                 // An empty message is sent as a single, empty packet.
@@ -329,13 +360,17 @@ namespace tdsl {
                                                            ? k_message_segmentation_size
                                                            : remaining;
                     const bool is_last               = (segment_size == remaining);
-                    auto segment                     = buf_rdr->read(segment_size);
+                    // The header goes right in front of the segment (see above).
+                    // Note: an empty segment's view has no data pointer.
+                    tdsl::uint8_t * const tds_hbuf =
+                        base + buf_rdr->offset() - sizeof(detail::tds_header);
+                    auto segment = buf_rdr->read(segment_size);
                     const tdsl::uint16_t segsize_nbo = host_to_network(static_cast<tdsl::uint16_t>(
                         segment.size_bytes() + sizeof(detail::tds_header)));
                     const tdsl::uint8_t(&segsize_nbo_b) [2] =
                         reinterpret_cast<const tdsl::uint8_t(&) [2]>(segsize_nbo);
 
-                    const tdsl::uint8_t tds_hbuf [sizeof(detail::tds_header)] = {
+                    const tdsl::uint8_t header [sizeof(detail::tds_header)] = {
                         static_cast<tdsl::uint8_t>(mtype),
                         static_cast<tdsl::uint8_t>(is_last),
                         segsize_nbo_b [0],
@@ -344,8 +379,10 @@ namespace tdsl {
                         0x00,
                         0x00,
                         0x00};
+                    memcpy(tds_hbuf, header, sizeof(header));
 
-                    if (not(impl().do_send(byte_view{tds_hbuf}, segment) == 0)) {
+                    if (not(impl().do_send(byte_view{tds_hbuf, static_cast<tdsl::uint32_t>(sizeof(detail::tds_header))},
+                                           segment) == 0)) {
                         TDSL_DEBUG_PRINTLN("network_io_base::do_send_tds_pdu(...) -> error, send "
                                            "failed, discarding the rest of the message");
                         // Consume the rest so the buffer is empty afterwards
@@ -496,6 +533,21 @@ namespace tdsl {
             }
 
         protected:
+            /**
+             * The whole TDS packet given to do_send(header, message).
+             *
+             * do_send_tds_pdu() always puts the header directly in front of
+             * the message in memory, so a network implementation can send
+             * a packet with a single write.
+             */
+            static inline byte_view as_packet(byte_view header, byte_view message) noexcept {
+                TDSL_ASSERT_MSG(message.size_bytes() == 0 ||
+                                    header.data() + header.size_bytes() == message.data(),
+                                "The TDS packet header must be in front of the message!");
+                return byte_view{header.data(), static_cast<tdsl::uint32_t>(
+                                                    header.size_bytes() + message.size_bytes())};
+            }
+
             // Set by the network implementation for strict (TDS 8.0)
             // connections, cleared on disconnect
             bool strict_encryption = {false};

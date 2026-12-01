@@ -717,6 +717,9 @@ namespace {
     // - packet size 512   -> 504 + 6 bytes of data (two packets)
     // - packet size >= 518 -> a single packet
     constexpr tdsl::size_t k_msg_size = 510;
+    // Network buffer for these tests: the message, plus room for the packet
+    // header in front of it (see network_io_base::do_send_tds_pdu)
+    constexpr tdsl::size_t k_seg_nbuf_size = k_msg_size + 8;
     const packet_lengths k_segmented_as_512{512, 14};
     const packet_lengths k_single_packet{518};
 
@@ -761,7 +764,7 @@ namespace {
 
     /**
      * Receive a response with the given ENVCHANGE (packet size) values through
-     * a tds_context with a 512-byte network buffer, then send a message and
+     * a tds_context with a small network buffer, then send a message and
      * return its segmentation.
      */
     inline packet_lengths packet_lengths_after_envchange(std::initializer_list<byte_vec> values,
@@ -774,7 +777,7 @@ namespace {
         const auto done = make_done_token();
         tokens.insert(tokens.end(), done.begin(), done.end());
 
-        tdsl::uint8_t nbuf [512] = {0};
+        tdsl::uint8_t nbuf [k_seg_nbuf_size] = {0};
         byte_vec tx;
         e2e_tds_ctx_t tds_ctx{nbuf, make_tds_packet(k_tabular_result, true, tokens), k_no_limit,
                               k_no_limit, &tx};
@@ -794,7 +797,7 @@ namespace {
 
 // The packet size must be settable to a value larger than the network buffer.
 TEST(packet_size, larger_than_network_buffer_is_accepted) {
-    tdsl::uint8_t nbuf [512] = {0};
+    tdsl::uint8_t nbuf [k_seg_nbuf_size] = {0};
     byte_vec tx;
     recv_uut_t uut{nbuf, byte_vec{}, k_no_limit, k_no_limit, &tx};
 
@@ -813,7 +816,7 @@ TEST(packet_size, larger_than_network_buffer_is_accepted) {
 // the message segment size zero or negative).
 TEST(packet_size, out_of_range_values_are_ignored) {
     for (tdsl::uint16_t v : {0, 1, 7, 8, 9, 100, 511, 32768, 65535}) {
-        tdsl::uint8_t nbuf [512] = {0};
+        tdsl::uint8_t nbuf [k_seg_nbuf_size] = {0};
         byte_vec tx;
         recv_uut_t uut{nbuf, byte_vec{}, k_no_limit, k_no_limit, &tx};
         uut.set_tds_packet_size(512);
@@ -973,10 +976,23 @@ TEST(request_too_large, network_layer_discards_overflowed_message) {
     EXPECT_TRUE(tx.empty());
 
     // The overflow state does not leak into the next message
-    EXPECT_EQ(k_single_packet, send_message(uut, tx, k_msg_size));
+    EXPECT_EQ(packet_lengths{100 + 8}, send_message(uut, tx, 100));
 
-    // A message that fills the buffer exactly is sent
-    EXPECT_EQ(packet_lengths{512 + 8}, send_message(uut, tx, sizeof(nbuf)));
+    // A message that fills the buffer but the 8 bytes of room the packet
+    // header needs is sent
+    EXPECT_EQ(packet_lengths{512}, send_message(uut, tx, sizeof(nbuf) - 8));
+
+    // One byte more leaves no room for the header: nothing is sent
+    tx.clear();
+    const auto almost = make_pattern(sizeof(nbuf) - 7);
+    uut.do_write(tdsl::byte_view{almost.data(), static_cast<tdsl::uint32_t>(almost.size())});
+    EXPECT_EQ(tdsl::detail::e_send_status::request_too_large,
+              uut.do_send_tds_pdu(tdsl::detail::e_tds_message_type::sql_batch));
+    EXPECT_TRUE(tx.empty());
+    EXPECT_EQ(0u, uut.network_buffer.get_writer()->offset());
+
+    // ... and the next message is fine
+    EXPECT_EQ(packet_lengths{100 + 8}, send_message(uut, tx, 100));
 }
 
 // The motivating case: the WHERE clause of an UPDATE does not fit into the
@@ -1026,18 +1042,19 @@ TEST(request_too_large, execute_query_wide_sends_nothing) {
     EXPECT_TRUE(tx.empty());
 }
 
-// A query that fills the buffer exactly is still sent.
+// A query that fills the buffer, but the 8 bytes of room the packet header
+// needs, is still sent.
 TEST(request_too_large, execute_query_exactly_buffer_size_is_sent) {
     tdsl::uint8_t nbuf [512] = {0};
     byte_vec tx;
     e2e_tds_ctx_t tds_ctx{nbuf, make_small_query_response(), k_no_limit, k_no_limit, &tx};
     e2e_cmd_ctx_t cmd_ctx{tds_ctx};
 
-    const std::string stmt(sizeof(nbuf) / 2, ' ');
+    const std::string stmt((sizeof(nbuf) - 8) / 2, ' ');
     const auto result = cmd_ctx.execute_query(as_sv(stmt));
     EXPECT_FALSE(result.request_too_large);
     EXPECT_TRUE(static_cast<bool>(result));
-    EXPECT_EQ(packet_lengths{512 + 8}, sent_packet_lengths(tx));
+    EXPECT_EQ(packet_lengths{512}, sent_packet_lengths(tx));
 }
 
 // RPC: a parameter value that does not fit used to be dropped while its
@@ -1707,6 +1724,7 @@ namespace {
         using scripted_client::scripted_client;
 
         tdsl::size_t write(const unsigned char * data, tdsl::size_t len) {
+            write_sizes.push_back(len);
             if (++writes >= fail_from_write) {
                 return 0;
             }
@@ -1720,10 +1738,13 @@ namespace {
         int writes = {0};
         static int fail_from_write;
         static bool stopped;
+        // The size of each write() call, failed ones included
+        static std::vector<tdsl::size_t> write_sizes;
     };
 
     int failing_write_client::fail_from_write = 1;
     bool failing_write_client::stopped        = false;
+    std::vector<tdsl::size_t> failing_write_client::write_sizes{};
 
     struct failing_send_uut_t : public uut_t<failing_write_client> {
         using uut_t<failing_write_client>::uut_t;
@@ -1784,7 +1805,7 @@ TEST(send, empty_message_is_a_single_packet) {
 TEST(send, write_failure_is_reported) {
     tdsl::uint8_t nbuf [2048] = {0};
     byte_vec tx;
-    failing_write_client::fail_from_write = 3; // 2nd packet's header
+    failing_write_client::fail_from_write = 2; // 2nd packet (one write per packet)
     failing_write_client::stopped         = false;
     failing_send_uut_t uut{nbuf, byte_vec{}, k_no_limit, k_no_limit, &tx};
     uut.set_tds_packet_size(512);
@@ -1796,6 +1817,46 @@ TEST(send, write_failure_is_reported) {
     EXPECT_EQ((packet_lengths{512}), sent_packet_lengths(tx)); // only the first one
     EXPECT_TRUE(failing_write_client::stopped);
     EXPECT_EQ(0u, uut.network_buffer.get_writer()->offset()); // nothing left behind
+}
+
+// Each TDS packet, header included, reaches the client in a single write()
+// (an extra small TCP segment per packet otherwise; a TLS client would send
+// it in two records, which SQL Server doesn't accept on strict connections).
+TEST(send, each_packet_is_one_write) {
+    tdsl::uint8_t nbuf [2048] = {0};
+    byte_vec tx;
+    failing_write_client::fail_from_write = 1000; // never
+    failing_write_client::stopped         = false;
+    failing_write_client::write_sizes.clear();
+    failing_send_uut_t uut{nbuf, byte_vec{}, k_no_limit, k_no_limit, &tx};
+    uut.set_tds_packet_size(512);
+
+    const auto data = make_pattern(2 * 504 + 100);
+    uut.do_write(tdsl::byte_view{data.data(), static_cast<tdsl::uint32_t>(data.size())});
+    EXPECT_EQ(tdsl::detail::e_send_status::success,
+              uut.do_send_tds_pdu(tdsl::detail::e_tds_message_type::sql_batch));
+    EXPECT_EQ((std::vector<tdsl::size_t>{512, 512, 108}), failing_write_client::write_sizes);
+    EXPECT_EQ((packet_lengths{512, 512, 108}), sent_packet_lengths(tx));
+
+    // The data arrives intact, in order, after each packet's header
+    byte_vec received;
+    for (tdsl::size_t off = 0; off < tx.size(); off += 512) {
+        const auto end = off + 512 < tx.size() ? off + 512 : tx.size();
+        EXPECT_EQ(0x01, tx [off]);                                // type: SQL batch
+        EXPECT_EQ(end == tx.size() ? 0x01 : 0x00, tx [off + 1]); // EOM on the last one
+        received.insert(received.end(), tx.begin() + static_cast<long>(off + 8),
+                        tx.begin() + static_cast<long>(end));
+    }
+    EXPECT_EQ(data, received);
+    EXPECT_EQ(0u, uut.network_buffer.get_writer()->offset());
+
+    // An empty message is a single, header-only packet
+    tx.clear();
+    failing_write_client::write_sizes.clear();
+    EXPECT_EQ(tdsl::detail::e_send_status::success,
+              uut.do_send_tds_pdu(tdsl::detail::e_tds_message_type::sql_batch));
+    EXPECT_EQ((std::vector<tdsl::size_t>{8}), failing_write_client::write_sizes);
+    EXPECT_EQ((packet_lengths{8}), sent_packet_lengths(tx));
 }
 
 TEST(send, execute_query_reports_send_failure) {
