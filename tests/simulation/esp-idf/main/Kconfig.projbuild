@@ -1,0 +1,12 @@
+menu "tdslite simulation"
+
+    config TDSLITE_SIM_SERVER
+        string "SQL Server host name or IP address"
+        # The host, as seen from QEMU's user-mode network
+        default "10.0.2.2"
+
+    config TDSLITE_SIM_PASSWORD
+        string "sa password"
+        default "2022-tds-lite-test!"
+
+endmenu

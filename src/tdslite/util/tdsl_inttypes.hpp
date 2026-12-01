@@ -140,49 +140,49 @@ static_assert(tdsl::numeric_limits::max_value<tdsl::uint64_t>() ==
 
 // --------------------------------------------------------------------------------
 
-static inline constexpr tdsl::uint8_t operator"" _tdsu8(unsigned long long arg) noexcept {
+static inline constexpr tdsl::uint8_t operator""_tdsu8(unsigned long long arg) noexcept {
     return static_cast<tdsl::uint8_t>(arg);
 }
 
 // --------------------------------------------------------------------------------
 
-static inline constexpr tdsl::int8_t operator"" _tdsi8(unsigned long long arg) noexcept {
+static inline constexpr tdsl::int8_t operator""_tdsi8(unsigned long long arg) noexcept {
     return static_cast<tdsl::int8_t>(arg);
 }
 
 // --------------------------------------------------------------------------------
 
-static inline constexpr tdsl::uint16_t operator"" _tdsu16(unsigned long long arg) noexcept {
+static inline constexpr tdsl::uint16_t operator""_tdsu16(unsigned long long arg) noexcept {
     return static_cast<tdsl::uint16_t>(arg);
 }
 
 // --------------------------------------------------------------------------------
 
-static inline constexpr tdsl::int16_t operator"" _tdsi16(unsigned long long arg) noexcept {
+static inline constexpr tdsl::int16_t operator""_tdsi16(unsigned long long arg) noexcept {
     return static_cast<tdsl::int16_t>(arg);
 }
 
 // --------------------------------------------------------------------------------
 
-static inline constexpr tdsl::uint32_t operator"" _tdsu32(unsigned long long arg) noexcept {
+static inline constexpr tdsl::uint32_t operator""_tdsu32(unsigned long long arg) noexcept {
     return static_cast<tdsl::uint32_t>(arg);
 }
 
 // --------------------------------------------------------------------------------
 
-static inline constexpr tdsl::int32_t operator"" _tdsi32(unsigned long long arg) noexcept {
+static inline constexpr tdsl::int32_t operator""_tdsi32(unsigned long long arg) noexcept {
     return static_cast<tdsl::int32_t>(arg);
 }
 
 // --------------------------------------------------------------------------------
 
-static inline constexpr tdsl::uint64_t operator"" _tdsu64(unsigned long long arg) noexcept {
+static inline constexpr tdsl::uint64_t operator""_tdsu64(unsigned long long arg) noexcept {
     return static_cast<tdsl::uint64_t>(arg);
 }
 
 // --------------------------------------------------------------------------------
 
-static inline constexpr tdsl::int64_t operator"" _tdsi64(unsigned long long arg) noexcept {
+static inline constexpr tdsl::int64_t operator""_tdsi64(unsigned long long arg) noexcept {
     return static_cast<tdsl::int64_t>(arg);
 }
 

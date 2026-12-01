@@ -8,6 +8,16 @@
 # SPDX-License-Identifier:    MIT
 # _________________________________________________________
 
+# When tdslite is used as an ESP-IDF component, the ESP-IDF build system
+# processes this file (once in script mode to collect requirements, then
+# normally). tdslite is header-only, so registering the include directory
+# is all that's needed. The rest of this file is the development build
+# (tests, examples), which must not run in that case.
+if(ESP_PLATFORM)
+    idf_component_register(INCLUDE_DIRS "src" REQUIRES lwip)
+    return()
+endif()
+
 cmake_minimum_required(VERSION 3.23)
 
 # Enabled languages for the project

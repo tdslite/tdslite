@@ -113,6 +113,14 @@ See [the official PlatformIO registry page](https://registry.platformio.org/libr
 
 Download the `tdslite-<version>.zip` from the [releases](https://github.com/tdslite/tdslite/releases) page, then `Sketch -> Include Library -> Add .ZIP Library...` and select the downloaded file.
 
+### ... via the ESP-IDF Component Manager
+
+```bash
+idf.py add-dependency "tdslite/tdslite"
+```
+
+Then use the [BSD sockets](#bsd-sockets) networking implementation (`tdsl::socket_driver`). See [examples/esp-idf/query](https://github.com/tdslite/tdslite/tree/main/examples/esp-idf/query) for a complete project that connects over Wi-Fi or Ethernet. ESP-IDF 5.0 or newer is required; CI builds the example with ESP-IDF 5.3 and the latest ESP-IDF, for ESP32, ESP32-C3 and ESP32-S3, and runs an end-to-end test in QEMU.
+
 ----
 
 ## Quick start

@@ -567,3 +567,10 @@ MigrationBackup/
 *.profraw
 *.profdata
 .ccache/
+
+# ESP-IDF projects (examples/esp-idf, tests/simulation/esp-idf)
+**/esp-idf/**/build/
+**/esp-idf/**/managed_components/
+**/esp-idf/**/sdkconfig
+**/esp-idf/**/sdkconfig.old
+**/esp-idf/**/dependencies.lock
