@@ -2,7 +2,7 @@
 #
 # The version is kept in sync with library.json and library.properties
 # by extras/bump-version.sh.
-version: "0.8.2"
+version: "0.9.0"
 description: "Lightweight Microsoft SQL Server (MS-TDS) client in pure C++11, header-only, works with just 2kB of RAM"
 url: "https://github.com/tdslite/tdslite"
 repository: "https://github.com/tdslite/tdslite.git"
