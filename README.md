@@ -42,7 +42,7 @@ Built around C++'s `zero cost / only pay for what you use` mantra. The implement
 | **SQL Server versions** | The integration tests run against SQL Server 2017, 2019 and 2022 on every pull request. |
 | **C++ standard** | C++11 or newer. The unit tests are also compiled in C++14, C++17 and C++20 modes. |
 | **Authentication** | SQL Server authentication (user name and password). Windows (integrated) authentication is not implemented. |
-| **Encryption** | TLS in TDS 8.0 "strict" mode, with the Boost.ASIO TLS networking implementation (see [TLS](#tls-tds-80-strict-mode)). The other implementations send the login and all the data unencrypted, so use them on networks you trust. A server that forces encryption rejects an unencrypted connection (`connect` returns `login_failed`). |
+| **Encryption** | TLS in TDS 8.0 "strict" mode, with the Boost.ASIO and the ESP-IDF TLS networking implementations (see [TLS](#tls-tds-80-strict-mode)). The other implementations send the login and all the data unencrypted, so use them on networks you trust. A server that forces encryption rejects an unencrypted connection (`connect` returns `login_failed`). |
 | **Protocol** | tdslite logs in as a TDS 7.1 client. |
 | **Queries** | SQL batches with `driver.execute_query(...)`, and parameterized queries (`sp_executesql`) with `driver.execute_rpc(...)`. |
 | **Result sets** | Rows are delivered one by one to a callback function, so a result set can be much larger than the network buffer. Each row must fit into the network buffer, see [Memory usage](#memory-usage). |
@@ -119,7 +119,7 @@ Download the `tdslite-<version>.zip` from the [releases](https://github.com/tdsl
 idf.py add-dependency "tdslite/tdslite"
 ```
 
-Then use the [BSD sockets](#bsd-sockets) networking implementation (`tdsl::socket_driver`). See [examples/esp-idf/query](https://github.com/tdslite/tdslite/tree/main/examples/esp-idf/query) for a complete project that connects over Wi-Fi or Ethernet. ESP-IDF 5.0 or newer is required; CI builds the example with ESP-IDF 5.3 and the latest ESP-IDF, for ESP32, ESP32-C3 and ESP32-S3, and runs an end-to-end test in QEMU.
+Then use the [BSD sockets](#bsd-sockets) networking implementation (`tdsl::socket_driver`), or `tdsl::esp_tls_driver` for an encrypted connection (see [TLS](#esp-idf)). See [examples/esp-idf/query](https://github.com/tdslite/tdslite/tree/main/examples/esp-idf/query) for a complete project that connects over Wi-Fi or Ethernet. ESP-IDF 5.0 or newer is required; CI builds the example with ESP-IDF 5.3 and the latest ESP-IDF, for ESP32, ESP32-C3 and ESP32-S3, and runs an end-to-end test in QEMU.
 
 ----
 
@@ -348,7 +348,18 @@ The rest of the API is the same as `arduino_driver`. A receive fails with a time
 
 ### TLS (TDS 8.0 strict mode)
 
-`tdsl_netimpl_asio_tls` is the Boost.ASIO implementation with TLS, using OpenSSL. Link with the `tdslite.net.asio.tls` CMake target, which exists when CMake finds OpenSSL (`tdslite.net.asio.tls: enabled` in the CMake output). Every connection it makes is a TDS 8.0 "strict" one: the TLS handshake comes first, and everything after it, the login included, is encrypted. The plain `tdsl_netimpl_asio` stays unencrypted and doesn't need OpenSSL.
+Two networking implementations encrypt the connection with TLS: `tdsl_netimpl_asio_tls` (Boost.ASIO and OpenSSL) and `tdsl_netimpl_esp_tls` (ESP-IDF's esp-tls). Every connection they make is a TDS 8.0 "strict" one: the TLS handshake comes first, and everything after it, the login included, is encrypted. The server's certificate chain and host name are always checked, unless explicitly turned off where that's possible.
+
+Server requirements:
+
+- SQL Server 2025, SQL Server 2022 on Windows, or Azure SQL. SQL Server 2022 on Linux does not accept strict connections.
+- A TLS certificate configured on the server (`network.tlscert` and `network.tlskey` in `mssql-conf` on Linux). SQL Server's self-generated certificate is not enough for strict mode: the server closes the connection (error 17821 in its log).
+
+A failed TLS connection makes `connect` return `connection_failed`. The network implementation's own `do_connect` gives the reason: `tls_verify_failed` (certificate rejected), `tls_handshake_failed`, or `tls_setup_failed` (e.g. the CA certificate can't be read).
+
+#### Boost.ASIO
+
+Link with the `tdslite.net.asio.tls` CMake target, which exists when CMake finds OpenSSL (`tdslite.net.asio.tls: enabled` in the CMake output). The plain `tdsl_netimpl_asio` stays unencrypted and doesn't need OpenSSL.
 
 ```c++
 #include <tdslite/tdslite.hpp>
@@ -362,14 +373,34 @@ driver.network().set_tls_options(tls);
 // then driver.connect(...) as usual
 ```
 
-The server's certificate chain and host name are checked against the host name given to `connect`. When connecting by IP address, either the certificate must list that address, or `tls.host_name` must name a host that it lists. `tls.verify = false` turns the checks off, which leaves the connection open to anyone who can sit in the middle.
+The certificate is checked against the host name given to `connect`. When connecting by IP address, either the certificate must list that address, or `tls.host_name` must name a host that it lists. `tls.verify = false` turns the checks off, which leaves the connection open to anyone who can sit in the middle.
 
-Server requirements:
+#### ESP-IDF
 
-- SQL Server 2025, SQL Server 2022 on Windows, or Azure SQL. SQL Server 2022 on Linux does not accept strict connections.
-- A TLS certificate configured on the server (`network.tlscert` and `network.tlskey` in `mssql-conf` on Linux). SQL Server's self-generated certificate is not enough for strict mode: the server closes the connection (error 17821 in its log).
+`tdsl::esp_tls_driver` works like `tdsl::socket_driver` (the caller supplies the network buffer), with esp-tls underneath. The tdslite component already depends on esp-tls.
 
-A failed TLS connection makes `connect` return `connection_failed`. The network implementation's own `do_connect` gives the reason: `tls_verify_failed` (certificate rejected), `tls_handshake_failed`, or `tls_setup_failed` (e.g. the CA file can't be read).
+```c++
+#include <tdslite-net/esp-idf/tdsl_netimpl_esp_tls.hpp>
+
+// PEM text of the CA that signed the server's certificate, e.g. embedded
+// with EMBED_TXTFILES in the component's CMakeLists.txt
+extern const char ca_pem [] asm("_binary_ca_pem_start");
+
+static tdsl::uint8_t net_buf [2048] = {};
+static tdsl::esp_tls_driver driver{net_buf};
+
+tdsl::net::tdsl_esp_tls_options tls;
+tls.ca_pem = ca_pem;             // or tls.use_crt_bundle = true for public CAs (Azure SQL)
+// tls.host_name = "db.example"; // when connecting by IP address to a certificate with host names only
+driver.network().set_tls_options(tls);
+// then driver.connect(...) as usual
+```
+
+Resources, measured on an ESP32 (in QEMU) with ESP-IDF 5.5's default mbedTLS settings:
+
+- About 30 kB of heap while connected, all of it mbedTLS's: the TLS backend itself allocates nothing. Everything is freed on disconnect.
+- About 500 bytes more stack than the plaintext driver. With the default main task stack (3584 bytes), the test firmware has about 1 kB left; give the task that runs tdslite some headroom.
+- `CONFIG_MBEDTLS_SSL_OUT_CONTENT_LEN` must be at least the TDS packet size (4096 by default, which is also mbedTLS's default).
 
 ----
 
