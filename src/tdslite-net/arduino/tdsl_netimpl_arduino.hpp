@@ -51,6 +51,26 @@ namespace tdsl { namespace net {
         using network_io_result =
             typename network_io_base<tdsl_netimpl_arduino<EthernetClientType>>::network_io_result;
 
+        /**
+         * Error codes of do_send()
+         */
+        enum e_send_error : tdsl::int32_t
+        {
+            // Writing failed; the connection is closed
+            write_failed     = -1,
+            // A TDS packet is larger than a TLS record of the client can
+            // hold (see set_tls_client()). Nothing is sent, and the
+            // connection stays usable.
+            packet_too_large = -2,
+        };
+
+        /**
+         * The default for set_tls_client()'s max_record_payload: the ESP32
+         * Arduino core's NetworkClientSecure (WiFiClientSecure) puts up to
+         * 4096 bytes into a TLS record.
+         */
+        static constexpr tdsl::uint32_t k_default_tls_max_record_payload = {4096};
+
         // --------------------------------------------------------------------------------
 
         /**
@@ -60,7 +80,7 @@ namespace tdsl { namespace net {
          */
         template <tdsl::uint32_t BufSize, typename... Args>
         inline tdsl_netimpl_arduino(tdsl::uint8_t (&network_io_buffer) [BufSize], Args &&... args) :
-            client(TDSL_FORWARD(args)...) {
+            net_client(TDSL_FORWARD(args)...) {
             this->network_buffer = tdsl::tdsl_buffer_object{network_io_buffer};
         }
 
@@ -73,8 +93,45 @@ namespace tdsl { namespace net {
          */
         template <typename... Args>
         inline tdsl_netimpl_arduino(tdsl::byte_span network_io_buffer, Args &&... args) :
-            client(TDSL_FORWARD(args)...) {
+            net_client(TDSL_FORWARD(args)...) {
             this->network_buffer = tdsl::tdsl_buffer_object{network_io_buffer};
+        }
+
+        // --------------------------------------------------------------------------------
+
+        /**
+         * The client object, e.g. to configure a TLS client (CA
+         * certificate, ALPN) before connecting.
+         */
+        inline EthernetClientType & client() noexcept {
+            return net_client;
+        }
+
+        // --------------------------------------------------------------------------------
+
+        /**
+         * Tell whether the client encrypts the connection with TLS (e.g.
+         * WiFiClientSecure). Its connections are then TDS 8.0 "strict"
+         * ones: the TLS handshake comes first, and everything after it, the
+         * login included, is encrypted. The client does the TLS part
+         * (including checking the server's certificate), so it must be
+         * configured for that.
+         *
+         * SQL Server drops a strict connection when a TDS packet arrives in
+         * more than one TLS record. tdslite writes each packet with a single
+         * write() call, and refuses a packet larger than
+         * @p max_record_payload, the most data the client puts into one
+         * record. A packet is at most the TDS packet size (4096 by default,
+         * see connection_parameters::packet_size).
+         *
+         * @param [in] enabled            The client encrypts the connection
+         * @param [in] max_record_payload The most data the client puts into
+         *                                one TLS record
+         */
+        inline void set_tls_client(bool enabled, tdsl::uint32_t max_record_payload =
+                                                     k_default_tls_max_record_payload) noexcept {
+            tls_client             = enabled;
+            tls_max_record_payload = max_record_payload;
         }
 
         // --------------------------------------------------------------------------------
@@ -130,12 +187,12 @@ namespace tdsl { namespace net {
             while (retries--) {
                 TDSL_DEBUG_PRINTLN("... attempting to connect to %s:%d, %d retries remaining ...",
                                    destination_host.data(), port, retries);
-                cr = client.connect(destination_host.data(), port);
+                cr = net_client.connect(destination_host.data(), port);
                 if (cr == 1) {
                     TDSL_DEBUG_PRINTLN("... connected to --> %d.%d.%d.%d:%d ...",
-                                       client.remoteIP() [0], client.remoteIP() [1],
-                                       client.remoteIP() [2], client.remoteIP() [3],
-                                       client.remotePort());
+                                       net_client.remoteIP() [0], net_client.remoteIP() [1],
+                                       net_client.remoteIP() [2], net_client.remoteIP() [3],
+                                       net_client.remotePort());
                     break;
                 }
 
@@ -148,6 +205,7 @@ namespace tdsl { namespace net {
             this->network_buffer.get_writer()->reset();
 
             if (cr == 1) {
+                this->strict_encryption = tls_client;
                 return tdsl::traits::true_type{};
             }
             return tdsl::unexpected(cr);
@@ -156,7 +214,8 @@ namespace tdsl { namespace net {
         // --------------------------------------------------------------------------------
 
         TDSL_SYMBOL_VISIBLE tdsl::int32_t do_disconnect() {
-            client.stop();
+            net_client.stop();
+            this->strict_encryption = false;
             return 0;
         }
 
@@ -167,20 +226,31 @@ namespace tdsl { namespace net {
          * endpoint, in a single write: network_io_base puts the header
          * directly in front of the message. Two writes would cost an extra
          * small TCP segment per packet, and with Nagle's algorithm on, a
-         * delayed ACK wait.
+         * delayed ACK wait. On a TLS connection, it also keeps the packet in
+         * one TLS record (see set_tls_client()).
+         *
+         * @return 0 on success, e_send_error otherwise
          */
         TDSL_SYMBOL_VISIBLE tdsl::int32_t do_send(byte_view header, byte_view message) noexcept {
             const auto packet = this->as_packet(header, message);
-            if (static_cast<tdsl::size_t>(client.write(packet.data(), packet.size_bytes())) !=
+            if (this->strict_encryption && packet.size_bytes() > tls_max_record_payload) {
+                TDSL_DEBUG_PRINTLN("tdsl_netimpl_arduino::do_send(...) -> error, a TDS packet "
+                                   "of %u bytes doesn't fit into a TLS record of the client "
+                                   "(%u bytes): use a smaller TDS packet size",
+                                   static_cast<unsigned>(packet.size_bytes()),
+                                   static_cast<unsigned>(tls_max_record_payload));
+                return e_send_error::packet_too_large;
+            }
+            if (static_cast<tdsl::size_t>(net_client.write(packet.data(), packet.size_bytes())) !=
                 packet.size_bytes()) {
                 // A partially written packet leaves the connection in an
                 // unknown state, so it can't be used anymore.
                 TDSL_DEBUG_PRINTLN("tdsl_netimpl_arduino::do_send(...) -> error, write failed, "
                                    "disconnecting");
                 do_disconnect();
-                return -1;
+                return e_send_error::write_failed;
             }
-            client.flush();
+            net_client.flush();
             return 0;
         }
 
@@ -220,7 +290,7 @@ namespace tdsl { namespace net {
 
             do {
 
-                if (not client.available()) {
+                if (not net_client.available()) {
                     delay(poll_interval);
                 }
                 else {
@@ -229,7 +299,7 @@ namespace tdsl { namespace net {
 
                     // Read as much data as we can right now.
                     const auto read_amount =
-                        client.read(dst_buf.data() + bytes_recvd, amount_demanded);
+                        net_client.read(dst_buf.data() + bytes_recvd, amount_demanded);
 
                     TDSL_TRACE_PRINTLN(
                         "tdsl_netimpl_arduino::do_recv(...) -> read amount: %u, demanded:%u",
@@ -314,7 +384,13 @@ namespace tdsl { namespace net {
          * arduino's EthernetClient interface will work with this
          * class.
          */
-        EthernetClientType client;
+        EthernetClientType net_client;
+
+        // Whether net_client encrypts the connection (set_tls_client())
+        bool tls_client                       = {false};
+
+        // The most data net_client puts into one TLS record
+        tdsl::uint32_t tls_max_record_payload = {k_default_tls_max_record_payload};
     };
 }} // namespace tdsl::net
 

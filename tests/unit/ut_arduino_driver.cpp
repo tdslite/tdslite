@@ -1859,6 +1859,83 @@ TEST(send, each_packet_is_one_write) {
     EXPECT_EQ((packet_lengths{8}), sent_packet_lengths(tx));
 }
 
+// --------------------------------------------------------------------------------
+// TLS clients (e.g. WiFiClientSecure)
+
+// The connection is a strict (TDS 8.0) one only with a TLS client, and only
+// while connected.
+TEST(tls_client, connection_is_strict_only_with_a_tls_client) {
+    tdsl::uint8_t nbuf [512] = {0};
+    failing_send_uut_t uut{nbuf, byte_vec{}};
+    ASSERT_TRUE(uut.connect(tdsl::string_view{"a"}, 1433));
+    EXPECT_FALSE(uut.is_strict_encryption());
+
+    uut.set_tls_client(true);
+    ASSERT_TRUE(uut.connect(tdsl::string_view{"a"}, 1433));
+    EXPECT_TRUE(uut.is_strict_encryption());
+
+    uut.do_disconnect();
+    EXPECT_FALSE(uut.is_strict_encryption());
+
+    uut.set_tls_client(false);
+    ASSERT_TRUE(uut.connect(tdsl::string_view{"a"}, 1433));
+    EXPECT_FALSE(uut.is_strict_encryption());
+}
+
+// client() gives the client object itself, e.g. to configure TLS
+TEST(tls_client, client_accessor) {
+    tdsl::uint8_t nbuf [512] = {0};
+    failing_send_uut_t uut{nbuf, byte_vec{}};
+    failing_write_client & c = uut.client();
+    c.writes                 = 41;
+    EXPECT_EQ(41, uut.client().writes);
+}
+
+// A TDS packet larger than the client's TLS record is refused: nothing is
+// written, and the connection stays usable.
+TEST(tls_client, packet_larger_than_a_record_is_refused) {
+    tdsl::uint8_t nbuf [2048] = {0};
+    byte_vec tx;
+    failing_write_client::fail_from_write = 1000; // never
+    failing_write_client::stopped         = false;
+    failing_write_client::write_sizes.clear();
+    failing_send_uut_t uut{nbuf, byte_vec{}, k_no_limit, k_no_limit, &tx};
+    uut.set_tls_client(true, /*max_record_payload=*/512);
+    ASSERT_TRUE(uut.connect(tdsl::string_view{"a"}, 1433));
+    failing_write_client::stopped = false; // connect() stops the client first
+    uut.set_tds_packet_size(1024);
+
+    const auto data = make_pattern(600); // a 608-byte packet
+    uut.do_write(tdsl::byte_view{data.data(), static_cast<tdsl::uint32_t>(data.size())});
+    EXPECT_EQ(tdsl::detail::e_send_status::network_error,
+              uut.do_send_tds_pdu(tdsl::detail::e_tds_message_type::sql_batch));
+    EXPECT_TRUE(failing_write_client::write_sizes.empty());
+    EXPECT_FALSE(failing_write_client::stopped);
+    EXPECT_TRUE(uut.is_strict_encryption());
+    EXPECT_EQ(0u, uut.network_buffer.get_writer()->offset()); // nothing left behind
+
+    // A packet that fits is sent
+    EXPECT_EQ((packet_lengths{512}), send_message(uut, tx, 504));
+    EXPECT_EQ((std::vector<tdsl::size_t>{512}), failing_write_client::write_sizes);
+
+    // So is a message split into packets that fit
+    failing_write_client::write_sizes.clear();
+    uut.set_tds_packet_size(512);
+    EXPECT_EQ((packet_lengths{512, 104}), send_message(uut, tx, 600));
+    EXPECT_EQ((std::vector<tdsl::size_t>{512, 104}), failing_write_client::write_sizes);
+}
+
+// Without a TLS client, there's no record limit
+TEST(tls_client, no_limit_without_a_tls_client) {
+    tdsl::uint8_t nbuf [2048] = {0};
+    byte_vec tx;
+    failing_write_client::fail_from_write = 1000; // never
+    failing_send_uut_t uut{nbuf, byte_vec{}, k_no_limit, k_no_limit, &tx};
+    uut.set_tls_client(false, /*max_record_payload=*/512);
+    ASSERT_TRUE(uut.connect(tdsl::string_view{"a"}, 1433));
+    EXPECT_EQ((packet_lengths{608}), send_message(uut, tx, 600));
+}
+
 TEST(send, execute_query_reports_send_failure) {
     tdsl::uint8_t nbuf [512]              = {0};
     failing_write_client::fail_from_write = 1;

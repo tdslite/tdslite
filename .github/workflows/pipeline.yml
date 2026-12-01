@@ -440,6 +440,10 @@ jobs:
         run: pio ci --project-option="lib_ignore=CrashMonitor" --board uno_wifi_rev2 examples/boards/uno_wifi_r2/uno_wifi_r2.ino
       - name: board-example-esp-wifi
         run: pio ci --project-option="lib_ignore=WiFiNINA" --board nodemcu-32s --board nodemcuv2 examples/boards/esp_wifi/esp_wifi.ino
+      - name: board-example-esp-wifi-tls
+        # Builds the Arduino backend with the boards' real TLS clients
+        # (WiFiClientSecure of the ESP32 and the ESP8266 cores)
+        run: pio ci --project-option="lib_ignore=WiFiNINA" --board nodemcu-32s --board nodemcuv2 examples/boards/esp_wifi_tls/esp_wifi_tls.ino
   Arduino-Library-Lint:
     runs-on: ubuntu-latest
     steps:

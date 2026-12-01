@@ -42,7 +42,7 @@ Built around C++'s `zero cost / only pay for what you use` mantra. The implement
 | **SQL Server versions** | The integration tests run against SQL Server 2017, 2019 and 2022 on every pull request. |
 | **C++ standard** | C++11 or newer. The unit tests are also compiled in C++14, C++17 and C++20 modes. |
 | **Authentication** | SQL Server authentication (user name and password). Windows (integrated) authentication is not implemented. |
-| **Encryption** | TLS in TDS 8.0 "strict" mode, with the Boost.ASIO and the ESP-IDF TLS networking implementations (see [TLS](#tls-tds-80-strict-mode)). The other implementations send the login and all the data unencrypted, so use them on networks you trust. A server that forces encryption rejects an unencrypted connection (`connect` returns `login_failed`). |
+| **Encryption** | TLS in TDS 8.0 "strict" mode, with the Boost.ASIO and the ESP-IDF TLS networking implementations, or with an Arduino TLS client such as `WiFiClientSecure` (see [TLS](#tls-tds-80-strict-mode)). The other implementations send the login and all the data unencrypted, so use them on networks you trust. A server that forces encryption rejects an unencrypted connection (`connect` returns `login_failed`). |
 | **Protocol** | tdslite logs in as a TDS 7.1 client. |
 | **Queries** | SQL batches with `driver.execute_query(...)`, and parameterized queries (`sp_executesql`) with `driver.execute_rpc(...)`. |
 | **Result sets** | Rows are delivered one by one to a callback function, so a result set can be much larger than the network buffer. Each row must fit into the network buffer, see [Memory usage](#memory-usage). |
@@ -279,6 +279,7 @@ Take a look at the examples below to get your hands dirty!
 - [05 - Execute query with parameters](https://github.com/tdslite/tdslite/tree/main/examples/arduino/05-query-with-parameters): use and bind parameters in queries.
 - [06 - Custom memory allocator functions](https://github.com/tdslite/tdslite/tree/main/examples/arduino/06-custom-malloc): set user-defined malloc/free functions for tdslite's memory allocation.
 - [ESP32 / ESP8266 (WiFi)](https://github.com/tdslite/tdslite/blob/main/examples/boards/esp_wifi/esp_wifi.ino): connects over WiFi with `WiFiClient`, inserts rows with a parameterized query and reads them back.
+- [ESP32 / ESP8266 (WiFi, TLS)](https://github.com/tdslite/tdslite/blob/main/examples/boards/esp_wifi_tls/esp_wifi_tls.ino): connects over WiFi with `WiFiClientSecure`, in TDS 8.0 strict mode (see [TLS](#tls-tds-80-strict-mode)).
 - [Arduino Uno WiFi rev.2](https://github.com/tdslite/tdslite/blob/main/examples/boards/uno_wifi_r2/uno_wifi_r2.ino): uses WiFiNINA & tdslite to perform INSERT & SELECT.
 - [minimal-sql-shell](https://github.com/tdslite/tdslite/tree/main/examples/minimal-sql-shell): a desktop playground to try SQL commands. Build the project (see [the contributing guide](https://github.com/tdslite/tdslite/blob/main/CONTRIBUTING.md)) and run the `./build/bin/tdslite.examples.minimal` executable.
 
@@ -348,7 +349,7 @@ The rest of the API is the same as `arduino_driver`. A receive fails with a time
 
 ### TLS (TDS 8.0 strict mode)
 
-Two networking implementations encrypt the connection with TLS: `tdsl_netimpl_asio_tls` (Boost.ASIO and OpenSSL) and `tdsl_netimpl_esp_tls` (ESP-IDF's esp-tls). Every connection they make is a TDS 8.0 "strict" one: the TLS handshake comes first, and everything after it, the login included, is encrypted. The server's certificate chain and host name are always checked, unless explicitly turned off where that's possible.
+Two networking implementations encrypt the connection with TLS: `tdsl_netimpl_asio_tls` (Boost.ASIO and OpenSSL) and `tdsl_netimpl_esp_tls` (ESP-IDF's esp-tls). Every connection they make is a TDS 8.0 "strict" one: the TLS handshake comes first, and everything after it, the login included, is encrypted. The server's certificate chain and host name are always checked, unless explicitly turned off where that's possible. On Arduino, the [Arduino networking implementation](#arduino) works with a TLS client such as `WiFiClientSecure`.
 
 Server requirements:
 
@@ -403,6 +404,33 @@ Resources, measured on an ESP32 (in QEMU) with ESP-IDF 5.5's default mbedTLS set
 - About 30 kB of heap while connected, all of it mbedTLS's: the TLS backend itself allocates nothing. Everything is freed on disconnect.
 - About 500 bytes more stack than the plaintext driver. With the default main task stack (3584 bytes), the test firmware has about 1 kB left; give the task that runs tdslite some headroom.
 - `CONFIG_MBEDTLS_SSL_OUT_CONTENT_LEN` must be at least the TDS packet size (4096 by default, which is also mbedTLS's default). A TDS packet that doesn't fit into one TLS record is not sent (`do_send` returns `packet_too_large`, and the query reports `network_error`), since SQL Server drops a strict connection when a packet arrives in more than one record.
+
+#### Arduino
+
+`tdsl::arduino_driver` works with a TLS client too, such as `WiFiClientSecure` on ESP32 and ESP8266. The client does the TLS part, including checking the server's certificate, so configure it through `driver.network().client()`. Then tell tdslite that the connection is encrypted with `set_tls_client(true)`: it can't tell by itself, and a strict connection needs different framing after the login.
+
+```c++
+tdsl::arduino_driver<WiFiClientSecure> driver{net_buf};
+
+// ESP32
+driver.network().client().setCACert(ca_pem);
+driver.network().set_tls_client(true);
+
+// ESP8266 (BearSSL)
+static BearSSL::X509List trusted_ca{ca_pem};
+driver.network().client().setTrustAnchors(&trusted_ca);
+driver.network().client().setBufferSizes(16384, 2048); // see below
+driver.network().set_tls_client(true, 2048);
+// with connection_parameters::packet_size = 2048
+```
+
+SQL Server drops a strict connection when a TDS packet arrives in more than one TLS record. tdslite writes each packet with a single `write`, and the client must put that write into one record:
+
+- The ESP32 core's `WiFiClientSecure` puts up to 4096 bytes into a record, which matches tdslite's default TDS packet size (4096) and `set_tls_client`'s default.
+- The ESP8266 core's `WiFiClientSecure` (BearSSL) puts at most 512 bytes into a record by default. Raise that with `setBufferSizes(<receive>, <transmit>)` to at least the TDS packet size, or lower the packet size (`connection_parameters::packet_size`, 512 at least).
+- Pass the client's limit as `set_tls_client`'s second argument: a larger TDS packet is then refused (the query reports `network_error`, and the connection stays usable) instead of being dropped by the server.
+
+Checking the certificate needs the current time on most boards (e.g. `configTime(...)` with NTP). See the [ESP32 / ESP8266 TLS example](https://github.com/tdslite/tdslite/blob/main/examples/boards/esp_wifi_tls/esp_wifi_tls.ino). The Arduino backend's TLS support is tested in QEMU with an esp-tls client that writes like the ESP32 core's `WiFiClientSecure`, and CI compiles the example with both cores' real clients.
 
 ----
 
