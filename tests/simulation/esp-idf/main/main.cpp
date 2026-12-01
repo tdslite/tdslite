@@ -1,9 +1,14 @@
 /**
  * _________________________________________________
- * End-to-end tdslite test for ESP-IDF, using the BSD
- * sockets backend over lwIP. Runs in Espressif's QEMU
- * with an emulated Ethernet MAC (see ../run.sh), against
- * a real SQL Server.
+ * End-to-end tdslite test for ESP-IDF. Runs in
+ * Espressif's QEMU with an emulated Ethernet MAC (see
+ * ../run.sh), against a real SQL Server:
+ *
+ *  - plaintext, with the BSD sockets backend over lwIP
+ *  - TLS (TDS 8.0 strict mode), with the esp-tls backend,
+ *    when the test CA is embedded (see CMakeLists.txt).
+ *    Needs SQL Server 2025 with a certificate from that
+ *    CA.
  *
  * @file   main.cpp
  *
@@ -14,6 +19,9 @@
  */
 
 #include <tdslite-net/socket/tdsl_netimpl_socket.hpp>
+#if defined(TDSLITE_SIM_TLS)
+#include <tdslite-net/esp-idf/tdsl_netimpl_esp_tls.hpp>
+#endif
 
 #include <esp_event.h>
 #include <esp_netif.h>
@@ -51,7 +59,6 @@ static int failures = 0;
 // received in several chunks
 static tdsl::uint8_t net_buf [2048] = {};
 static tdsl::socket_driver driver{net_buf};
-using driver_t = tdsl::socket_driver;
 
 static void info_callback(void *, const tdsl::tds_info_token & token) noexcept {
     char msg [96];
@@ -93,8 +100,9 @@ static void collect_rows(void * u, const tdsl::tds_colmetadata_token &, const td
     }
 }
 
-static driver_t::connection_parameters make_params() {
-    driver_t::connection_parameters p;
+template <typename Driver>
+static typename Driver::connection_parameters make_params() {
+    typename Driver::connection_parameters p;
     p.server_name         = CONFIG_TDSLITE_SIM_SERVER;
     p.port                = 1433;
     p.user_name           = "sa";
@@ -108,23 +116,20 @@ static driver_t::connection_parameters make_params() {
 }
 
 // --------------------------------------------------------------------------------
+// Tests that run over both plaintext and TLS
 
-static void test_connect() {
-    LOG("[test] connect + login");
-    CHECK(driver_t::e_driver_error_code::success == driver.connect(make_params()));
-}
-
-static void test_create_insert_select() {
+template <typename Driver>
+static void test_create_insert_select(Driver & d) {
     LOG("[test] create / insert / select");
-    auto r = driver.execute_query("CREATE TABLE #t(a INT NOT NULL, b INT NULL, c VARCHAR(16) NOT NULL);");
+    auto r = d.execute_query("CREATE TABLE #t(a INT NOT NULL, b INT NULL, c VARCHAR(16) NOT NULL);");
     CHECK(static_cast<bool>(r));
 
-    r = driver.execute_query("INSERT INTO #t VALUES (1, 10, 'row1'), (2, 20, 'row2'), (3, NULL, 'row3');");
+    r = d.execute_query("INSERT INTO #t VALUES (1, 10, 'row1'), (2, 20, 'row2'), (3, NULL, 'row3');");
     CHECK(static_cast<bool>(r));
     CHECK(r.affected_rows == 3);
 
     rows_state s;
-    r = driver.execute_query("SELECT a, b, c FROM #t ORDER BY a;", collect_rows, &s);
+    r = d.execute_query("SELECT a, b, c FROM #t ORDER BY a;", collect_rows, &s);
     CHECK(static_cast<bool>(r));
     CHECK(r.affected_rows == 3);
     CHECK(s.count == 3);
@@ -133,15 +138,16 @@ static void test_create_insert_select() {
     CHECK(s.text_ok);
 }
 
-static void test_rpc_with_parameters() {
+template <typename Driver>
+static void test_rpc_with_parameters(Driver & d) {
     LOG("[test] rpc with parameters");
     tdsl::sql_parameter_int p0{2};
     tdsl::sql_parameter_varchar p1{"row2"};
     tdsl::sql_parameter_binding params [] = {p0, p1};
     rows_state s;
     const auto r =
-        driver.execute_rpc(tdsl::string_view{"SELECT a, b, c FROM #t WHERE a = @p0 AND c = @p1"},
-                           params, tdsl::rpc_mode::executesql, collect_rows, &s);
+        d.execute_rpc(tdsl::string_view{"SELECT a, b, c FROM #t WHERE a = @p0 AND c = @p1"},
+                      params, tdsl::rpc_mode::executesql, collect_rows, &s);
     CHECK(static_cast<bool>(r));
     CHECK(s.count == 1);
     CHECK(s.a_sum == 2);
@@ -149,11 +155,12 @@ static void test_rpc_with_parameters() {
     CHECK(s.text_ok);
 }
 
-static void test_multi_packet_result() {
+template <typename Driver>
+static void test_multi_packet_result(Driver & d) {
     // Much larger than the packet size and the network buffer
     LOG("[test] multi-packet result set");
     rows_state s;
-    const auto r = driver.execute_query(
+    const auto r = d.execute_query(
         "SELECT TOP 5000 CAST(ROW_NUMBER() OVER (ORDER BY (SELECT NULL)) AS INT), 7 "
         "FROM sys.all_objects a CROSS JOIN sys.all_objects b;",
         collect_rows, &s);
@@ -161,44 +168,165 @@ static void test_multi_packet_result() {
     CHECK(s.count == 5000);
     CHECK(s.a_sum == 12502500L); // 1 + 2 + ... + 5000
     CHECK(s.b_sum == 35000);
+    CHECK(r.affected_rows == 5000);
 }
 
-static void test_server_error_keeps_connection() {
+template <typename Driver>
+static void test_server_error_keeps_connection(Driver & d) {
     LOG("[test] server error, then connection still usable");
-    auto r = driver.execute_query("SELECT * FROM #does_not_exist;");
+    auto r = d.execute_query("SELECT * FROM #does_not_exist;");
     CHECK(!static_cast<bool>(r));
     CHECK(!r.network_error);
 
     rows_state s;
-    r = driver.execute_query("SELECT CAST(42 AS INT);", collect_rows, &s);
+    r = d.execute_query("SELECT CAST(42 AS INT);", collect_rows, &s);
     CHECK(static_cast<bool>(r));
     CHECK(s.count == 1);
     CHECK(s.a_sum == 42);
 }
 
-static void test_wrong_password() {
-    LOG("[test] wrong password");
-    auto p     = make_params();
-    p.password = "wrong-password";
-    CHECK(driver_t::e_driver_error_code::login_failed == driver.connect(p));
+template <typename Driver>
+static void run_query_tests(Driver & d) {
+    test_create_insert_select(d);
+    test_rpc_with_parameters(d);
+    test_multi_packet_result(d);
+    test_server_error_keeps_connection(d);
 }
 
-static void test_unknown_host() {
+// --------------------------------------------------------------------------------
+// Plaintext (BSD sockets)
+
+static void run_plaintext_tests() {
+    using driver_t = tdsl::socket_driver;
+    LOG("[suite] plaintext (BSD sockets)");
+    driver.set_info_callback(&info_callback, nullptr);
+
+    LOG("[test] connect + login");
+    const bool connected =
+        driver_t::e_driver_error_code::success == driver.connect(make_params<driver_t>());
+    CHECK(connected);
+    if (connected) {
+        run_query_tests(driver);
+    }
+
+    LOG("[test] wrong password");
+    auto p     = make_params<driver_t>();
+    p.password = "wrong-password";
+    CHECK(driver_t::e_driver_error_code::login_failed == driver.connect(p));
+
     LOG("[test] unknown host");
-    auto p             = make_params();
+    p                  = make_params<driver_t>();
     p.server_name      = "tdslite.invalid";
     p.conn_retry_count = 1;
     CHECK(driver_t::e_driver_error_code::connection_failed == driver.connect(p));
-}
 
-static void test_reconnect() {
     LOG("[test] reconnect after failures");
-    CHECK(driver_t::e_driver_error_code::success == driver.connect(make_params()));
+    CHECK(driver_t::e_driver_error_code::success == driver.connect(make_params<driver_t>()));
     rows_state s;
     const auto r = driver.execute_query("SELECT CAST(7 AS INT);", collect_rows, &s);
     CHECK(static_cast<bool>(r));
     CHECK(s.a_sum == 7);
+    driver.network().do_disconnect();
 }
+
+// --------------------------------------------------------------------------------
+// TLS (esp-tls, TDS 8.0 strict mode)
+
+#if defined(TDSLITE_SIM_TLS)
+
+extern const char test_ca_pem [] asm("_binary_ca_pem_start");
+extern const char other_ca_pem [] asm("_binary_other_ca_pem_start");
+
+static tdsl::uint8_t tls_net_buf [2048] = {};
+static tdsl::esp_tls_driver tls_driver{tls_net_buf};
+
+static tdsl::net::tdsl_esp_tls_options tls_options() {
+    tdsl::net::tdsl_esp_tls_options o;
+    o.ca_pem    = test_ca_pem;
+    o.host_name = CONFIG_TDSLITE_SIM_TLS_HOST_NAME;
+    return o;
+}
+
+// Connect with the network implementation directly, for its error code
+static int tls_connect_error(const tdsl::net::tdsl_esp_tls_options & o) {
+    static tdsl::uint8_t buf [64] = {};
+    tdsl::net::tdsl_netimpl_esp_tls net{buf};
+    net.set_tls_options(o);
+    net.set_connection_timeout_params(1, 0); // one attempt
+    const auto r = net.do_connect(tdsl::string_view{CONFIG_TDSLITE_SIM_SERVER}, 1433);
+    return r ? 0 : r.error();
+}
+
+static void run_tls_tests() {
+    using driver_t = tdsl::esp_tls_driver;
+    using err_t    = tdsl::net::tdsl_netimpl_esp_tls::e_socket_error;
+    LOG("[suite] TLS (esp-tls, TDS 8.0 strict mode)");
+    tls_driver.set_info_callback(&info_callback, nullptr);
+
+    const auto heap_before = esp_get_free_heap_size();
+    const auto min_before  = esp_get_minimum_free_heap_size();
+
+    LOG("[test] connect + login over TLS (host name override)");
+    tls_driver.network().set_tls_options(tls_options());
+    const bool connected =
+        driver_t::e_driver_error_code::success == tls_driver.connect(make_params<driver_t>());
+    CHECK(connected);
+    CHECK(tls_driver.network().is_strict_encryption());
+    LOG("[stats] TLS connection: %ld bytes of heap in use, minimum free heap %lu bytes "
+        "(%ld bytes lower than before)",
+        static_cast<long>(heap_before) - static_cast<long>(esp_get_free_heap_size()),
+        static_cast<unsigned long>(esp_get_minimum_free_heap_size()),
+        static_cast<long>(min_before) - static_cast<long>(esp_get_minimum_free_heap_size()));
+
+    if (connected) {
+        rows_state s;
+        const auto r = tls_driver.execute_query(
+            "SELECT CAST(CASE WHEN encrypt_option = 'TRUE' THEN 1 ELSE 0 END AS INT) "
+            "FROM sys.dm_exec_connections WHERE session_id = @@SPID;",
+            collect_rows, &s);
+        LOG("[test] the server sees the connection as encrypted");
+        CHECK(static_cast<bool>(r));
+        CHECK(s.count == 1 && s.a_sum == 1);
+        run_query_tests(tls_driver);
+    }
+
+    LOG("[test] reconnect over TLS");
+    CHECK(driver_t::e_driver_error_code::success == tls_driver.connect(make_params<driver_t>()));
+    tls_driver.network().do_disconnect();
+
+#if defined(CONFIG_TDSLITE_SIM_TLS_IP_IN_CERT)
+    LOG("[test] connect by IP address, certificate checked against the address");
+    auto by_ip      = tls_options();
+    by_ip.host_name = nullptr;
+    CHECK(tls_connect_error(by_ip) == 0);
+#endif
+
+    LOG("[test] wrong host name is rejected");
+    auto wrong_name      = tls_options();
+    wrong_name.host_name = "not-in-the-certificate.example";
+    CHECK(tls_connect_error(wrong_name) == static_cast<int>(err_t::tls_verify_failed));
+
+    LOG("[test] certificate from an untrusted CA is rejected");
+    auto other_ca   = tls_options();
+    other_ca.ca_pem = other_ca_pem;
+    CHECK(tls_connect_error(other_ca) == static_cast<int>(err_t::tls_verify_failed));
+
+    LOG("[test] no CA is a setup error");
+    auto no_ca   = tls_options();
+    no_ca.ca_pem = nullptr;
+    CHECK(tls_connect_error(no_ca) == static_cast<int>(err_t::tls_setup_failed));
+
+    LOG("[test] without ALPN");
+    auto no_alpn = tls_options();
+    no_alpn.alpn = false;
+    CHECK(tls_connect_error(no_alpn) == 0);
+
+    LOG("[stats] after the TLS tests: free heap %lu bytes (%ld bytes less than before)",
+        static_cast<unsigned long>(esp_get_free_heap_size()),
+        static_cast<long>(heap_before) - static_cast<long>(esp_get_free_heap_size()));
+}
+
+#endif
 
 // --------------------------------------------------------------------------------
 
@@ -209,24 +337,22 @@ extern "C" void app_main(void) {
     ESP_ERROR_CHECK(esp_event_loop_create_default());
     ESP_ERROR_CHECK(example_connect());
 
-    driver.set_info_callback(&info_callback, nullptr);
     const auto heap_before = esp_get_free_heap_size();
 
-    test_connect();
-    if (failures == 0) {
-        test_create_insert_select();
-        test_rpc_with_parameters();
-        test_multi_packet_result();
-        test_server_error_keeps_connection();
-    }
-    test_wrong_password();
-    test_unknown_host();
-    test_reconnect();
+    run_plaintext_tests();
+    LOG("[stats] after the plaintext tests: main task stack high water mark: %lu bytes",
+        static_cast<unsigned long>(uxTaskGetStackHighWaterMark(nullptr)));
+#if defined(TDSLITE_SIM_TLS)
+    run_tls_tests();
+#else
+    LOG("[suite] TLS skipped (built without the test CA)");
+#endif
 
-    LOG("[stats] free heap: %lu bytes (%ld bytes used since start), main task stack high "
-        "water mark: %lu bytes",
+    LOG("[stats] free heap: %lu bytes (%ld bytes used since start), minimum free heap: %lu "
+        "bytes, main task stack high water mark: %lu bytes",
         static_cast<unsigned long>(esp_get_free_heap_size()),
         static_cast<long>(heap_before) - static_cast<long>(esp_get_free_heap_size()),
+        static_cast<unsigned long>(esp_get_minimum_free_heap_size()),
         static_cast<unsigned long>(uxTaskGetStackHighWaterMark(nullptr)));
 
     if (failures == 0) {
