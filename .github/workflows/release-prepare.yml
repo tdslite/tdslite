@@ -64,6 +64,7 @@ jobs:
           # First "version" key only (the top-level one)
           sed -i -E '0,/"version": *"[0-9.]+"/s//"version": "'"$VERSION"'"/' library.json
           sed -i -E "s/^version=.*/version=$VERSION/" library.properties
+          sed -i -E "s/^version: .*/version: \"$VERSION\"/" idf_component.yml
           sed -i -E "s/^(PROJECT_METADATA_VERSION_MAJOR=).*/\1\"$MAJOR\"/" project-metadata.env
           sed -i -E "s/^(PROJECT_METADATA_VERSION_MINOR=).*/\1\"$MINOR\"/" project-metadata.env
           sed -i -E "s/^(PROJECT_METADATA_VERSION_REVISION=).*/\1\"$PATCH\"/" project-metadata.env
@@ -71,6 +72,7 @@ jobs:
           # Sanity check that every file was actually updated
           test "$(jq -r .version library.json)" = "$VERSION"
           grep -qx "version=$VERSION" library.properties
+          grep -qx "version: \"$VERSION\"" idf_component.yml
           grep -qx "PROJECT_METADATA_VERSION_MAJOR=\"$MAJOR\"" project-metadata.env
           grep -qx "PROJECT_METADATA_VERSION_MINOR=\"$MINOR\"" project-metadata.env
           grep -qx "PROJECT_METADATA_VERSION_REVISION=\"$PATCH\"" project-metadata.env
@@ -81,7 +83,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -b "release/$VERSION"
-          git add library.json library.properties project-metadata.env
+          git add library.json library.properties project-metadata.env idf_component.yml
           git commit -s -m "Bump the version number to $VERSION for the next release"
           git push origin "release/$VERSION"
           gh pr create \

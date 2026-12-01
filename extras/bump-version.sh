@@ -29,6 +29,9 @@ sed  -i '/"version": /s/"\([0-9.]*\)*",$/'"\""${1}"\",/" /workspace/library.json
 # Update library.properties
 sed  -i '/version=/s/\([0-9.]*\)*$/'"${1}/" /workspace/library.properties
 
+# Update idf_component.yml
+sed  -i '/^version: /s/"\([0-9.]*\)*"$/'"\"${1}\"/" /workspace/idf_component.yml
+
 # Update project-metadata.json
 sed  -i '/PROJECT_METADATA_VERSION_MAJOR=/s/"\([0-9.]*\)*"$/'"\"${VER_MAJOR}\"/" /workspace/project-metadata.env
 sed  -i '/PROJECT_METADATA_VERSION_MINOR=/s/"\([0-9.]*\)*"$/'"\"${VER_MINOR}\"/" /workspace/project-metadata.env
@@ -36,6 +39,7 @@ sed  -i '/PROJECT_METADATA_VERSION_REVISION=/s/"\([0-9.]*\)*"$/'"\"${VER_PATCH}\
 
 git add /workspace/library.json
 git add /workspace/library.properties
+git add /workspace/idf_component.yml
 git add /workspace/project-metadata.env
 git diff --cached
 git commit -S -s -m "Bump the version number to ${VER_MAJOR}.${VER_MINOR}.${VER_PATCH} for the next release"

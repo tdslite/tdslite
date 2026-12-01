@@ -1,0 +1,11 @@
+dependencies:
+  # The tdslite component. In this repository, the local copy is used
+  # (override_path); the registry removes override_path when it packages
+  # the example, so a downloaded example uses the published version.
+  tdslite/tdslite:
+    version: "*"
+    override_path: "../../../../"
+  # Wi-Fi/Ethernet bring-up helper from ESP-IDF's examples
+  # (example_connect(), configured in menuconfig -> Example Connection Configuration)
+  protocol_examples_common:
+    path: ${IDF_PATH}/examples/common_components/protocol_examples_common

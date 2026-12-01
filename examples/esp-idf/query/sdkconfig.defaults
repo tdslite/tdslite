@@ -1,0 +1,7 @@
+# Wi-Fi is the default connection type of protocol_examples_common.
+# Set the SSID/password in menuconfig -> Example Connection Configuration,
+# and the server details in menuconfig -> tdslite example.
+
+# tdslite reports errors with return values; no exceptions or RTTI needed.
+CONFIG_COMPILER_CXX_EXCEPTIONS=n
+CONFIG_COMPILER_CXX_RTTI=n

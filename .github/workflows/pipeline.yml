@@ -184,6 +184,66 @@ jobs:
           SIM_SQL_SERVER: "127.0.0.1"
           SIM_TIMEOUT: "300"
         run: tests/simulation/esp32/run.sh
+  ESP-IDF-Build:
+    # Builds the ESP-IDF example, with tdslite as an ESP-IDF component, for
+    # the oldest supported and the newest ESP-IDF, on Xtensa and RISC-V chips.
+    strategy:
+      fail-fast: false
+      matrix:
+        idf_version: ["release-v5.3", "latest"]
+        target: ["esp32", "esp32c3", "esp32s3"]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build examples/esp-idf/query
+        uses: espressif/esp-idf-ci-action@v1
+        with:
+          esp_idf_version: ${{ matrix.idf_version }}
+          target: ${{ matrix.target }}
+          path: examples/esp-idf/query
+  ESP-IDF-Simulation:
+    # Runs the ESP-IDF test firmware (BSD sockets backend over lwIP) on a
+    # simulated ESP32 with an emulated Ethernet MAC, against a real SQL
+    # Server. See tests/simulation/esp-idf/run.sh.
+    runs-on: ubuntu-24.04
+    env:
+      QEMU_URL: https://github.com/espressif/qemu/releases/download/esp-develop-9.2.2-20261109/qemu-xtensa-softmmu-esp_develop_9.2.2_20261109-x86_64-linux-gnu.tar.xz
+    services:
+      mssql:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env:
+          MSSQL_SA_PASSWORD: "2022-tds-lite-test!"
+          ACCEPT_EULA: "Y"
+        ports:
+          - 1433:1433
+        options: >-
+          --health-cmd "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P '2022-tds-lite-test!' -Q 'SELECT 1'"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the test firmware
+        uses: espressif/esp-idf-ci-action@v1
+        with:
+          esp_idf_version: latest
+          target: esp32
+          path: tests/simulation/esp-idf
+          command: >-
+            idf.py build &&
+            cd build &&
+            python -m esptool --chip esp32 merge_bin --fill-flash-size 4MB -o flash.bin @flash_args
+      - name: Install QEMU
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libsdl2-2.0-0 libslirp0 libpixman-1-0 libgcrypt20 libglib2.0-0
+          mkdir -p "$HOME/qemu"
+          curl -sSfL "$QEMU_URL" | tar xJ -C "$HOME/qemu"
+          echo "$HOME/qemu/qemu/bin" >> "$GITHUB_PATH"
+      - name: Run tests on the simulated board
+        env:
+          SIM_TIMEOUT: "300"
+        run: tests/simulation/esp-idf/run.sh
   Device-Toolchain-Build:
     runs-on: ubuntu-latest
     steps:

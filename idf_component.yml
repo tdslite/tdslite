@@ -1,0 +1,36 @@
+# ESP Component Registry manifest (https://components.espressif.com)
+#
+# The version is kept in sync with library.json and library.properties
+# by extras/bump-version.sh.
+version: "0.8.2"
+description: "Lightweight Microsoft SQL Server (MS-TDS) client in pure C++11, header-only, works with just 2kB of RAM"
+url: "https://github.com/tdslite/tdslite"
+repository: "https://github.com/tdslite/tdslite.git"
+documentation: "https://github.com/tdslite/tdslite#readme"
+issues: "https://github.com/tdslite/tdslite/issues"
+license: "MIT"
+tags:
+  - mssql
+  - sql-server
+  - tds
+  - database
+  - sql
+dependencies:
+  idf: ">=5.0"
+examples:
+  - path: examples/esp-idf/query
+files:
+  exclude:
+    - ".*"
+    - ".*/**"
+    - "extras/**"
+    - "tests/**"
+    - "examples/arduino/**"
+    - "examples/boards/**"
+    - "examples/minimal-sql-shell/**"
+    - "src/tdslite-net/asio/**"
+    - "CMakePresets.json"
+    - "CONTRIBUTING.md"
+    - "library.json"
+    - "library.properties"
+    - "project-metadata.env"

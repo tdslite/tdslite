@@ -1,0 +1,24 @@
+menu "tdslite example"
+
+    config TDSLITE_EXAMPLE_SERVER
+        string "SQL Server host name or IP address"
+        default "192.168.1.100"
+
+    config TDSLITE_EXAMPLE_PORT
+        int "SQL Server port"
+        range 1 65535
+        default 1433
+
+    config TDSLITE_EXAMPLE_USER
+        string "User name (SQL Server authentication)"
+        default "sa"
+
+    config TDSLITE_EXAMPLE_PASSWORD
+        string "Password"
+        default ""
+
+    config TDSLITE_EXAMPLE_DATABASE
+        string "Database"
+        default "master"
+
+endmenu

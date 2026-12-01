@@ -348,13 +348,13 @@ inline bool operator!=(const tdsl::progmem_forward_iterator & a,
 
 // --------------------------------------------------------------------------------
 
-inline tdsl::string_view operator"" _tsv(const char * val, tdsl::size_t len) noexcept {
+inline tdsl::string_view operator""_tsv(const char * val, tdsl::size_t len) noexcept {
     return tdsl::string_view{val, len};
 }
 
 // --------------------------------------------------------------------------------
 
-inline tdsl::wstring_view operator"" _twsv(const char16_t * val, tdsl::size_t len) noexcept {
+inline tdsl::wstring_view operator""_twsv(const char16_t * val, tdsl::size_t len) noexcept {
     return tdsl::wstring_view{val, len};
 }
 
