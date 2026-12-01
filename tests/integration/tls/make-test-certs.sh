@@ -10,6 +10,7 @@
 #   ca.pem             the CA certificate; give it to the tests with
 #                      TDSL_TLS_TEST_CA_FILE
 #   ca.key             the CA's private key (only needed to sign more)
+#   other-ca.pem       an unrelated CA, which did not sign anything here
 #   mssql.pem          the server certificate, valid for the given host
 #   mssql.key          names and addresses (default: localhost), and
 #                      127.0.0.1
@@ -42,6 +43,14 @@ openssl req -x509 -nodes -newkey rsa:2048 -days 30 -sha256 \
     -keyout ca.key -out ca.pem -subj "/CN=tdslite test CA" \
     -addext "basicConstraints=critical,CA:true" \
     -addext "keyUsage=critical,keyCertSign,cRLSign" 2>/dev/null
+
+# A second, unrelated CA, for testing that a certificate from a CA that
+# isn't trusted is rejected
+openssl req -x509 -nodes -newkey rsa:2048 -days 30 -sha256 \
+    -keyout other-ca.key -out other-ca.pem -subj "/CN=tdslite unrelated test CA" \
+    -addext "basicConstraints=critical,CA:true" \
+    -addext "keyUsage=critical,keyCertSign,cRLSign" 2>/dev/null
+rm -f other-ca.key
 
 openssl req -nodes -newkey rsa:2048 -keyout mssql.key -out mssql.csr \
     -subj "/CN=${hosts[0]}" 2>/dev/null

@@ -9,4 +9,19 @@ menu "tdslite simulation"
         string "sa password"
         default "2022-tds-lite-test!"
 
+    config TDSLITE_SIM_TLS_HOST_NAME
+        string "A host name in the server's certificate"
+        default "localhost"
+        help
+            For the TLS tests: the firmware connects by IP address
+            (TDSLITE_SIM_SERVER) and checks the certificate against this
+            name.
+
+    config TDSLITE_SIM_TLS_IP_IN_CERT
+        bool "The server's certificate lists TDSLITE_SIM_SERVER as an IP address"
+        default y
+        help
+            Enables the TLS test that connects by IP address and checks the
+            certificate against that address.
+
 endmenu
