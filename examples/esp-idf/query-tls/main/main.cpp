@@ -78,7 +78,8 @@ extern "C" void app_main(void) {
 #if defined(CONFIG_TDSLITE_EXAMPLE_USE_CRT_BUNDLE)
     tls.use_crt_bundle = true;
 #else
-    if (std::strstr(ca_pem, "-----BEGIN CERTIFICATE-----") == nullptr) {
+    if (std::strstr(ca_pem, "-----BEGIN CERTIFICATE-----") == nullptr ||
+        std::strstr(ca_pem, "-----END CERTIFICATE-----") == nullptr) {
         ESP_LOGE(TAG, "main/ca.pem has no CA certificate: put the PEM text of the CA that "
                       "signed the server's certificate there (see the file)");
         return;

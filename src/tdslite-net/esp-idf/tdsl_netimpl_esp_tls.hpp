@@ -132,12 +132,20 @@ namespace tdsl { namespace net {
             tls_verify_failed    = -10,
             /**
              * The TLS settings could not be applied (e.g. no CA given, or the
-             * CA certificate can't be parsed)
+             * CA certificate can't be parsed). Connecting again doesn't help.
              */
             tls_setup_failed     = -11,
             // A TDS packet is larger than a TLS record can hold (see
             // k_max_tls_record_payload); nothing was sent
             packet_too_large     = -12,
+            /**
+             * The TLS session could not be set up for another reason, e.g.
+             * not enough heap for mbedTLS. Connecting again may help.
+             */
+            tls_init_failed      = -13,
+            // do_send() was given a header that isn't directly in front of
+            // the message (see network_io_base::as_packet()); nothing sent
+            not_contiguous       = -14,
         };
 
         // --------------------------------------------------------------------------------
@@ -295,6 +303,11 @@ namespace tdsl { namespace net {
             }
 
             const auto packet = this->as_packet(header, message);
+            if (packet.size_bytes() == 0) {
+                TDSL_DEBUG_PRINTLN("tdsl_netimpl_esp_tls::do_send(...) -> error, the header "
+                                   "must be directly in front of the message");
+                return static_cast<tdsl::int32_t>(e_socket_error::not_contiguous);
+            }
             if (packet.size_bytes() > k_max_tls_record_payload) {
                 TDSL_DEBUG_PRINTLN("tdsl_netimpl_esp_tls::do_send(...) -> error, a TDS packet "
                                    "of %u bytes doesn't fit into a TLS record (%u bytes): use a "
@@ -428,7 +441,7 @@ namespace tdsl { namespace net {
 
             esp_tls_t * t = esp_tls_init();
             if (t == nullptr) {
-                return e_socket_error::tls_setup_failed;
+                return e_socket_error::tls_init_failed; // out of memory
             }
 
             if (esp_tls_conn_new_sync(host, static_cast<int>(strlen(host)), port, &cfg, t) == 1) {
@@ -478,8 +491,22 @@ namespace tdsl { namespace net {
                 case ESP_ERR_MBEDTLS_SSL_HANDSHAKE_FAILED:
                 case ESP_ERR_ESP_TLS_TCP_CLOSED_FIN:
                     return e_socket_error::tls_handshake_failed;
-                default:
+                // The settings are wrong: the CA certificate doesn't parse,
+                // or an option can't be applied (e.g. the bundle is disabled)
+                case ESP_ERR_MBEDTLS_X509_CRT_PARSE_FAILED:
+                case ESP_ERR_MBEDTLS_CERT_PARTLY_OK:
+                case ESP_ERR_MBEDTLS_PK_PARSE_KEY_FAILED:
+                case ESP_ERR_MBEDTLS_SSL_CONF_OWN_CERT_FAILED:
+                case ESP_ERR_MBEDTLS_SSL_CONF_ALPN_PROTOCOLS_FAILED:
+                case ESP_ERR_MBEDTLS_SSL_CONF_PSK_FAILED:
+                case ESP_ERR_MBEDTLS_SSL_SET_HOSTNAME_FAILED:
+                case ESP_ERR_INVALID_ARG:
+                case ESP_ERR_INVALID_STATE:
                     return e_socket_error::tls_setup_failed;
+                // Anything else, e.g. not enough heap for mbedTLS
+                // (ESP_ERR_NO_MEM, ESP_ERR_MBEDTLS_SSL_SETUP_FAILED)
+                default:
+                    return e_socket_error::tls_init_failed;
             }
         }
 
