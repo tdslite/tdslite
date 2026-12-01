@@ -192,13 +192,13 @@ namespace tdsl { namespace net {
         tdsl::int32_t tdsl_netimpl_asio_tls::do_send(byte_view header,
                                                      byte_view message) noexcept {
             TDSL_ASSERT(tls_stream);
-            // One TLS record for the whole packet: the TLS stream would
-            // otherwise send the header in a record of its own.
-            tx.assign(header.begin(), header.end());
-            tx.insert(tx.end(), message.begin(), message.end());
+            // One TLS record for the whole packet (network_io_base puts the
+            // header in front of the message): SQL Server drops a strict
+            // connection when a packet arrives in more than one record.
+            const auto packet = as_packet(header, message);
 
             boost::system::error_code ec;
-            asio::write(*as_tls(tls_stream), asio::buffer(tx), ec);
+            asio::write(*as_tls(tls_stream), asio::buffer(packet.data(), packet.size_bytes()), ec);
             if (ec) {
                 TDSL_DEBUG_PRINT("tdsl_netimpl_asio_tls::do_send(...) -> error, %s\n",
                                  ec.message().c_str());

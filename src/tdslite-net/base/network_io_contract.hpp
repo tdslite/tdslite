@@ -35,6 +35,10 @@ namespace tdsl { namespace net {
      *    expected<tdsl::uint32_t, tdsl::int32_t> do_recv(tdsl::uint32_t exact_amount,
      *                                                    byte_span dst_buf);
      *
+     * do_send() gets one TDS packet: its 8-byte header and its data. The
+     * header is always directly in front of the data in memory, so the
+     * packet can be sent with a single write (network_io_base::as_packet()).
+     *
      * @tparam Implementation Concrete network implementation to validate
      */
     template <typename Implementation>

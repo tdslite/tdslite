@@ -252,7 +252,7 @@ tdslite uses the network buffer that you give to the driver for both sending and
 
 The size of the network buffer determines two things:
 
-- **The longest query.** Queries are sent as UTF-16, so every character takes two bytes: `execute_query` can send a query of at most *buffer size / 2* characters (384 characters with a 768 byte buffer). A longer query is not sent, and the result reports `request_too_large`.
+- **The longest query.** Queries are sent as UTF-16, so every character takes two bytes: `execute_query` can send a query of at most *(buffer size - 8) / 2* characters, since 8 bytes are kept for the packet header (380 characters with a 768 byte buffer; 11 fewer on a TLS connection, which adds a 22-byte header to each query). A longer query is not sent, and the result reports `request_too_large`.
 - **The largest row.** Every row of a result set must fit into the network buffer. For example, a row with a single `varchar` field of 760 characters can be read with a 768 byte buffer, but one of 800 characters cannot. A row that does not fit ends the query with `network_error`, and the driver must be reconnected.
 
 The number of rows does not matter: a 500 row result set can be read through a 256 byte buffer.

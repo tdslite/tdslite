@@ -165,8 +165,6 @@ namespace tdsl { namespace net {
         std::shared_ptr<void> tcp{nullptr};
         std::shared_ptr<void> tls_context{nullptr};
         std::shared_ptr<void> tls_stream{nullptr};
-        // Outgoing TDS packet (header + data) in one piece
-        std::vector<tdsl::uint8_t> tx{};
     };
 
 }} // namespace tdsl::net

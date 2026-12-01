@@ -163,17 +163,16 @@ namespace tdsl { namespace net {
         // --------------------------------------------------------------------------------
 
         /**
-         * Send byte_views @p header and @p bufs sequentially to the connected endpoint
-         *
-         * (scatter-gather I/O)
+         * Send a TDS packet (@p header and @p message) to the connected
+         * endpoint, in a single write: network_io_base puts the header
+         * directly in front of the message. Two writes would cost an extra
+         * small TCP segment per packet, and with Nagle's algorithm on, a
+         * delayed ACK wait.
          */
         TDSL_SYMBOL_VISIBLE tdsl::int32_t do_send(byte_view header, byte_view message) noexcept {
-            const auto all_written = [this](byte_view v) -> bool {
-                return v.size_bytes() == 0 ||
-                       static_cast<tdsl::size_t>(client.write(v.data(), v.size_bytes())) ==
-                           v.size_bytes();
-            };
-            if (not all_written(header) || not all_written(message)) {
+            const auto packet = this->as_packet(header, message);
+            if (static_cast<tdsl::size_t>(client.write(packet.data(), packet.size_bytes())) !=
+                packet.size_bytes()) {
                 // A partially written packet leaves the connection in an
                 // unknown state, so it can't be used anymore.
                 TDSL_DEBUG_PRINTLN("tdsl_netimpl_arduino::do_send(...) -> error, write failed, "
