@@ -62,6 +62,9 @@ class ConanPkgInfo(ConanFile):
                                 'virtualrunenv', 'markdown')
 
         self.build_requires("boost/1.82.0")
+        # TLS for tdslite.net.asio.tls. Static library, so the TLS backend
+        # doesn't depend on the system's OpenSSL at run time.
+        self.build_requires("openssl/3.3.2")
 
     def init(self):
         on_recipe_folder = os.path.join(

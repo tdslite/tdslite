@@ -44,6 +44,9 @@ boost:without_filesystem=True
 boost:without_atomic=True
 boost:without_date_time=True
 boost:without_chrono=True
+# OpenSSL: static, no TLS compression (so no zlib)
+openssl:shared=False
+openssl:no_zlib=True
 
 
 [settings]
