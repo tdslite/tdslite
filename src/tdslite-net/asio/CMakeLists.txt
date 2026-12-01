@@ -23,6 +23,8 @@ if(OpenSSL_FOUND)
                             OpenSSL::SSL
                             OpenSSL::Crypto
                SOURCES ${CMAKE_CURRENT_LIST_DIR}/src/tdsl_netimpl_asio_tls
+               # Every target gets all of src/ otherwise
+               EXCLUDE_SOURCES "/tdsl_netimpl_asio$"
     )
 else()
     message(STATUS "tdslite.net.asio.tls: disabled (OpenSSL not found)")
@@ -35,6 +37,8 @@ make_component(
            LINK PRIVATE tdslite
                         Boost::Boost
            SOURCES ${CMAKE_CURRENT_LIST_DIR}/src/tdsl_netimpl_asio
+           # No TLS (and no OpenSSL) in the plain implementation
+           EXCLUDE_SOURCES "/tdsl_netimpl_asio_tls$"
     ${TDSLITE_ASIO_TLS_TARGET}
 )
 
