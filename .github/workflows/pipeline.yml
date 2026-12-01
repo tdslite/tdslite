@@ -112,6 +112,10 @@ jobs:
     env:
       CMAKE_PRESET: gcc-13-ci-release
       SA_PASSWORD: "2022-tds-lite-test!"
+    defaults:
+      run:
+        # Steps in a container run with sh (dash) otherwise: no pipefail
+        shell: bash
     services:
       mssql-2025:
         image: mcr.microsoft.com/mssql/server:2025-latest
