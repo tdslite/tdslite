@@ -21,11 +21,13 @@ The Arduino Library Manager picks up new tags automatically.
   "Allow GitHub Actions to create and approve pull requests".
 - `PLATFORMIO_AUTH_TOKEN` secret (from `pio account token`). If it is not set,
   the PlatformIO publish step is skipped.
-- `IDF_COMPONENT_API_TOKEN` secret, from components.espressif.com (sign in
-  with GitHub, then create a token with write access). The component is
-  uploaded as `tdslite/tdslite`, so the account needs the `tdslite`
-  namespace. If the secret is not set, the ESP Component Registry step is
-  skipped.
+- ESP Component Registry: no secret, the upload uses GitHub's OIDC token.
+  On components.espressif.com, the `tdslite/tdslite` component needs a
+  trusted uploader with repository `tdslite/tdslite` and workflow
+  `release-publish.yml` (branch and environment left empty). Trusted
+  uploaders are set on the component's page: if the registry has no
+  `tdslite` component yet, upload the first version by hand (see the manual
+  fallback).
 - Optional: a `RELEASE_TOKEN` secret (a fine-grained PAT with
   `contents: write` and `pull-requests: write`). PRs opened with the default
   `GITHUB_TOKEN` don't trigger CI. Without this secret, close and reopen the
@@ -40,5 +42,5 @@ The Arduino Library Manager picks up new tags automatically.
 - `bash extras/prep-lib.sh`, then
   `pio pkg publish build/arduino-libpack-root/tdslite.tar.gz`
 - `compote component upload --namespace tdslite --name tdslite --version <version>`
-  in the repository root (`pip install idf-component-manager`, token in
-  `IDF_COMPONENT_API_TOKEN`)
+  in the repository root (`pip install idf-component-manager`, with a token
+  from components.espressif.com in `IDF_COMPONENT_API_TOKEN`)
