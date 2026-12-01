@@ -31,7 +31,7 @@ Built around C++'s `zero cost / only pay for what you use` mantra. The implement
 - Low memory footprint
 - Decoupled networking design that can be easily extended
 - Callback based design that reduces the memory consumption
-- Supports networking interfaces that implement Arduino's `EthernetClient`.
+- Supports networking interfaces that implement Arduino's `EthernetClient`, and BSD sockets.
 
 ----
 
@@ -290,7 +290,7 @@ The main design goal of the project is to enable a wide variety of constrained d
 
 The main user-facing class of `tdslite` is the `tdsl::driver<T>` class, where the `T` is the networking implementation of choice. `tdslite` does not depend on any concrete networking implementation and can work with anything that satisfies the constraints defined in the [network_io_contract](https://github.com/tdslite/tdslite/blob/main/src/tdslite-net/base/network_io_contract.hpp) class.
 
-The `tdslite-net` library provides two of such networking implementations; one of them is based on `Boost.ASIO` (tdslite-net-asio), and the other one being `Arduino EthernetClient` interface compatible one (tdslite-net-arduino). ASIO-based networking implementation is used for the integration tests and the [example `sql shell` application](https://github.com/tdslite/tdslite/blob/main/examples/minimal-sql-shell/minimal.cpp). `tdslite-net-arduino` can work with anything that implements the `EthernetClient` interface (e.g. EthernetClient, WiFiClient):
+The `tdslite-net` library provides three such networking implementations: one based on `Boost.ASIO` (tdslite-net-asio), one compatible with the `Arduino EthernetClient` interface (tdslite-net-arduino), and one based on BSD sockets (tdslite-net-socket, see [below](#bsd-sockets)). ASIO-based networking implementation is used for the integration tests and the [example `sql shell` application](https://github.com/tdslite/tdslite/blob/main/examples/minimal-sql-shell/minimal.cpp). `tdslite-net-arduino` can work with anything that implements the `EthernetClient` interface (e.g. EthernetClient, WiFiClient):
 
 ```c++
 #include <Ethernet.h>
@@ -321,6 +321,22 @@ struct my_client {
 /* use your own custom type */
 tdsl::arduino_driver<my_client> driver_c{net_buf};
 ```
+
+### BSD sockets
+
+`tdslite-net-socket` is written against the BSD sockets API, so it is meant for platforms such as Linux, macOS, ESP-IDF (lwIP), Zephyr (with `CONFIG_POSIX_API`) and FreeRTOS with lwIP. It is tested on Linux; the other platforms are not yet covered by CI. It is header-only, so there is nothing to link:
+
+```c++
+#include <tdslite-net/socket/tdsl_netimpl_socket.hpp>
+
+tdsl::uint8_t net_buf [2048] = {};
+tdsl::socket_driver driver{net_buf};
+
+/* Optional: timeout for each connection attempt, and for send/receive (milliseconds) */
+driver.set_socket_timeouts(/*connect_ms=*/10000, /*io_ms=*/30000);
+```
+
+The rest of the API is the same as `arduino_driver`. A receive fails with a timeout when no data arrives for `io_ms` milliseconds, and the connection is closed.
 
 ----
 

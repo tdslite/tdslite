@@ -71,6 +71,11 @@ make_component(
             SOURCES ut_arduino_driver.cpp
             LINK tdslite
 
+    TARGET  TYPE UNIT_TEST
+            SUFFIX .socket_driver
+            SOURCES ut_socket_driver.cpp
+            LINK tdslite
+
     ALL_NO_AUTO_COMPILATION_UNIT
     ALL_WITH_COVERAGE
     ALL_COVERAGE_TARGETS tdslite
