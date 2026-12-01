@@ -244,6 +244,16 @@ jobs:
         env:
           SIM_TIMEOUT: "300"
         run: tests/simulation/esp-idf/run.sh
+      - name: Upload the firmware (for running it locally)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: esp-idf-simulation-firmware
+          path: |
+            tests/simulation/esp-idf/build/flash.bin
+            tests/simulation/esp-idf/build/*.elf
+            tests/simulation/esp-idf/sdkconfig
+          if-no-files-found: ignore
   Device-Toolchain-Build:
     runs-on: ubuntu-latest
     steps:
