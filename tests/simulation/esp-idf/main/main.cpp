@@ -356,6 +356,11 @@ static void run_tls_tests() {
     no_ca.ca_pem = nullptr;
     CHECK(tls_connect_error(no_ca) == static_cast<int>(err_t::tls_setup_failed));
 
+    LOG("[test] a CA that doesn't parse is a setup error");
+    auto bad_ca   = tls_options();
+    bad_ca.ca_pem = "-----BEGIN CERTIFICATE-----\nnot base64\n-----END CERTIFICATE-----\n";
+    CHECK(tls_connect_error(bad_ca) == static_cast<int>(err_t::tls_setup_failed));
+
     LOG("[test] without ALPN");
     auto no_alpn = tls_options();
     no_alpn.alpn = false;

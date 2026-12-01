@@ -356,7 +356,7 @@ Server requirements:
 - SQL Server 2025, SQL Server 2022 on Windows, or Azure SQL. SQL Server 2022 on Linux does not accept strict connections.
 - A TLS certificate configured on the server (`network.tlscert` and `network.tlskey` in `mssql-conf` on Linux). SQL Server's self-generated certificate is not enough for strict mode: the server closes the connection (error 17821 in its log).
 
-A failed TLS connection makes `connect` return `connection_failed`. The network implementation's own `do_connect` gives the reason: `tls_verify_failed` (certificate rejected), `tls_handshake_failed`, or `tls_setup_failed` (e.g. the CA certificate can't be read).
+A failed TLS connection makes `connect` return `connection_failed`. The network implementation's own `do_connect` gives the reason: `tls_verify_failed` (certificate rejected), `tls_handshake_failed`, `tls_setup_failed` (e.g. the CA certificate can't be read), or, on ESP-IDF, `tls_init_failed` (e.g. not enough heap). On ESP-IDF, `connect` doesn't retry (`conn_retry_count`) after `tls_verify_failed` or `tls_setup_failed`, since another attempt fails the same way.
 
 **Transactions:** on a TLS connection, a transaction must start and end within one query (or one stored procedure), e.g. `BEGIN TRAN; ...; COMMIT;` in a single `execute_query`. tdslite logs in as TDS 7.1, and with that, SQL Server doesn't tell the client the descriptor of a transaction left open, but then requires it in every later request. Every request after `BEGIN TRAN` on its own, `COMMIT` and `ROLLBACK` included, fails with error 3989 ("New request is not allowed to start because it should come with valid transaction descriptor"), until the driver reconnects. Plaintext connections are not affected.
 

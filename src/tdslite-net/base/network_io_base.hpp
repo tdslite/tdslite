@@ -539,11 +539,17 @@ namespace tdsl {
              * do_send_tds_pdu() always puts the header directly in front of
              * the message in memory, so a network implementation can send
              * a packet with a single write.
+             *
+             * @return An empty view when the header isn't directly in front
+             *         of the message (do_send() called by other code with
+             *         two separate buffers): the caller must not send then.
              */
             static inline byte_view as_packet(byte_view header, byte_view message) noexcept {
-                TDSL_ASSERT_MSG(message.size_bytes() == 0 ||
-                                    header.data() + header.size_bytes() == message.data(),
-                                "The TDS packet header must be in front of the message!");
+                if (header.size_bytes() == 0 ||
+                    (message.size_bytes() > 0 &&
+                     header.data() + header.size_bytes() != message.data())) {
+                    return byte_view{};
+                }
                 return byte_view{header.data(), static_cast<tdsl::uint32_t>(
                                                     header.size_bytes() + message.size_bytes())};
             }

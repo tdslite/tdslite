@@ -62,6 +62,10 @@ namespace tdsl { namespace net {
             // hold (see set_tls_client()). Nothing is sent, and the
             // connection stays usable.
             packet_too_large = -2,
+            // do_send() was given a header that isn't directly in front of
+            // the message (see network_io_base::as_packet()). Nothing is
+            // sent, and the connection stays usable.
+            not_contiguous   = -3,
         };
 
         /**
@@ -233,6 +237,11 @@ namespace tdsl { namespace net {
          */
         TDSL_SYMBOL_VISIBLE tdsl::int32_t do_send(byte_view header, byte_view message) noexcept {
             const auto packet = this->as_packet(header, message);
+            if (packet.size_bytes() == 0) {
+                TDSL_DEBUG_PRINTLN("tdsl_netimpl_arduino::do_send(...) -> error, the header "
+                                   "must be directly in front of the message");
+                return e_send_error::not_contiguous;
+            }
             if (this->strict_encryption && packet.size_bytes() > tls_max_record_payload) {
                 TDSL_DEBUG_PRINTLN("tdsl_netimpl_arduino::do_send(...) -> error, a TDS packet "
                                    "of %u bytes doesn't fit into a TLS record of the client "

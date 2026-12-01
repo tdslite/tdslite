@@ -1859,6 +1859,25 @@ TEST(send, each_packet_is_one_write) {
     EXPECT_EQ((packet_lengths{8}), sent_packet_lengths(tx));
 }
 
+// do_send() called directly with the header and the message in separate
+// buffers: refused, nothing is written, and the client stays connected
+TEST(send, separate_header_and_message_are_refused) {
+    tdsl::uint8_t nbuf [64] = {0};
+    byte_vec tx;
+    failing_write_client::fail_from_write = 1000; // never
+    failing_write_client::stopped         = false;
+    failing_write_client::write_sizes.clear();
+    failing_send_uut_t uut{nbuf, byte_vec{}, k_no_limit, k_no_limit, &tx};
+
+    const tdsl::uint8_t hdr [8] = {0x01, 0x01, 0x00, 0x0a, 0x00, 0x00, 0x01, 0x00};
+    const tdsl::uint8_t msg [2] = {0xaa, 0xbb};
+    EXPECT_EQ(uut_t<failing_write_client>::not_contiguous,
+              uut.do_send(tdsl::byte_view{hdr}, tdsl::byte_view{msg}));
+    EXPECT_TRUE(failing_write_client::write_sizes.empty());
+    EXPECT_TRUE(tx.empty());
+    EXPECT_FALSE(failing_write_client::stopped);
+}
+
 // --------------------------------------------------------------------------------
 // TLS clients (e.g. WiFiClientSecure)
 
