@@ -181,6 +181,8 @@ namespace tdsl { namespace detail {
          * @return Query result (number of rows affected, status). If the
          *         command does not fit into the network buffer, nothing is
          *         sent and `request_too_large` is set.
+         *         The command must leave 8 bytes of the buffer free, for
+         *         the packet header.
          */
         template <typename T, traits::enable_when::same_any_of<T, string_view, wstring_view,
                                                                struct progmem_string_view> = true>
@@ -241,7 +243,8 @@ namespace tdsl { namespace detail {
          * @returns e_rpc_error_code::invalid_parameter if a parameter has an
          *          unsupported type, or an invalid size (not executed)
          * @returns e_rpc_error_code::request_too_large if the request
-         *          does not fit into the network buffer, or @p command is
+         *          does not fit into the network buffer (less the 8 bytes kept
+         *          for the packet header), or @p command is
          *          longer than 4000 characters (not executed)
          * @returns e_rpc_error_code::invalid_response if the response could
          *          not be processed completely

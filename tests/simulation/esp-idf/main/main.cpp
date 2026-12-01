@@ -288,11 +288,47 @@ static void run_tls_tests() {
         CHECK(static_cast<bool>(r));
         CHECK(s.count == 1 && s.a_sum == 1);
         run_query_tests(tls_driver);
+
+        // A transaction that starts and ends in one batch works. (One left
+        // open across requests doesn't: see the README's TLS section.)
+        LOG("[test] transaction within one batch");
+        rows_state t;
+        const auto tr = tls_driver.execute_query(
+            "CREATE TABLE #tx (a INT); "
+            "BEGIN TRAN; INSERT INTO #tx VALUES (5); COMMIT; "
+            "BEGIN TRAN; INSERT INTO #tx VALUES (6); ROLLBACK; "
+            "SELECT SUM(a) + 100 * @@TRANCOUNT FROM #tx;",
+            collect_rows, &t);
+        CHECK(static_cast<bool>(tr));
+        CHECK(t.count == 1 && t.a_sum == 5);
+
+        // A TDS packet larger than a TLS record is refused before anything
+        // is sent, and the connection stays usable
+        LOG("[test] TDS packet larger than a TLS record is refused");
+        static tdsl::uint8_t big [8 + tdsl::net::k_max_tls_record_payload] = {};
+        CHECK(static_cast<tdsl::int32_t>(
+                  tdsl::net::tdsl_netimpl_esp_tls::e_socket_error::packet_too_large) ==
+              tls_driver.network().do_send(
+                  tdsl::byte_view{big, 8},
+                  tdsl::byte_view{big + 8,
+                                  static_cast<tdsl::uint32_t>(sizeof(big) - 8)}));
+        rows_state u;
+        CHECK(static_cast<bool>(tls_driver.execute_query("SELECT 3;", collect_rows, &u)));
+        CHECK(u.count == 1 && u.a_sum == 3);
     }
 
     LOG("[test] reconnect over TLS");
     CHECK(driver_t::e_driver_error_code::success == tls_driver.connect(make_params<driver_t>()));
     tls_driver.network().do_disconnect();
+
+    // The driver still considers the session logged in: a query must fail
+    // with a network error, not crash
+    LOG("[test] query after the connection is closed");
+    {
+        const auto r = tls_driver.execute_query("SELECT 1;");
+        CHECK(!static_cast<bool>(r));
+        CHECK(r.network_error);
+    }
 
 #if defined(CONFIG_TDSLITE_SIM_TLS_IP_IN_CERT)
     LOG("[test] connect by IP address, certificate checked against the address");

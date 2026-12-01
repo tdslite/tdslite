@@ -242,6 +242,61 @@ TEST_F(tds_asio_tls_it_fixture, reconnect) {
 
 // --------------------------------------------------------------------------------
 
+// After the connection is closed (as after an I/O error), the driver still
+// considers the session logged in: a query must fail with a network error,
+// not crash.
+TEST_F(tds_asio_tls_it_fixture, query_after_disconnect_is_a_network_error) {
+    uut.network().do_disconnect();
+    auto r = uut.execute_query("SELECT 1");
+    EXPECT_FALSE(r);
+    EXPECT_TRUE(r.network_error);
+
+    ASSERT_EQ(uut.connect(params_for(server())), uut_t::e_driver_error_code::success);
+    EXPECT_TRUE(uut.execute_query("SELECT 1"));
+}
+
+// --------------------------------------------------------------------------------
+
+namespace {
+    void sum_first_column(void * uptr, const tdsl::tds_colmetadata_token &,
+                          const tdsl::tdsl_row & row) {
+        *static_cast<int *>(uptr) += row [0].as<tdsl::int32_t>();
+    }
+} // namespace
+
+// A transaction that starts and ends in one batch works on a strict
+// connection.
+TEST_F(tds_asio_tls_it_fixture, transaction_within_one_batch) {
+    int sum = 0;
+    auto r  = uut.execute_query("CREATE TABLE #tx (a INT); "
+                                 "BEGIN TRAN; INSERT INTO #tx VALUES (5); COMMIT; "
+                                 "BEGIN TRAN; INSERT INTO #tx VALUES (6); ROLLBACK; "
+                                 "SELECT SUM(a) + 100 * @@TRANCOUNT FROM #tx;",
+                                 &sum_first_column, &sum);
+    ASSERT_TRUE(r);
+    EXPECT_EQ(sum, 5);
+    EXPECT_TRUE(uut.execute_query("SELECT 1"));
+}
+
+// Known limitation: tdslite logs in as TDS 7.1, so on a strict connection the
+// server doesn't send the descriptor of a transaction that is left open, but
+// requires it in every later request (error 3989), COMMIT and ROLLBACK
+// included. The session stays unusable until it is reconnected. If this test
+// starts failing, the server (or tdslite) has changed: update the README.
+TEST_F(tds_asio_tls_it_fixture, transaction_left_open_needs_a_reconnect) {
+    ASSERT_TRUE(uut.execute_query("BEGIN TRAN"));
+    auto r = uut.execute_query("ROLLBACK");
+    EXPECT_FALSE(r);
+    EXPECT_FALSE(r.network_error); // a server error: the connection is fine
+
+    ASSERT_EQ(uut.connect(params_for(server())), uut_t::e_driver_error_code::success);
+    int trancount = 0;
+    ASSERT_TRUE(uut.execute_query("SELECT @@TRANCOUNT", &sum_first_column, &trancount));
+    EXPECT_EQ(trancount, 0);
+}
+
+// --------------------------------------------------------------------------------
+
 TEST(tds_asio_tls_it, connect_by_ip_address) {
     SKIP_WITHOUT_TLS_SETUP();
     // The certificate has the IP address too

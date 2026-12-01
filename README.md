@@ -357,6 +357,8 @@ Server requirements:
 
 A failed TLS connection makes `connect` return `connection_failed`. The network implementation's own `do_connect` gives the reason: `tls_verify_failed` (certificate rejected), `tls_handshake_failed`, or `tls_setup_failed` (e.g. the CA certificate can't be read).
 
+**Transactions:** on a TLS connection, a transaction must start and end within one query (or one stored procedure), e.g. `BEGIN TRAN; ...; COMMIT;` in a single `execute_query`. tdslite logs in as TDS 7.1, and with that, SQL Server doesn't tell the client the descriptor of a transaction left open, but then requires it in every later request. Every request after `BEGIN TRAN` on its own, `COMMIT` and `ROLLBACK` included, fails with error 3989 ("New request is not allowed to start because it should come with valid transaction descriptor"), until the driver reconnects. Plaintext connections are not affected.
+
 #### Boost.ASIO
 
 Link with the `tdslite.net.asio.tls` CMake target, which exists when CMake finds OpenSSL (`tdslite.net.asio.tls: enabled` in the CMake output). The plain `tdsl_netimpl_asio` stays unencrypted and doesn't need OpenSSL.
@@ -400,7 +402,7 @@ Resources, measured on an ESP32 (in QEMU) with ESP-IDF 5.5's default mbedTLS set
 
 - About 30 kB of heap while connected, all of it mbedTLS's: the TLS backend itself allocates nothing. Everything is freed on disconnect.
 - About 500 bytes more stack than the plaintext driver. With the default main task stack (3584 bytes), the test firmware has about 1 kB left; give the task that runs tdslite some headroom.
-- `CONFIG_MBEDTLS_SSL_OUT_CONTENT_LEN` must be at least the TDS packet size (4096 by default, which is also mbedTLS's default).
+- `CONFIG_MBEDTLS_SSL_OUT_CONTENT_LEN` must be at least the TDS packet size (4096 by default, which is also mbedTLS's default). A TDS packet that doesn't fit into one TLS record is not sent (`do_send` returns `packet_too_large`, and the query reports `network_error`), since SQL Server drops a strict connection when a packet arrives in more than one record.
 
 ----
 

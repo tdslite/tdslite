@@ -191,7 +191,11 @@ namespace tdsl { namespace net {
 
         tdsl::int32_t tdsl_netimpl_asio_tls::do_send(byte_view header,
                                                      byte_view message) noexcept {
-            TDSL_ASSERT(tls_stream);
+            // Not connected (e.g. disconnected after an I/O error, while
+            // the driver still considers the session logged in)
+            if (not tls_stream) {
+                return -2; // disconnected
+            }
             // One TLS record for the whole packet (network_io_base puts the
             // header in front of the message): SQL Server drops a strict
             // connection when a packet arrives in more than one record.
@@ -231,7 +235,9 @@ namespace tdsl { namespace net {
 
         auto tdsl_netimpl_asio_tls::do_recv(tdsl::uint32_t transfer_amount, byte_span dst_buf)
             -> network_io_result {
-            TDSL_ASSERT(tls_stream);
+            if (not tls_stream) {
+                return tdsl::unexpected(-1); // not connected
+            }
             auto result = asio_detail::read_exactly(*as_tls(tls_stream), transfer_amount, dst_buf);
             if (not result) {
                 do_disconnect();

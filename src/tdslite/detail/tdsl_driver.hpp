@@ -142,8 +142,10 @@ namespace tdsl { namespace detail {
                 return pvr;
             }
 
-            // A (re)connect always starts a new, unauthenticated session.
+            // A (re)connect always starts a new, unauthenticated session,
+            // with the TDS 7.1 framing until a strict login succeeds.
             tds_ctx.flags.authenticated = {false};
+            tds_ctx.flags.tds72_framing = {false};
 
             tds_ctx.set_connection_timeout_params(
                 static_cast<tdsl::uint16_t>(p.conn_retry_count),
@@ -193,6 +195,8 @@ namespace tdsl { namespace detail {
          * @return Query result (number of rows affected, status). If the command does
          *         not fit into the network buffer, nothing is sent and
          *         `request_too_large` is set.
+         *         The command must leave 8 bytes of the buffer free, for
+         *         the packet header.
          */
         template <typename T>
         inline auto execute_query(
@@ -220,6 +224,8 @@ namespace tdsl { namespace detail {
          * @return Query result (number of rows affected, status). If the command does
          *         not fit into the network buffer, nothing is sent and
          *         `request_too_large` is set.
+         *         The command must leave 8 bytes of the buffer free, for
+         *         the packet header.
          */
         template <tdsl::uint32_t N>
         inline auto execute_query(
@@ -246,6 +252,8 @@ namespace tdsl { namespace detail {
          * @return Query result (number of rows affected, status). If the command does
          *         not fit into the network buffer, nothing is sent and
          *         `request_too_large` is set.
+         *         The command must leave 8 bytes of the buffer free, for
+         *         the packet header.
          */
         template <tdsl::uint32_t N>
         inline auto execute_query(
@@ -277,7 +285,8 @@ namespace tdsl { namespace detail {
          * @returns execute_rpc_result::unexpected(e_rpc_error_code::invalid_mode) if @p mode
          *          value is invalid
          * @returns execute_rpc_result::unexpected(e_rpc_error_code::request_too_large) if the
-         *          request does not fit into the network buffer (not executed)
+         *          request does not fit into the network buffer, less the 8 bytes
+         *          kept for the packet header (not executed)
          * @returns execute_rpc_result::unexpected(e_rpc_error_code::invalid_response) if the
          *          response could not be processed completely
          * @returns execute_rpc_result::unexpected(e_rpc_error_code::server_error) if the
