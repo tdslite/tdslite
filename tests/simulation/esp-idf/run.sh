@@ -31,21 +31,33 @@ timeout_s="${SIM_TIMEOUT:-300}"
 qemu="${SIM_QEMU:-qemu-system-xtensa}"
 flash="$build/flash.bin"
 # Not in the build directory, which may belong to root (Docker builds)
-log="${SIM_LOG:-$(mktemp)}"
+if [ -n "${SIM_LOG:-}" ]; then
+    log="$SIM_LOG"
+    remove_log=""
+else
+    log="$(mktemp)"
+    remove_log="$log"
+fi
 
 if [ ! -f "$flash" ]; then
     echo "### $flash not found, build the firmware first (see the comment at the top of $0)"
     exit 2
 fi
 
+# QEMU needs write access to the flash image (the firmware writes to flash,
+# e.g. nvs_flash_init()), but the build directory may belong to root. Run on
+# a copy, which also leaves the build output untouched.
+flash_copy="$(mktemp)"
+cp "$flash" "$flash_copy"
+
 echo "### Running in QEMU (timeout ${timeout_s}s)"
 "$qemu" -nographic -monitor none -machine esp32 \
-    -drive "file=$flash,if=mtd,format=raw" \
+    -drive "file=$flash_copy,if=mtd,format=raw" \
     -nic user,model=open_eth \
     -global driver=timer.esp32.timg,property=wdt_disable,value=true \
     >"$log" 2>&1 &
 qemu_pid=$!
-trap 'kill "$qemu_pid" 2>/dev/null || true' EXIT
+trap 'kill "$qemu_pid" 2>/dev/null || true; rm -f "$flash_copy" $remove_log' EXIT
 
 result=""
 for _ in $(seq 1 "$timeout_s"); do
