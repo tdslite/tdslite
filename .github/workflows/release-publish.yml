@@ -8,9 +8,10 @@
 # Secrets:
 #   PLATFORMIO_AUTH_TOKEN (optional) - from `pio account token`. If unset,
 #                                      the PlatformIO publish step is skipped.
-#   IDF_COMPONENT_API_TOKEN (optional) - from components.espressif.com
-#                                      (Settings -> Tokens). If unset, the
-#                                      ESP Component Registry step is skipped.
+#
+# The ESP Component Registry upload needs no secret: it uses GitHub's OIDC
+# token. On components.espressif.com, the tdslite component must list this
+# repository and workflow (release-publish.yml) as a trusted uploader.
 name: Release - Publish
 
 on:
@@ -20,6 +21,8 @@ on:
 
 permissions:
   contents: write
+  # OIDC token for the ESP Component Registry (trusted uploader)
+  id-token: write
 
 concurrency: release
 
@@ -32,7 +35,6 @@ jobs:
       MERGE_SHA: ${{ github.event.pull_request.merge_commit_sha }}
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       HAS_PIO_TOKEN: ${{ secrets.PLATFORMIO_AUTH_TOKEN != '' }}
-      HAS_IDF_TOKEN: ${{ secrets.IDF_COMPONENT_API_TOKEN != '' }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -89,10 +91,10 @@ jobs:
         run: pio pkg publish build/arduino-libpack-root/tdslite.tar.gz --no-interactive
 
       - name: Publish to ESP Component Registry
-        if: env.HAS_IDF_TOKEN == 'true'
-        env:
-          IDF_COMPONENT_API_TOKEN: ${{ secrets.IDF_COMPONENT_API_TOKEN }}
-        run: |
-          pip install --upgrade idf-component-manager
-          # Packs the repository root according to idf_component.yml
-          compote component upload --namespace tdslite --name tdslite --version "$VERSION"
+        # Packs the repository root according to idf_component.yml, which
+        # also holds the version. Authenticates with OIDC (no api_token).
+        uses: espressif/upload-components-ci-action@v2
+        with:
+          components: "tdslite: ."
+          namespace: tdslite
+          commit_sha: ${{ env.MERGE_SHA }}
