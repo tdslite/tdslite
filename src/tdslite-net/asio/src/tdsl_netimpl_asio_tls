@@ -22,7 +22,9 @@
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wnull-dereference"
 #pragma GCC diagnostic ignored "-Wold-style-cast"
-#pragma GCC diagnostic ignored "-Wuseless-cast"
+#if defined(__GNUC__) && !defined(__clang__)
+#pragma GCC diagnostic ignored "-Wuseless-cast" // GCC only
+#endif
 #include <boost/asio/ssl.hpp>
 #include <openssl/ssl.h>
 #include <openssl/x509v3.h>
@@ -46,7 +48,9 @@ namespace {
     // OpenSSL's SSL_set_tlsext_host_name is a macro with C-style casts
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wold-style-cast"
-#pragma GCC diagnostic ignored "-Wuseless-cast"
+#if defined(__GNUC__) && !defined(__clang__)
+#pragma GCC diagnostic ignored "-Wuseless-cast" // GCC only
+#endif
     bool set_sni(SSL * ssl, const char * host_name) noexcept {
         return SSL_set_tlsext_host_name(ssl, host_name) == 1;
     }
