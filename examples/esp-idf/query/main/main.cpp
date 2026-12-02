@@ -6,10 +6,14 @@
  * "Example Connection Configuration"), logs in to SQL Server
  * (menuconfig -> "tdslite example") and runs a few queries.
  *
+ * The --8<-- lines mark the parts that the ESP-IDF tutorial
+ * shows (docs/tutorials/esp-idf.md).
+ *
  * SPDX-License-Identifier:    MIT
  * ____________________________________________________
  */
 
+// --8<-- [start:includes]
 #include <tdslite-net/socket/tdsl_netimpl_socket.hpp>
 
 #include <esp_event.h>
@@ -22,14 +26,18 @@
 #include <protocol_examples_common.h>
 
 #include <cstdio>
+// --8<-- [end:includes]
 
 static const char * TAG = "tdslite-example";
 
+// --8<-- [start:driver]
 // The network buffer. Each row of a result set must fit into it.
 // Kept off the stack: the main task's stack is small.
 static tdsl::uint8_t net_buf [4096] = {};
 static tdsl::socket_driver driver{net_buf};
+// --8<-- [end:driver]
 
+// --8<-- [start:info_callback]
 // Print INFO and ERROR messages that the server sends (e.g. "Changed database
 // context to 'master'", or the reason of a failed login)
 static void info_callback(void *, const tdsl::tds_info_token & token) noexcept {
@@ -44,7 +52,9 @@ static void info_callback(void *, const tdsl::tds_info_token & token) noexcept {
     msg [n] = '\0';
     ESP_LOGI(TAG, "server %s: %s", token.is_info() ? "info" : "error", msg);
 }
+// --8<-- [end:info_callback]
 
+// --8<-- [start:row_callback]
 // Called for each row of a result set
 static void print_row(void *, const tdsl::tds_colmetadata_token &, const tdsl::tdsl_row & row) {
     const auto id   = row [0].as<tdsl::int32_t>();
@@ -52,13 +62,17 @@ static void print_row(void *, const tdsl::tds_colmetadata_token &, const tdsl::t
     ESP_LOGI(TAG, "  row: id=%ld name=%.*s", static_cast<long>(id), static_cast<int>(name.size()),
              name.data());
 }
+// --8<-- [end:row_callback]
 
 extern "C" void app_main(void) {
+    // --8<-- [start:network]
     ESP_ERROR_CHECK(nvs_flash_init());
     ESP_ERROR_CHECK(esp_netif_init());
     ESP_ERROR_CHECK(esp_event_loop_create_default());
     ESP_ERROR_CHECK(example_connect());
+    // --8<-- [end:network]
 
+    // --8<-- [start:connect]
     driver.set_info_callback(&info_callback, nullptr);
 
     tdsl::socket_driver::connection_parameters params;
@@ -77,7 +91,9 @@ extern "C" void app_main(void) {
         return;
     }
     ESP_LOGI(TAG, "logged in");
+    // --8<-- [end:connect]
 
+    // --8<-- [start:query]
     // `#` makes it a temporary table that's dropped when the session ends
     const auto ct =
         driver.execute_query("CREATE TABLE #example(id INT NOT NULL, name VARCHAR(32) NOT NULL);");
@@ -100,6 +116,7 @@ extern "C" void app_main(void) {
         return;
     }
     ESP_LOGI(TAG, "selected %lu row(s)", static_cast<unsigned long>(sr.affected_rows));
+    // --8<-- [end:query]
 
     ESP_LOGI(TAG, "done. free heap: %lu bytes, main task stack high water mark: %lu bytes",
              static_cast<unsigned long>(esp_get_free_heap_size()),

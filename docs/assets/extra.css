@@ -1,0 +1,43 @@
+/* Landing page */
+
+.tdsl-hero {
+    text-align: center;
+    margin: 1rem 0 2rem;
+}
+
+.tdsl-hero img {
+    max-width: 520px;
+    width: 100%;
+}
+
+.tdsl-hero .tdsl-tagline {
+    font-size: 1.25rem;
+    line-height: 1.5;
+    margin: 1rem auto 1.5rem;
+    max-width: 38rem;
+}
+
+.tdsl-hero .md-button {
+    margin: 0.25rem;
+}
+
+/* The banner has a light background; soften it in dark mode */
+[data-md-color-scheme="slate"] .tdsl-hero img {
+    border-radius: 0.5rem;
+}
+
+.tdsl-facts {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.5rem 1.5rem;
+    margin: 0 0 1.5rem;
+    padding: 0;
+    list-style: none;
+    font-size: 0.8rem;
+    color: var(--md-default-fg-color--light);
+}
+
+.tdsl-facts li {
+    margin: 0 !important;
+}

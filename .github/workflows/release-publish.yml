@@ -30,6 +30,8 @@ jobs:
   publish:
     if: github.event.pull_request.merged == true && startsWith(github.event.pull_request.head.ref, 'release/')
     runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     env:
       HEAD_REF: ${{ github.event.pull_request.head.ref }}
       MERGE_SHA: ${{ github.event.pull_request.merge_commit_sha }}
@@ -42,6 +44,7 @@ jobs:
           fetch-depth: 0
 
       - name: Determine version
+        id: version
         run: |
           VERSION="${HEAD_REF#release/}"
           if [ "$(jq -r .version library.json)" != "$VERSION" ] \
@@ -55,6 +58,7 @@ jobs:
             exit 1
           fi
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
       - uses: actions/setup-python@v5
         with:
@@ -98,3 +102,11 @@ jobs:
           components: "tdslite: ."
           namespace: tdslite
           commit_sha: ${{ env.MERGE_SHA }}
+
+  # Publish a snapshot of the documentation for this version
+  docs:
+    needs: publish
+    uses: ./.github/workflows/docs.yml
+    with:
+      version: ${{ needs.publish.outputs.version }}
+      ref: ${{ github.event.pull_request.merge_commit_sha }}
