@@ -57,6 +57,7 @@ struct sql_value {
         integer, // BIGINT
         boolean, // BIT
         text,    // NVARCHAR, from UTF-8
+        invalid, // can't be sent; text_value says why. Fails the request.
     };
 
     kind type{kind::integer};
@@ -92,6 +93,12 @@ struct sql_value {
         sql_value r;
         r.type       = kind::text;
         r.text_value = std::move(v);
+        return r;
+    }
+    static sql_value invalid(std::string why) {
+        sql_value r;
+        r.type       = kind::invalid;
+        r.text_value = std::move(why);
         return r;
     }
 };
@@ -348,11 +355,17 @@ public:
     void submit(sql_request request) override {
         for (size_t i = 0; i < request.params.size(); i++) {
             const sql_value & p = request.params [i];
-            if (p.type == sql_value::kind::real && not std::isfinite(p.real_value)) {
+            std::string why;
+            if ((p.type == sql_value::kind::real || p.type == sql_value::kind::real8) &&
+                not std::isfinite(p.real_value)) {
                 // e.g. a sensor without a reading. SQL Server can't store
                 // NaN or infinity, and would reject the whole request.
-                const std::string message =
-                    "Parameter @p" + std::to_string(i) + " is not a number (NaN or infinity)";
+                why = "is not a number (NaN or infinity)";
+            } else if (p.type == sql_value::kind::invalid) {
+                why = p.text_value;
+            }
+            if (not why.empty()) {
+                const std::string message = "Parameter @p" + std::to_string(i) + " " + why;
                 {
                     std::lock_guard<std::mutex> lock{mutex_};
                     stats_.dropped++;
@@ -609,6 +622,11 @@ private:
             return;
         }
         w.server_errors_++;
+        if (token.number == 3989) {
+            // A transaction left open over a strict TLS connection: every
+            // later request in this session fails like this
+            w.session_broken_ = true;
+        }
         const std::string text = to_utf8(token.msgtext, 512);
         if (w.result_.error.empty()) {
             w.result_.error_code = token.number;
@@ -625,13 +643,19 @@ private:
             setup_(driver_);
         }
 
-        typename Driver::connection_parameters params;
-        params.server_name         = view(settings_.host);
+        // As UTF-16, so that a non-ASCII password, user or database name
+        // arrives as it is: a narrow string is sent a byte per character
+        const std::u16string host = to_utf16(settings_.host), db = to_utf16(settings_.database),
+                             user = to_utf16(settings_.username),
+                             password = to_utf16(settings_.password),
+                             app      = to_utf16(settings_.app_name);
+        typename Driver::wconnection_parameters params;
+        params.server_name         = wview(host);
         params.port                = settings_.port;
-        params.db_name             = view(settings_.database);
-        params.user_name           = view(settings_.username);
-        params.password            = view(settings_.password);
-        params.app_name            = view(settings_.app_name);
+        params.db_name             = wview(db);
+        params.user_name           = wview(user);
+        params.password            = wview(password);
+        params.app_name            = wview(app);
         params.packet_size         = 4096;
         params.conn_retry_count    = 1;
         params.conn_retry_delay_ms = 0;
@@ -791,6 +815,10 @@ private:
                     bindings.push_back(tdsl::sql_parameter_nvarchar{wview(texts.back())});
                     break;
                 }
+                case sql_value::kind::invalid:
+                    // submit() fails these before they're queued
+                    set_error("Parameter " + p.text_value);
+                    return outcome::failed;
             }
         }
         const auto r = driver_.execute_rpc(
@@ -922,8 +950,20 @@ private:
                 }
             }
 
+            session_broken_      = false;
             const outcome result = execute(request);
+            if (session_broken_) {
+                log(log_level::warning,
+                    "Error 3989: a transaction was left open over TLS, which breaks the "
+                    "session. Reconnecting. Begin and end a transaction in one request.");
+                driver_.network().do_disconnect();
+                set_connected(false);
+                next_connect = clock::now();
+            }
             if (result == outcome::connection_lost) {
+                // Close it now: e.g. a response tdslite couldn't read whole
+                // leaves the socket open, with the rest of it unread
+                driver_.network().do_disconnect();
                 set_connected(false);
                 {
                     std::lock_guard<std::mutex> lock{mutex_};
@@ -989,7 +1029,8 @@ private:
     std::thread thread_;
 
     // Only used by the worker thread
-    int server_errors_ = 0;
+    int server_errors_   = 0;
+    bool session_broken_ = false;
     sql_result result_;
     std::string connect_error_;
     tdsl::uint8_t net_buf_ [4096] = {};

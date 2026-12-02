@@ -51,7 +51,7 @@ sensor:
   - `sql_server_sensors.h`/`.cpp`, `sensor.py`, `text_sensor.py`,
     `binary_sensor.py`: the sensor platforms.
 - `example.yaml`: a BME280 logging to SQL Server; CI compiles it.
-- `rfid-access.yaml`: a door reader that asks SQL Server about each card
+- `rfid-checkin.yaml`: an RFID check-in reader that asks SQL Server about each card
   (`on_result`), and sensors showing database values; CI compiles it.
 - `test/sql_worker_test.cpp`: tests the worker against a real SQL Server.
 - `test/host.yaml`: tests the whole component against a real SQL Server,

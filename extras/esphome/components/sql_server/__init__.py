@@ -237,8 +237,27 @@ EXECUTE_ACTION_SCHEMA = cv.Schema(
 )
 
 
+def _rename_outer_results(args):
+    """Renames the arguments named result (of an enclosing sql_server.execute)
+    to outer_result, outer_result2, ...: a trigger's arguments need unique
+    names, and result is the new one's."""
+    used = {name for _, name in args}
+    renamed = []
+    for type_, name in args:
+        if name == "result":
+            new, i = "outer_result", 2
+            while new in used:
+                new, i = f"outer_result{i}", i + 1
+            used.add(new)
+            name = new
+        renamed.append((type_, name))
+    return renamed
+
+
+# Not synchronous: on_result and on_error run later, with copies of the
+# trigger's arguments, so they must own their strings (no StringRef)
 @automation.register_action(
-    "sql_server.execute", ExecuteAction, EXECUTE_ACTION_SCHEMA, synchronous=True
+    "sql_server.execute", ExecuteAction, EXECUTE_ACTION_SCHEMA, synchronous=False
 )
 async def execute_action_to_code(config, action_id, template_arg, args):
     parent = await cg.get_variable(config[CONF_ID])
@@ -266,8 +285,10 @@ async def execute_action_to_code(config, action_id, template_arg, args):
                 )
             )
 
-    # The triggers see the result, and the action's own arguments (e.g. x)
-    trigger_args = [(SQLResult.operator("const").operator("ref"), "result"), *args]
+    # The triggers see the result, and the action's own arguments (e.g. x).
+    # In a nested sql_server.execute, the enclosing one's result is still
+    # there, as outer_result.
+    trigger_args = [(SQLResult, "result"), *_rename_outer_results(args)]
     if result_conf := config.get(CONF_ON_RESULT):
         await automation.build_automation(
             var.get_result_trigger(), trigger_args, result_conf

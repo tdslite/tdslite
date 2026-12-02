@@ -19,15 +19,19 @@
 
 #include <vector>
 #include <cstring>
+#include <algorithm>
 #include <array>
 
 namespace {
 
     struct mock_network_impl {
 
+        // As bytes, as the real network buffer does: e.g. the UTF-16 code
+        // units of a wide string are two bytes each
         template <typename T>
         inline void do_write(tdsl::span<T> data) noexcept {
-            buffer.insert(buffer.end(), data.begin(), data.end());
+            const auto bytes = data.template rebind_cast<const tdsl::uint8_t>();
+            buffer.insert(buffer.end(), bytes.begin(), bytes.end());
         }
 
         template <typename T>
@@ -39,7 +43,8 @@ namespace {
                 return;
             }
 
-            std::copy(data.begin(), data.end(), beg);
+            const auto bytes = data.template rebind_cast<const tdsl::uint8_t>();
+            std::copy(bytes.begin(), bytes.end(), beg);
         }
 
         /**
@@ -117,6 +122,28 @@ TEST_F(tdsl_login_ctx_ut_fixture, test_01) {
     params.client_name = "unit test";
     login.do_login(params);
     // FIXME: No expected conditions?
+}
+
+// --------------------------------------------------------------------------------
+
+TEST_F(tdsl_login_ctx_ut_fixture, wide_parameters) {
+    // UTF-16 parameters, e.g. for a non-ASCII password; the defaults
+    // (client and library name) are wide too
+    uut_t::wlogin_parameters params;
+    params.server_name = u"localhost";
+    params.db_name     = u"test";
+    params.user_name   = u"sa";
+    params.password    = u"Pässwörd";
+    EXPECT_EQ(params.library_name.size(), 7u);
+    EXPECT_EQ(params.library_name [0], u't');
+    EXPECT_EQ(params.client_name.size(), 0u);
+    login.do_login(params);
+    // The library name is in the LOGIN7 packet, as UTF-16LE
+    const std::array<tdsl::uint8_t, 14> library = {'t', 0, 'd', 0, 's', 0, 'l', 0,
+                                                    'i', 0, 't', 0, 'e', 0};
+    EXPECT_NE(std::search(tds_ctx.buffer.begin(), tds_ctx.buffer.end(), library.begin(),
+                          library.end()),
+              tds_ctx.buffer.end());
 }
 
 // --------------------------------------------------------------------------------
