@@ -2,7 +2,8 @@
 
 Sends queries and stored procedure calls from ESPHome to Microsoft SQL
 Server, acts on their results, and shows database values as sensors,
-using tdslite. ESP32 only. Experimental.
+using tdslite. Optionally over TLS (TDS 8.0 strict mode). ESP32 only.
+Experimental.
 
 Guide: https://tdslite.github.io/tdslite/latest/how-to/esphome/
 
@@ -55,6 +56,9 @@ sensor:
 - `test/sql_worker_test.cpp`: tests the worker against a real SQL Server.
 - `test/host.yaml`: tests the whole component against a real SQL Server,
   built for ESPHome's host platform (a Linux program).
+- `test/qemu-tls.yaml`, `test/run-qemu.sh`: tests TLS on a simulated
+  ESP32 (Espressif's QEMU) against SQL Server 2025.
+- `test/tls-bundle.yaml`: TLS with the certificate bundle; CI compiles it.
 
 ## Build and test
 
@@ -70,4 +74,9 @@ c++ -std=c++11 -pthread -I ../../src test/sql_worker_test.cpp -o sql_worker_test
 # The whole component (Linux or macOS): 9 "OK:" lines, no "FAIL:"
 esphome -s sa_password '<sa password>' compile test/host.yaml
 test/.esphome/build/sqltest/.pioenvs/sqltest/program
+
+# TLS on a simulated ESP32, against SQL Server 2025 with a certificate from
+# ca.pem that's valid for localhost (see tests/integration/tls/make-test-certs.sh)
+esphome -s sa_password '<sa password>' -s ca_pem "$(cat ca.pem)" compile test/qemu-tls.yaml
+test/run-qemu.sh test/.esphome/build/tlstest
 ```

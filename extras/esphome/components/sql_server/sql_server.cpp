@@ -38,7 +38,29 @@ void SQLServerComponent::setup() {
                 break;
         }
     };
-    worker_.reset(new tdsl_esphome::sql_worker{settings_, log});
+    if (tls_) {
+#ifdef USE_SQL_SERVER_TLS
+        // The options point into this component's strings, which live as
+        // long as the worker
+        tdsl::net::tdsl_esp_tls_options options;
+        if (not tls_ca_pem_.empty()) {
+            options.ca_pem = tls_ca_pem_.c_str();
+        }
+        options.use_crt_bundle = tls_use_bundle_;
+        if (not tls_server_name_.empty()) {
+            options.host_name = tls_server_name_.c_str();
+        }
+        worker_.reset(new tdsl_esphome::basic_sql_worker<tdsl::esp_tls_driver>{
+            settings_, log,
+            [options](tdsl::esp_tls_driver & d) { d.network().set_tls_options(options); }});
+#else
+        ESP_LOGE(TAG, "TLS isn't available on this platform");
+        this->mark_failed();
+        return;
+#endif
+    } else {
+        worker_.reset(new tdsl_esphome::sql_worker{settings_, log});
+    }
 
 #ifdef USE_ESP32
     // std::thread runs on a pthread; the default stack is too small for
@@ -112,10 +134,14 @@ void SQLServerComponent::dump_config() {
                   "  Host: %s:%u\n"
                   "  Database: %s\n"
                   "  Username: %s\n"
-                  "  Queue size: %u",
+                  "  Queue size: %u\n"
+                  "  TLS: %s",
                   settings_.host.c_str(), static_cast<unsigned>(settings_.port),
                   settings_.database.empty() ? "(default)" : settings_.database.c_str(),
-                  settings_.username.c_str(), static_cast<unsigned>(settings_.queue_size));
+                  settings_.username.c_str(), static_cast<unsigned>(settings_.queue_size),
+                  not tls_            ? "no"
+                  : tls_use_bundle_   ? "yes (certificate bundle)"
+                                      : "yes (CA certificate)");
     if (worker_ != nullptr) {
         const auto s = worker_->stats();
         ESP_LOGCONFIG(TAG, "  Connected: %s\n  Succeeded: %u, failed: %u, dropped: %u",

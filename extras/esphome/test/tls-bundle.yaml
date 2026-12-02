@@ -1,0 +1,40 @@
+# ____________________________________________________
+# Build test: TLS with ESP-IDF's certificate bundle, as
+# for Azure SQL Database. CI compiles it; it isn't run.
+#
+# SPDX-License-Identifier:    MIT
+# ____________________________________________________
+
+esphome:
+  name: tls-bundle
+
+esp32:
+  board: esp32dev
+
+wifi:
+  ssid: "<your Wi-Fi name>"
+  password: "<your Wi-Fi password>"
+
+logger:
+
+external_components:
+  - source:
+      type: local
+      path: ../components
+    components: [sql_server]
+
+# --8<-- [start:azure]
+sql_server:
+  host: myserver.database.windows.net
+  database: mydb
+  username: esphome
+  password: "<password>"
+  tls:
+    # Azure SQL's certificate is from a public CA
+    use_certificate_bundle: true
+# --8<-- [end:azure]
+
+sensor:
+  - platform: sql_server
+    name: "Rows"
+    query: "SELECT COUNT(*) FROM dbo.readings"

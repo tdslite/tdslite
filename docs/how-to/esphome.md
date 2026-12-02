@@ -31,8 +31,10 @@ What it does and doesn't do:
   don't have.
 - **The first row:** of a query's result, ESPHome sees the first row,
   and how many rows there were.
-- **No TLS yet:** the connection isn't encrypted. Use it on a network you
-  trust, and give the device a login that may do one thing only (below).
+- **Encryption:** with [`tls:`](#encrypt-the-connection), on servers that
+  support TDS 8.0 strict mode (SQL Server 2025, SQL Server 2022 on
+  Windows, Azure SQL). Without it, the connection isn't encrypted. Either
+  way, give the device a login that may do one thing only (below).
 - **Not durable:** requests wait in RAM while the server is unreachable,
   up to `queue_size`, and the oldest are dropped first. A restart loses
   them.
@@ -89,6 +91,7 @@ firmware doesn't change when the repository does.
 | `app_name`   | `esphome` | Shown as the program name in SQL Server's session list |
 | `queue_size` | `16`      | Requests that may wait for the server; beyond this, the oldest are dropped |
 | `max_text_size` | `255`  | Text values of a result are cut to this many bytes |
+| `tls`        |           | Encrypt the connection; see [below](#encrypt-the-connection) |
 
 The component connects when the first request comes, stays connected,
 and reconnects when the connection drops, waiting longer after each
@@ -199,6 +202,58 @@ Plus the usual options of [sensors](https://esphome.io/components/sensor/),
 
 Errors are also logged, and set the component's warning status. If a query
 is still waiting for the server at its next interval, that run is skipped.
+
+## Encrypt the connection
+
+Add `tls:`, and say which certificate authority (CA) to trust. The
+component then makes a TDS 8.0 *strict* connection: TLS first, before the
+login, with the server's certificate verified. There's no option to skip
+the verification.
+
+For a server with a certificate from your own CA, give the CA's
+certificate:
+
+```yaml
+sql_server:
+  host: 192.168.1.10
+  database: home
+  username: weather
+  password: !secret sql_password
+  tls:
+    ca_certificate: |
+      -----BEGIN CERTIFICATE-----
+      MIIDBTCCAe2gAwIBAgIUQ...
+      -----END CERTIFICATE-----
+    # Connecting by IP address: the name in the server's certificate
+    server_name: sql.home.lan
+```
+
+For a server with a certificate from a public CA, such as Azure SQL
+Database, use ESP-IDF's certificate bundle:
+
+```yaml
+--8<-- "extras/esphome/test/tls-bundle.yaml:azure"
+```
+
+| Option                   | Meaning |
+|--------------------------|---------|
+| `ca_certificate`         | PEM text of the CA certificate(s) to trust |
+| `use_certificate_bundle` | `true`: trust the public CAs of ESP-IDF's bundle |
+| `server_name`            | The name to check the certificate against (and to send as SNI); default: `host` |
+
+Give exactly one of `ca_certificate` and `use_certificate_bundle`.
+ESPHome's bundle has only the most common CAs; if the certificate isn't
+accepted, set `use_full_certificate_bundle: true` under `esp32:` →
+`advanced:`.
+
+What it costs, measured on an ESP32 with Ethernet: about 125 KB of flash,
+and about 30 KB more heap while connected.
+
+The server must support strict mode, and have a certificate: see
+[Connect with TLS](tls.md#check-the-server-first). If it doesn't connect,
+the log shows the TLS error, for example
+`mbedtls_ssl_handshake returned -0x2700` when the certificate isn't from
+the CA you gave. TLS is for ESP32 only; the `host` platform has no TLS.
 
 ## Check that it works
 
