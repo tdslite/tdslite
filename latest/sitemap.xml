@@ -49,6 +49,10 @@
          <lastmod>2026-12-02</lastmod>
     </url>
     <url>
+         <loc>https://tdslite.github.io/tdslite/latest/how-to/esphome/</loc>
+         <lastmod>2026-12-02</lastmod>
+    </url>
+    <url>
          <loc>https://tdslite.github.io/tdslite/latest/how-to/handle-errors/</loc>
          <lastmod>2026-12-02</lastmod>
     </url>
@@ -222,6 +226,12 @@
     </url>
     <url>
          <loc>https://tdslite.github.io/tdslite/latest/reference/cpp-api/structtdsl_1_1detail_1_1login__context_1_1login__parameters__type.html</loc>
+    </url>
+    <url>
+         <loc>https://tdslite.github.io/tdslite/latest/reference/cpp-api/structtdsl_1_1detail_1_1login__default__names.html</loc>
+    </url>
+    <url>
+         <loc>https://tdslite.github.io/tdslite/latest/reference/cpp-api/structtdsl_1_1detail_1_1login__default__names_3_01wstring__view_01_4.html</loc>
     </url>
     <url>
          <loc>https://tdslite.github.io/tdslite/latest/reference/cpp-api/structtdsl_1_1detail_1_1span__conditional__interface.html</loc>

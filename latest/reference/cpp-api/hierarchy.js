@@ -8,6 +8,8 @@ var hierarchy =
     [ "tdsl::tdsl_row::do_not_construct_fields", "structtdsl_1_1tdsl__row_1_1do__not__construct__fields.html", null ],
     [ "tdsl::expected< ST, ET >", "structtdsl_1_1expected.html", null ],
     [ "tdsl::detail::login_context< NetImpl >", "structtdsl_1_1detail_1_1login__context.html", null ],
+    [ "tdsl::detail::login_default_names< StringViewType >", "structtdsl_1_1detail_1_1login__default__names.html", null ],
+    [ "tdsl::detail::login_default_names< wstring_view >", "structtdsl_1_1detail_1_1login__default__names_3_01wstring__view_01_4.html", null ],
     [ "tdsl::detail::login_context< NetImpl >::login_parameters_type< StringViewType >", "structtdsl_1_1detail_1_1login__context_1_1login__parameters__type.html", null ],
     [ "tdsl::mfctx", "structtdsl_1_1mfctx.html", null ],
     [ "tdsl::net::network_io_contract< Implementation >", "structtdsl_1_1net_1_1network__io__contract.html", [

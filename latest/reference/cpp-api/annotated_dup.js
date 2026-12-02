@@ -6,6 +6,8 @@ var annotated_dup =
         [ "byte_view_tag", "structtdsl_1_1detail_1_1byte__view__tag.html", null ],
         [ "command_context", "structtdsl_1_1detail_1_1command__context.html", "structtdsl_1_1detail_1_1command__context" ],
         [ "login_context", "structtdsl_1_1detail_1_1login__context.html", "structtdsl_1_1detail_1_1login__context" ],
+        [ "login_default_names", "structtdsl_1_1detail_1_1login__default__names.html", null ],
+        [ "login_default_names< wstring_view >", "structtdsl_1_1detail_1_1login__default__names_3_01wstring__view_01_4.html", null ],
         [ "span_conditional_interface", "structtdsl_1_1detail_1_1span__conditional__interface.html", null ],
         [ "span_element_mutability_dependent_interface", "structtdsl_1_1detail_1_1span__element__mutability__dependent__interface.html", null ],
         [ "span_element_mutability_dependent_interface< Derived, false >", "structtdsl_1_1detail_1_1span__element__mutability__dependent__interface_3_01Derived_00_01false_01_4.html", "structtdsl_1_1detail_1_1span__element__mutability__dependent__interface_3_01Derived_00_01false_01_4" ],
