@@ -49,6 +49,10 @@ CONF_USE_CERTIFICATE_BUNDLE = "use_certificate_bundle"
 CONF_SERVER_NAME = "server_name"
 CONF_ON_RESULT = "on_result"
 CONF_ON_ERROR = "on_error"
+CONF_CONNECT_TIMEOUT = "connect_timeout"
+CONF_RESPONSE_TIMEOUT = "response_timeout"
+CONF_RETRY = "retry"
+CONF_WAIT_FOR_CONNECTION = "wait_for_connection"
 
 
 def polling_query_schema(default_interval: str):
@@ -85,6 +89,11 @@ def _tdslite_root() -> Path:
 def _validate_tdslite(config):
     _tdslite_root()
     return config
+
+
+# Kept out of `esphome config` output. Older ESPHome versions, without
+# cv.sensitive, hid fields named like passwords anyway.
+_sensitive = getattr(cv, "sensitive", lambda validator: validator)
 
 
 def _validate_pem(value):
@@ -128,10 +137,20 @@ CONFIG_SCHEMA = cv.All(
             cv.Optional(CONF_PORT, default=1433): cv.port,
             cv.Optional(CONF_DATABASE, default=""): cv.string,
             cv.Required(CONF_USERNAME): cv.string_strict,
-            cv.Required(CONF_PASSWORD): cv.string,
+            cv.Required(CONF_PASSWORD): _sensitive(cv.string),
             cv.Optional(CONF_APP_NAME, default="esphome"): cv.string,
             cv.Optional(CONF_QUEUE_SIZE, default=16): cv.int_range(min=1, max=256),
             cv.Optional(CONF_MAX_TEXT_SIZE, default=255): cv.int_range(min=1, max=4000),
+            cv.Optional(CONF_CONNECT_TIMEOUT, default="5s"): cv.All(
+                cv.positive_time_period_milliseconds,
+                cv.Range(min=cv.TimePeriod(milliseconds=100)),
+            ),
+            # Each read waits up to this long: set it above the time your
+            # slowest query takes
+            cv.Optional(CONF_RESPONSE_TIMEOUT, default="10s"): cv.All(
+                cv.positive_time_period_milliseconds,
+                cv.Range(min=cv.TimePeriod(milliseconds=100)),
+            ),
             cv.Optional(CONF_TLS): TLS_SCHEMA,
         }
     ).extend(cv.COMPONENT_SCHEMA),
@@ -164,6 +183,8 @@ async def to_code(config):
     cg.add(var.set_app_name(config[CONF_APP_NAME]))
     cg.add(var.set_queue_size(config[CONF_QUEUE_SIZE]))
     cg.add(var.set_max_text_size(config[CONF_MAX_TEXT_SIZE]))
+    cg.add(var.set_connect_timeout(config[CONF_CONNECT_TIMEOUT].total_milliseconds))
+    cg.add(var.set_response_timeout(config[CONF_RESPONSE_TIMEOUT].total_milliseconds))
 
     if tls := config.get(CONF_TLS):
         from esphome.components import esp32
@@ -180,12 +201,19 @@ async def to_code(config):
 
 def _parameter(value):
     """A query parameter: a lambda, or a constant string, number or boolean.
-    The C++ type of the value picks the SQL type: float -> REAL,
-    integers -> BIGINT, bool -> BIT, strings -> VARCHAR."""
+    The C++ type of the value picks the SQL type: float -> REAL, double
+    (and constant numbers with a decimal point) -> FLOAT, integers ->
+    BIGINT, bool -> BIT, strings -> NVARCHAR."""
     if isinstance(value, Lambda):
         return value
     if isinstance(value, float) and not math.isfinite(value):
         raise cv.Invalid("SQL Server can't store NaN or infinity")
+    if (
+        isinstance(value, int)
+        and not isinstance(value, bool)
+        and not -(2**63) <= value < 2**63
+    ):
+        raise cv.Invalid("An integer parameter must fit in a BIGINT (64 bits)")
     if isinstance(value, (bool, int, float, str)):
         return value
     raise cv.Invalid(
@@ -200,6 +228,11 @@ EXECUTE_ACTION_SCHEMA = cv.Schema(
         cv.Optional(CONF_PARAMETERS, default=[]): cv.ensure_list(_parameter),
         cv.Optional(CONF_ON_RESULT): automation.validate_automation(single=True),
         cv.Optional(CONF_ON_ERROR): automation.validate_automation(single=True),
+        # Send it again when the connection is lost after sending? Then
+        # the server may run it twice: only for requests that can.
+        cv.Optional(CONF_RETRY, default=False): cv.boolean,
+        # While the server is unreachable, wait (true), or fail at once
+        cv.Optional(CONF_WAIT_FOR_CONNECTION, default=True): cv.boolean,
     }
 )
 
@@ -221,9 +254,11 @@ async def execute_action_to_code(config, action_id, template_arg, args):
         elif isinstance(p, bool):
             cg.add(var.add_constant(cg.RawExpression(f"{value_t}::boolean({str(p).lower()})")))
         elif isinstance(p, int):
-            cg.add(var.add_constant(cg.RawExpression(f"{value_t}::integer({p}LL)")))
+            # -2**63 has no literal of its own in C++
+            literal = f"{p}LL" if p != -(2**63) else f"({p + 1}LL - 1)"
+            cg.add(var.add_constant(cg.RawExpression(f"{value_t}::integer({literal})")))
         elif isinstance(p, float):
-            cg.add(var.add_constant(cg.RawExpression(f"{value_t}::real({p!r}f)")))
+            cg.add(var.add_constant(cg.RawExpression(f"{value_t}::real8({p!r})")))
         else:
             cg.add(
                 var.add_constant(
@@ -243,6 +278,10 @@ async def execute_action_to_code(config, action_id, template_arg, args):
         )
     if CONF_ON_RESULT in config or CONF_ON_ERROR in config:
         cg.add(var.set_wants_result(True))
+    if config[CONF_RETRY]:
+        cg.add(var.set_retry(True))
+    if not config[CONF_WAIT_FOR_CONNECTION]:
+        cg.add(var.set_wait_for_connection(False))
     return var
 
 

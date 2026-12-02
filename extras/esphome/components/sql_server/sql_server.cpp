@@ -123,8 +123,10 @@ void SQLServerComponent::loop() {
 }
 
 void SQLServerComponent::on_shutdown() {
-    if (worker_ != nullptr) {
-        worker_->stop();
+    // Runs in ESPHome's loop: don't wait out a blocking connect or read.
+    // A reboot follows, so the worker outlives a thread left running.
+    if (worker_ != nullptr && not worker_->stop(500)) {
+        ESP_LOGW(TAG, "The worker is busy; not waiting for it");
     }
 }
 
@@ -135,10 +137,13 @@ void SQLServerComponent::dump_config() {
                   "  Database: %s\n"
                   "  Username: %s\n"
                   "  Queue size: %u\n"
+                  "  Timeouts: connect %u ms, response %u ms\n"
                   "  TLS: %s",
                   settings_.host.c_str(), static_cast<unsigned>(settings_.port),
                   settings_.database.empty() ? "(default)" : settings_.database.c_str(),
                   settings_.username.c_str(), static_cast<unsigned>(settings_.queue_size),
+                  static_cast<unsigned>(settings_.connect_timeout_ms),
+                  static_cast<unsigned>(settings_.io_timeout_ms),
                   not tls_            ? "no"
                   : tls_use_bundle_   ? "yes (certificate bundle)"
                                       : "yes (CA certificate)");

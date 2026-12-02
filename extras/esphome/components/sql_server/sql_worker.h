@@ -29,12 +29,15 @@
 #include <tdslite-net/socket/tdsl_netimpl_socket.hpp>
 
 #include <algorithm>
+#include <array>
 #include <chrono>
+#include <climits>
 #include <cmath>
 #include <condition_variable>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <deque>
 #include <functional>
 #include <mutex>
@@ -49,20 +52,27 @@ namespace tdsl_esphome {
 struct sql_value {
     enum class kind : uint8_t
     {
-        real,    // sql_parameter_float4 (REAL)
-        integer, // sql_parameter_bigint (BIGINT)
-        boolean, // sql_parameter_bit (BIT)
-        text,    // sql_parameter_varchar (VARCHAR)
+        real,    // REAL (4 bytes)
+        real8,   // FLOAT (8 bytes)
+        integer, // BIGINT
+        boolean, // BIT
+        text,    // NVARCHAR, from UTF-8
     };
 
     kind type{kind::integer};
-    float real_value{0};
+    double real_value{0};
     int64_t int_value{0};
     std::string text_value;
 
     static sql_value real(float v) {
         sql_value r;
         r.type       = kind::real;
+        r.real_value = v;
+        return r;
+    }
+    static sql_value real8(double v) {
+        sql_value r;
+        r.type       = kind::real8;
         r.real_value = v;
         return r;
     }
@@ -93,8 +103,9 @@ struct sql_cell {
         null,
         integer,     // bit, tinyint, smallint, int, bigint
         real,        // real, float, money, smallmoney
-        text,        // char, varchar, nchar, nvarchar, text, ntext (as UTF-8)
-        bytes,       // binary, varbinary, uniqueidentifier, ... (as hex text)
+        text,        // nchar, nvarchar, ntext (as UTF-8); char, varchar, text
+                     // (the bytes as stored: UTF-8 only with a UTF-8 collation)
+        bytes,       // binary, varbinary (as hex text); uniqueidentifier (as a GUID)
         unsupported, // e.g. decimal, datetime: CAST them in the query
     };
 
@@ -194,6 +205,13 @@ struct sql_request {
     /// Called once the request is done (also when it's dropped or
     /// skipped), from whichever thread finishes it: usually the worker's
     std::function<void(sql_result &&)> on_done;
+    /// When the connection is lost after sending, the server may or may
+    /// not have run the request. Send it again (up to 3 times in all)?
+    /// Only for requests that can safely run twice, such as SELECTs.
+    bool resend_if_lost = false;
+    /// While the server is unreachable: wait for a connection (true), or
+    /// fail at once (false)
+    bool wait_for_connection = true;
 };
 
 struct sql_settings {
@@ -206,7 +224,9 @@ struct sql_settings {
     /// Requests waiting beyond this are dropped, the oldest first
     size_t queue_size = 16;
     uint32_t connect_timeout_ms = 5000;
-    uint32_t io_timeout_ms      = 10000;
+    /// The longest wait for each read or write: a query that takes
+    /// longer counts as a lost connection
+    uint32_t io_timeout_ms = 10000;
     /// Waits between failed connection attempts: doubled after each
     /// failure, from min to max
     uint32_t reconnect_min_ms = 2000;
@@ -242,8 +262,14 @@ public:
 
     /// Starts the worker thread. On ESP32, set the thread's stack size
     /// first (esp_pthread_set_cfg).
-    virtual void start()                         = 0;
-    virtual void stop()                          = 0;
+    static constexpr uint32_t forever = UINT32_MAX;
+
+    virtual void start() = 0;
+    /// Fails the waiting requests, and waits up to `wait_ms` for the
+    /// thread to end: it can be in a blocking connect or read. If it
+    /// doesn't end in time, the thread is detached and this returns
+    /// false; the worker must then outlive it (e.g. a reboot follows).
+    virtual bool stop(uint32_t wait_ms = forever) = 0;
     /// Queues a request; returns at once. Thread-safe.
     virtual void submit(sql_request request)     = 0;
     virtual sql_stats stats() const              = 0;
@@ -278,18 +304,45 @@ public:
             return;
         }
         running_ = true;
-        thread_  = std::thread{[this] { run(); }};
+        exited_  = false;
+        thread_  = std::thread{[this] {
+            run();
+            std::lock_guard<std::mutex> lock{mutex_};
+            exited_ = true;
+            idle_.notify_all();
+        }};
     }
 
-    void stop() override {
+    bool stop(uint32_t wait_ms = forever) override {
+        std::deque<sql_request> waiting;
         {
             std::lock_guard<std::mutex> lock{mutex_};
             running_ = false;
+            waiting.swap(queue_);
         }
         wake_.notify_all();
-        if (thread_.joinable()) {
-            thread_.join();
+        for (auto & r : waiting) {
+            fail(r, "Stopped");
         }
+        if (not thread_.joinable()) {
+            return true;
+        }
+        bool exited = true;
+        {
+            std::unique_lock<std::mutex> lock{mutex_};
+            if (wait_ms == forever) {
+                idle_.wait(lock, [this] { return exited_; });
+            } else {
+                exited = idle_.wait_for(lock, std::chrono::milliseconds{wait_ms},
+                                        [this] { return exited_; });
+            }
+        }
+        if (exited) {
+            thread_.join();
+        } else {
+            thread_.detach();
+        }
+        return exited;
     }
 
     void submit(sql_request request) override {
@@ -473,7 +526,24 @@ private:
             case t::TEXTTYPE: {
                 const auto v = f.as<tdsl::char_view>();
                 c.type       = sql_cell::kind::text;
-                c.text.assign(v.data(), std::min<size_t>(v.size(), settings_.max_text_size));
+                size_t size  = v.size();
+                if (size > settings_.max_text_size) {
+                    // Under a UTF-8 collation, don't cut a character in
+                    // two: back off past its continuation bytes (at most 3),
+                    // to the lead byte. Other code pages: cut where asked.
+                    size           = settings_.max_text_size;
+                    const auto byte = [&v](size_t i) {
+                        return static_cast<unsigned char>(v.data() [i]);
+                    };
+                    size_t cut = size;
+                    for (int i = 0; i < 3 && cut > 0 && (byte(cut) & 0xC0) == 0x80; i++) {
+                        cut--;
+                    }
+                    if (cut != size && (byte(cut) & 0xC0) == 0xC0) {
+                        size = cut;
+                    }
+                }
+                c.text.assign(v.data(), size);
                 break;
             }
             case t::NCHARTYPE:
@@ -482,10 +552,26 @@ private:
                 c.type = sql_cell::kind::text;
                 c.text = to_utf8(f.as<tdsl::u16le_view>(), settings_.max_text_size);
                 break;
+            case t::GUIDTYPE:
+                if (n == 16) {
+                    // The usual text form. The first three groups are
+                    // little-endian on the wire.
+                    static const int order [16] = {3, 2, 1, 0, 5, 4, 7, 6, 8, 9, 10, 11, 12, 13, 14, 15};
+                    static const char hex [] = "0123456789ABCDEF";
+                    c.type                   = sql_cell::kind::bytes;
+                    for (int i = 0; i < 16; i++) {
+                        if (i == 4 || i == 6 || i == 8 || i == 10) {
+                            c.text += '-';
+                        }
+                        c.text += hex [f.data() [order [i]] >> 4];
+                        c.text += hex [f.data() [order [i]] & 0x0F];
+                    }
+                    break;
+                }
+                // fall through
             case t::BIGBINARYTYPE:
             case t::BIGVARBINTYPE:
-            case t::IMAGETYPE:
-            case t::GUIDTYPE: {
+            case t::IMAGETYPE: {
                 static const char hex [] = "0123456789ABCDEF";
                 c.type                   = sql_cell::kind::bytes;
                 for (size_t i = 0; i < n && c.text.size() + 2 <= settings_.max_text_size; i++) {
@@ -551,9 +637,10 @@ private:
         params.conn_retry_delay_ms = 0;
         const auto result          = driver_.connect(params);
         if (not(result == Driver::e_driver_error_code::success)) {
-            log(log_level::warning, "Could not connect to " + settings_.host + ":" +
-                                        std::to_string(settings_.port) + " (error " +
-                                        std::to_string(static_cast<int>(result)) + ")");
+            connect_error_ = "could not connect to " + settings_.host + ":" +
+                             std::to_string(settings_.port) + " (error " +
+                             std::to_string(static_cast<int>(result)) + ")";
+            log(log_level::warning, connect_error_);
             return false;
         }
         log(log_level::info, "Connected to " + settings_.host + ", database " +
@@ -568,35 +655,98 @@ private:
         connection_lost,
     };
 
+    /// UTF-8 to UTF-16, for NVARCHAR parameters. Invalid bytes become
+    /// U+FFFD.
+    static std::u16string to_utf16(const std::string & in) {
+        std::u16string out;
+        out.reserve(in.size());
+        const auto * p   = reinterpret_cast<const unsigned char *>(in.data());
+        const auto * end = p + in.size();
+        while (p < end) {
+            uint32_t cp  = 0xFFFD;
+            size_t extra = 0;
+            if (*p < 0x80) {
+                cp = *p;
+            } else if ((*p & 0xE0) == 0xC0) {
+                cp = *p & 0x1F, extra = 1;
+            } else if ((*p & 0xF0) == 0xE0) {
+                cp = *p & 0x0F, extra = 2;
+            } else if ((*p & 0xF8) == 0xF0) {
+                cp = *p & 0x07, extra = 3;
+            }
+            p++;
+            if (extra != 0) {
+                size_t i = 0;
+                for (; i < extra && p < end && (*p & 0xC0) == 0x80; i++, p++) {
+                    cp = (cp << 6) | (*p & 0x3F);
+                }
+                static const uint32_t min [4] = {0, 0x80, 0x800, 0x10000};
+                if (i != extra || cp < min [extra] || cp > 0x10FFFF ||
+                    (cp >= 0xD800 && cp < 0xE000)) {
+                    cp = 0xFFFD; // truncated, overlong, or not a character
+                }
+            }
+            if (cp >= 0x10000) {
+                cp -= 0x10000;
+                out += static_cast<char16_t>(0xD800 + (cp >> 10));
+                out += static_cast<char16_t>(0xDC00 + (cp & 0x3FF));
+            } else {
+                out += static_cast<char16_t>(cp);
+            }
+        }
+        return out;
+    }
+
+    /// For an error without a message from the server
+    void set_error(const std::string & message) {
+        if (result_.error.empty()) {
+            result_.error = message;
+            log(log_level::error, message);
+        }
+    }
+
+    static constexpr const char * no_message =
+        "SQL Server reported an error, without a message (e.g. the request was cancelled)";
+
+    static tdsl::wstring_view wview(const std::u16string & s) {
+        return tdsl::wstring_view{
+            tdsl::u16char_view{s.data(), static_cast<tdsl::uint32_t>(s.size())}};
+    }
+
     outcome execute(const sql_request & request) {
         server_errors_ = 0;
         result_        = sql_result{};
+        // As UTF-16, as SQL Server reads it: a narrow string would be sent
+        // a byte per character, which breaks any non-ASCII text in it
+        const std::u16string command = to_utf16(request.query);
         if (request.params.empty()) {
-            const auto r = driver_.execute_query(view(request.query), &on_row, this);
+            const auto r = driver_.execute_query(wview(command), &on_row, this);
             if (r.network_error) {
                 return outcome::connection_lost;
             }
             if (r && server_errors_ == 0) {
                 return outcome::succeeded;
             }
-            if (result_.error.empty()) {
-                result_.error = r.request_too_large
-                                    ? "Request rejected by tdslite: too large for the network buffer"
-                                    : "Response not understood by tdslite: e.g. a column type it "
-                                      "doesn't read";
-                log(log_level::error, result_.error);
+            if (r.request_too_large) {
+                set_error("Request rejected by tdslite: too large for the network buffer");
+            } else if (r.response_error) {
+                set_error("Response not understood by tdslite");
+            } else {
+                set_error(no_message);
             }
             return outcome::failed;
         }
 
-        // The bindings point at the parameter objects, so these must not
+        // The bindings point at the parameter values, so these must not
         // move once bound: reserve the vectors first.
         const size_t n = request.params.size();
         std::vector<tdsl::sql_parameter_float4> reals;
+        std::vector<std::array<tdsl::uint8_t, 8>> reals8;
         std::vector<tdsl::sql_parameter_bigint> integers;
         std::vector<tdsl::sql_parameter_bit> booleans;
-        std::vector<tdsl::sql_parameter_varchar> texts;
+        std::vector<std::u16string> texts;
         reals.reserve(n);
+        reals8.reserve(n);
         integers.reserve(n);
         booleans.reserve(n);
         texts.reserve(n);
@@ -605,9 +755,26 @@ private:
         for (const sql_value & p : request.params) {
             switch (p.type) {
                 case sql_value::kind::real:
-                    reals.emplace_back(p.real_value);
+                    reals.emplace_back(static_cast<float>(p.real_value));
                     bindings.push_back(reals.back());
                     break;
+                case sql_value::kind::real8: {
+                    // tdslite has no FLOAT parameter type, since double
+                    // is 4 bytes on AVR. Here it's 8: bind the bytes.
+                    static_assert(sizeof(double) == 8, "FLOAT parameters need an 8-byte double");
+                    uint64_t bits = 0;
+                    std::memcpy(&bits, &p.real_value, 8);
+                    reals8.emplace_back();
+                    for (int i = 0; i < 8; i++) {
+                        reals8.back() [i] = static_cast<tdsl::uint8_t>(bits >> (8 * i)); // LE
+                    }
+                    tdsl::sql_parameter_binding b = {};
+                    b.type      = tdsl::detail::e_tds_data_type::FLT8TYPE;
+                    b.type_size = 8;
+                    b.value     = tdsl::byte_view{reals8.back().data(), 8};
+                    bindings.push_back(b);
+                    break;
+                }
                 case sql_value::kind::integer:
                     integers.emplace_back(p.int_value);
                     bindings.push_back(integers.back());
@@ -616,14 +783,18 @@ private:
                     booleans.emplace_back(static_cast<tdsl::uint8_t>(p.int_value));
                     bindings.push_back(booleans.back());
                     break;
-                case sql_value::kind::text:
-                    texts.emplace_back(view(p.text_value));
-                    bindings.push_back(texts.back());
+                case sql_value::kind::text: {
+                    // NVARCHAR, so that any text arrives as it was. tdslite
+                    // sends the UTF-16 code units as they're in memory:
+                    // little-endian, on the platforms this builds for.
+                    texts.push_back(to_utf16(p.text_value));
+                    bindings.push_back(tdsl::sql_parameter_nvarchar{wview(texts.back())});
                     break;
+                }
             }
         }
         const auto r = driver_.execute_rpc(
-            view(request.query),
+            wview(command),
             tdsl::span<tdsl::sql_parameter_binding>{bindings.data(),
                                                     static_cast<tdsl::uint32_t>(n)},
             Driver::sql_command_rpc_mode::executesql, &on_row, this);
@@ -632,34 +803,70 @@ private:
             // successful result; the info callback has seen them
             return server_errors_ == 0 ? outcome::succeeded : outcome::failed;
         }
-        if (r.error() == tdsl::detail::e_rpc_error_code::network_error) {
-            return outcome::connection_lost;
-        }
-        if (not(r.error() == tdsl::detail::e_rpc_error_code::server_error)) {
-            const std::string message =
-                "Request rejected by tdslite (error " +
-                std::to_string(static_cast<int>(r.error())) +
-                "): e.g. too large for the network buffer, or a text parameter too long";
-            log(log_level::error, message);
-            if (result_.error.empty()) {
-                result_.error = message;
-            }
+        using rpc_error = tdsl::detail::e_rpc_error_code;
+        switch (r.error()) {
+            case rpc_error::network_error:
+                return outcome::connection_lost;
+            case rpc_error::server_error:
+                set_error(no_message); // unless the server sent one
+                break;
+            case rpc_error::invalid_response:
+                set_error("Response not understood by tdslite");
+                break;
+            default:
+                set_error("Request rejected by tdslite (error " +
+                          std::to_string(static_cast<int>(r.error())) +
+                          "): e.g. too large for the network buffer, or a text parameter "
+                          "longer than 4000 characters");
+                break;
         }
         return outcome::failed;
-    }
-
-    /// Sleeps up to `ms`, waking early when stopped
-    void pause(uint32_t ms) {
-        std::unique_lock<std::mutex> lock{mutex_};
-        wake_.wait_for(lock, std::chrono::milliseconds{ms}, [this] { return not running_; });
     }
 
     /// Lost connections in a row, while sending the same request, before
     /// the request is given up: it may be what breaks the connection
     static constexpr int max_attempts = 3;
 
+    using clock = std::chrono::steady_clock;
+
+    /// Completes the request, counting it as failed
+    void give_up(sql_request & request, const std::string & message) {
+        {
+            std::lock_guard<std::mutex> lock{mutex_};
+            stats_.failed++;
+        }
+        fail(request, message);
+    }
+
+    /// While there's no connection: fails the requests that don't wait for
+    /// one, `request` (the one being sent) included
+    void fail_requests_that_dont_wait(sql_request & request, bool & have_request) {
+        const std::string message = "Not connected: " + connect_error_;
+        if (have_request && not request.wait_for_connection) {
+            have_request = false;
+            give_up(request, message);
+        }
+        std::vector<sql_request> failed;
+        {
+            std::lock_guard<std::mutex> lock{mutex_};
+            for (auto it = queue_.begin(); it != queue_.end();) {
+                if (not it->wait_for_connection) {
+                    failed.push_back(std::move(*it));
+                    it = queue_.erase(it);
+                } else {
+                    ++it;
+                }
+            }
+        }
+        for (auto & r : failed) {
+            give_up(r, message);
+        }
+    }
+
     void run() {
         uint32_t backoff = settings_.reconnect_min_ms;
+        // When the next connection attempt is due
+        clock::time_point next_connect = clock::now();
         // The request being sent. It's off the queue, so that a full queue
         // drops waiting requests, never this one.
         sql_request request;
@@ -676,7 +883,7 @@ private:
                     wake_.wait(lock, [this] { return not running_ || not queue_.empty(); });
                 }
                 if (not running_) {
-                    return;
+                    break;
                 }
                 if (not have_request) {
                     request = std::move(queue_.front());
@@ -688,14 +895,31 @@ private:
             }
 
             if (not is_connected_unlocked()) {
-                if (not connect()) {
-                    pause(backoff);
-                    backoff = backoff * 2 > settings_.reconnect_max_ms ? settings_.reconnect_max_ms
-                                                                       : backoff * 2;
+                if (clock::now() >= next_connect) {
+                    if (connect()) {
+                        set_connected(true);
+                        backoff = settings_.reconnect_min_ms;
+                    } else {
+                        next_connect = clock::now() + std::chrono::milliseconds{backoff};
+                        backoff = backoff * 2 > settings_.reconnect_max_ms ? settings_.reconnect_max_ms
+                                                                           : backoff * 2;
+                    }
+                }
+                if (not is_connected_unlocked()) {
+                    fail_requests_that_dont_wait(request, have_request);
+                    if (have_request) {
+                        // Until the next attempt; requests that don't wait
+                        // are failed as they come
+                        std::unique_lock<std::mutex> lock{mutex_};
+                        wake_.wait_until(lock, next_connect, [this] {
+                            return not running_ ||
+                                   std::any_of(queue_.begin(), queue_.end(), [](const sql_request & r) {
+                                       return not r.wait_for_connection;
+                                   });
+                        });
+                    }
                     continue;
                 }
-                set_connected(true);
-                backoff = settings_.reconnect_min_ms;
             }
 
             const outcome result = execute(request);
@@ -705,16 +929,18 @@ private:
                     std::lock_guard<std::mutex> lock{mutex_};
                     stats_.reconnects++;
                 }
-                if (++attempts < max_attempts) {
-                    // The server may or may not have run it. Reconnect,
-                    // and send it again.
-                    log(log_level::warning, "Connection lost; reconnecting");
+                next_connect = clock::now(); // reconnect at once
+                if (request.resend_if_lost && ++attempts < max_attempts) {
+                    log(log_level::warning, "Connection lost; reconnecting, to send the request again");
                     continue;
                 }
                 result_       = sql_result{};
-                result_.error = "Connection lost " + std::to_string(max_attempts) +
-                                " times sending this request";
-                log(log_level::error, result_.error + "; request skipped");
+                result_.error = request.resend_if_lost
+                                    ? "Connection lost " + std::to_string(max_attempts) +
+                                          " times sending this request"
+                                    : std::string{"Connection lost: the server may or may not have "
+                                                  "run the request"};
+                log(log_level::error, result_.error);
             }
 
             {
@@ -731,6 +957,9 @@ private:
                 request.on_done(std::move(result_));
             }
             result_ = sql_result{};
+        }
+        if (have_request) {
+            fail(request, "Stopped");
         }
     }
 
@@ -756,11 +985,13 @@ private:
     bool running_   = false;
     bool busy_      = false;
     bool connected_ = false;
+    bool exited_    = true;
     std::thread thread_;
 
     // Only used by the worker thread
     int server_errors_ = 0;
     sql_result result_;
+    std::string connect_error_;
     tdsl::uint8_t net_buf_ [4096] = {};
     Driver driver_{net_buf_};
 };
