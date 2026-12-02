@@ -187,9 +187,9 @@ namespace tdsl {
                     static constexpr auto k_max_length = 32767;
                     const auto length                  = thdr_rdr.read<tdsl::uint16_t>();
                     if (length < sizeof(detail::tds_header) || length > k_max_length) {
+                        // Invalid length. It comes from the server: an error,
+                        // not an assertion, as for any other malformed data.
                         TDSL_DEBUG_PRINTLN("invalid tds message length %u", length);
-                        // invalid length
-                        TDSL_ASSERT_MSG(0, "Invalid tds message length!");
                         return processed_tds_message_count;
                     }
 

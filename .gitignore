@@ -16,6 +16,7 @@ BAD_MSG
 
 ### misc ###
 build/
+build-fuzz/
 
 ### C ###
 # Prerequisites
