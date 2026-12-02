@@ -189,6 +189,7 @@ nav:
       - Read column values: how-to/read-columns.md
       - Call a stored procedure: how-to/stored-procedures.md
       - Log sensor readings: how-to/log-sensor-data.md
+      - Send ESPHome sensor data: how-to/esphome.md
       - Projects:
           - how-to/projects/index.md
           - MQTT to SQL Server bridge: how-to/projects/mqtt-sql-bridge.md

@@ -1,0 +1,75 @@
+# ____________________________________________________
+# ESPHome: log a BME280's readings to SQL Server
+#
+# The database side is the weather station project's
+# setup.sql (examples/projects/weather_station/), which
+# creates dbo.add_weather and a login that may only call it.
+#
+# Guide: https://tdslite.github.io/tdslite/latest/how-to/esphome/
+#
+# SPDX-License-Identifier:    MIT
+# ____________________________________________________
+
+esphome:
+  name: greenhouse
+
+esp32:
+  board: esp32dev
+
+wifi:
+  ssid: "<your Wi-Fi name>"
+  password: "<your Wi-Fi password>"
+
+logger:
+
+# --8<-- [start:component]
+external_components:
+  # In your own config, load it from GitHub:
+  #   - source:
+  #       type: git
+  #       url: https://github.com/tdslite/tdslite
+  #       ref: main
+  #       path: extras/esphome/components
+  #     components: [sql_server]
+  - source:
+      type: local
+      path: components
+    components: [sql_server]
+
+sql_server:
+  host: 192.168.1.10
+  database: home
+  username: weather
+  password: "<password>"
+# --8<-- [end:component]
+
+i2c:
+  sda: GPIO21
+  scl: GPIO22
+
+# --8<-- [start:sensors]
+sensor:
+  - platform: bme280_i2c
+    address: 0x76
+    update_interval: 60s
+    temperature:
+      id: temperature
+      name: "Temperature"
+    humidity:
+      id: humidity
+      name: "Humidity"
+    pressure:
+      id: pressure
+      name: "Pressure"
+      # The pressure arrives last: store all three readings then
+      on_value:
+        - sql_server.execute:
+            query: >-
+              EXEC dbo.add_weather @station = @p0, @temperature = @p1,
+              @humidity = @p2, @pressure_hpa = @p3
+            parameters:
+              - "greenhouse"
+              - !lambda "return id(temperature).state;"
+              - !lambda "return id(humidity).state;"
+              - !lambda "return x;"
+# --8<-- [end:sensors]

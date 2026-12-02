@@ -1,0 +1,94 @@
+# ____________________________________________________
+# End-to-end test of the sql_server component
+#
+# Builds the component for ESPHome's host platform (a
+# Linux program), runs it against SQL Server on
+# 127.0.0.1:1433, and exits. The log must show the
+# "PASSED" line and no "[E]" lines:
+#
+#   cd extras/esphome
+#   esphome -s sa_password '<password>' compile test/host.yaml
+#   test/.esphome/build/sqltest/.pioenvs/sqltest/program
+#
+# Linux or macOS only: ESPHome's host platform doesn't
+# build on Windows.
+#
+# SPDX-License-Identifier:    MIT
+# ____________________________________________________
+
+substitutions:
+  sa_password: "Tutorial-Passw0rd"
+
+esphome:
+  name: sqltest
+  on_boot:
+    priority: -100
+    then:
+      - sql_server.execute:
+          query: >-
+            IF OBJECT_ID('dbo.esphome_e2e') IS NOT NULL DROP TABLE dbo.esphome_e2e;
+            CREATE TABLE dbo.esphome_e2e (src VARCHAR(16), r REAL, i BIGINT, b BIT, t VARCHAR(32))
+      # Constants of each type
+      - sql_server.execute:
+          query: "INSERT INTO dbo.esphome_e2e VALUES ('const', @p0, @p1, @p2, @p3)"
+          parameters: [21.5, -5000000000, true, "greenhouse"]
+      # Lambdas of each type, and a templated query
+      - sql_server.execute:
+          query: !lambda 'return std::string("INSERT INTO dbo.esphome_e2e VALUES (") + "''lambda'', @p0, @p1, @p2, @p3)";'
+          parameters:
+            - !lambda "return -3.25f;"
+            - !lambda "return uint32_t{7};"
+            - !lambda "return false;"
+            - !lambda 'return std::string("garden");'
+      # Skipped, with a warning: SQL Server can't store NaN
+      - sql_server.execute:
+          query: "INSERT INTO dbo.esphome_e2e VALUES ('nan', @p0, 0, 0, '')"
+          parameters: [!lambda "return NAN;"]
+      - delay: 5s
+      - if:
+          condition: sql_server.is_connected
+          then:
+            - logger.log: "connected"
+      # Fails with "[E] SQL Server error 50002" unless all rows are right
+      - sql_server.execute:
+          query: >-
+            IF (SELECT COUNT(*) FROM dbo.esphome_e2e WHERE src IN ('const', 'lambda', 'nan')) <> 2
+            OR NOT EXISTS (SELECT 1 FROM dbo.esphome_e2e WHERE src = 'const' AND r = 21.5
+                           AND i = -5000000000 AND b = 1 AND t = 'greenhouse')
+            OR NOT EXISTS (SELECT 1 FROM dbo.esphome_e2e WHERE src = 'lambda' AND r = -3.25
+                           AND i = 7 AND b = 0 AND t = 'garden')
+            OR NOT EXISTS (SELECT 1 FROM dbo.esphome_e2e WHERE src = 'sensor' AND r = 42)
+            THROW 50002, 'rows not as expected', 1;
+            DROP TABLE dbo.esphome_e2e;
+      - delay: 3s
+      - logger.log: "PASSED unless the log has [E] lines"
+      - lambda: "exit(0);"
+
+host:
+
+logger:
+  level: DEBUG
+
+external_components:
+  - source:
+      type: local
+      path: ../components
+    components: [sql_server]
+
+sql_server:
+  id: db
+  host: 127.0.0.1
+  database: tempdb
+  username: sa
+  password: ${sa_password}
+
+# A sensor's on_value, with the reading as x
+sensor:
+  - platform: template
+    id: answer
+    lambda: "return 42.0f;"
+    update_interval: 2s
+    on_value:
+      - sql_server.execute:
+          query: "IF OBJECT_ID('dbo.esphome_e2e') IS NOT NULL INSERT INTO dbo.esphome_e2e (src, r) VALUES ('sensor', @p0)"
+          parameters: [!lambda "return x;"]

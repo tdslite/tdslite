@@ -475,6 +475,21 @@ jobs:
         run: pio ci --project-option="lib_ignore=WiFiNINA" --project-option="lib_deps=miguelbalboa/MFRC522@^1.4" --board esp32dev --board nodemcuv2 examples/projects/rfid_attendance/rfid_attendance.ino
       - name: project-energy-monitor
         run: pio ci --project-option="lib_ignore=WiFiNINA" --project-option="lib_deps=mandulaj/PZEM-004T-v30@^1.1" --board esp32dev --board nodemcuv2 examples/projects/energy_monitor/energy_monitor.ino
+  # The ESPHome component (extras/esphome). Not pinned: the point is to
+  # notice when a new ESPHome release breaks it. docs.yml tests its SQL
+  # worker against a real server.
+  ESPHome:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install ESPHome
+        run: pip install esphome && esphome version
+      - name: Compile the example (ESP32, ESP-IDF)
+        working-directory: extras/esphome
+        run: esphome compile example.yaml
   Arduino-Library-Lint:
     runs-on: ubuntu-latest
     steps:

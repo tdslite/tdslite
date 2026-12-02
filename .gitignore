@@ -578,3 +578,7 @@ MigrationBackup/
 # Documentation site (mkdocs build, Doxygen output)
 /site/
 /docs/reference/cpp-api/
+
+### ESPHome build output (extras/esphome) ###
+.esphome/
+__pycache__/
