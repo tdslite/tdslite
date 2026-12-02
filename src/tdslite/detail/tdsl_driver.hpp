@@ -151,6 +151,13 @@ namespace tdsl { namespace detail {
                 static_cast<tdsl::uint16_t>(p.conn_retry_count),
                 static_cast<tdsl::uint16_t>(p.conn_retry_delay_ms));
 
+            // The login is sent in packets of the requested size (at most
+            // 4096, the size before any negotiation), not in those of the
+            // previous session: e.g. a TLS client with small records needs
+            // a small packet size from the first packet on.
+            tds_ctx.set_tds_packet_size(
+                static_cast<tdsl::uint16_t>(p.packet_size < 4096 ? p.packet_size : 4096));
+
             if (not tds_ctx.connect(p.server_name, p.port)) {
                 return e_driver_error_code::connection_failed;
             }

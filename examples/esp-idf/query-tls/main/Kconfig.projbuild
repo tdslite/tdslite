@@ -33,6 +33,16 @@ menu "tdslite example"
             address to a server whose certificate lists host names only.
             Empty: the server name above.
 
+    config TDSLITE_EXAMPLE_NTP_SERVER
+        string "NTP server"
+        default "pool.ntp.org"
+        help
+            The clock is set from this server before connecting, to check
+            the validity dates of the server's certificate
+            (CONFIG_MBEDTLS_HAVE_TIME_DATE). Empty: don't set the clock
+            (then disable CONFIG_MBEDTLS_HAVE_TIME_DATE as well, or every
+            certificate looks not yet valid).
+
     config TDSLITE_EXAMPLE_USE_CRT_BUNDLE
         bool "Use ESP-IDF's certificate bundle instead of main/ca.pem"
         default n

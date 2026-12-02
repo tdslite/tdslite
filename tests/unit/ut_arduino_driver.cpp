@@ -915,6 +915,38 @@ TEST(packet_size, driver_connect_with_packet_size_larger_than_buffer) {
     EXPECT_EQ(k_row_count, result.affected_rows);
 }
 
+// The login goes out in packets of the requested packet size, not in those
+// of the default (4096) or of a previous session
+TEST(packet_size, login_is_sent_in_packets_of_the_requested_size) {
+    const auto login_response = concat(
+        {make_envchange_packet_size(ucs2("512")), make_loginack_token(), make_done_token()});
+    const auto stream = make_tds_packet(k_tabular_result, true, login_response);
+
+    tdsl::uint8_t nbuf [2048] = {0};
+    byte_vec tx;
+    driver_t driver{nbuf, stream, k_no_limit, k_no_limit, &tx};
+    driver.network().set_tds_packet_size(8192); // as left by a previous session
+
+    // A login message larger than 512 bytes (each string: at most 128
+    // characters, 2 bytes each)
+    const std::string name(120, 'n');
+    const tdsl::string_view sv{name.data(), static_cast<tdsl::uint32_t>(name.size())};
+    driver_t::connection_parameters params;
+    params.server_name = sv;
+    params.user_name   = sv;
+    params.password    = sv;
+    params.db_name     = sv;
+    params.packet_size = 512;
+    ASSERT_EQ(driver_t::e_driver_error_code::success, driver.connect(params));
+
+    const auto lengths = sent_packet_lengths(tx);
+    ASSERT_GE(lengths.size(), 2u);
+    for (tdsl::size_t i = 0; i + 1 < lengths.size(); i++) {
+        EXPECT_EQ(512u, lengths [i]) << "packet " << i;
+    }
+    EXPECT_LE(lengths.back(), 512u);
+}
+
 // --------------------------------------------------------------------------------
 // Requests larger than the network buffer
 //

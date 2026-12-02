@@ -9,3 +9,7 @@ CONFIG_COMPILER_CXX_RTTI=n
 # TLS needs about 500 bytes more stack than a plaintext connection: leave
 # the main task some headroom (the default is 3584)
 CONFIG_ESP_MAIN_TASK_STACK_SIZE=6144
+
+# Check the certificate's validity dates too (ESP-IDF ignores them by
+# default). Needs the current time: the example sets the clock via SNTP.
+CONFIG_MBEDTLS_HAVE_TIME_DATE=y

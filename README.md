@@ -401,6 +401,8 @@ driver.network().set_tls_options(tls);
 // then driver.connect(...) as usual
 ```
 
+ESP-IDF doesn't check a certificate's validity dates by default (`CONFIG_MBEDTLS_HAVE_TIME_DATE=n`): an expired certificate signed by a trusted CA is accepted. To check them, enable `CONFIG_MBEDTLS_HAVE_TIME_DATE` and set the clock before connecting, e.g. via SNTP, as the example does. Otherwise the clock starts in 1970 and every certificate looks not yet valid.
+
 Resources, measured on an ESP32 (in QEMU) with ESP-IDF 5.5's default mbedTLS settings:
 
 - About 30 kB of heap while connected, all of it mbedTLS's: the TLS backend itself allocates nothing. Everything is freed on disconnect.
