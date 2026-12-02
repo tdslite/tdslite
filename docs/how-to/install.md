@@ -1,3 +1,8 @@
+---
+title: "Install tdslite (Arduino IDE, PlatformIO, ESP-IDF, CMake)"
+description: "Install tdslite, the C++ SQL Server client, with the Arduino IDE Library Manager, PlatformIO, the ESP-IDF Component Manager or CMake."
+---
+
 # Install the library
 
 tdslite is header-only: installing it means making its `src` folder available

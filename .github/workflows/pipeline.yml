@@ -457,6 +457,22 @@ jobs:
         run: pio ci --project-option="lib_ignore=WiFiNINA" --board uno --board megaatmega2560 docs/tutorials/code/arduino/first-query/first-query.ino
       - name: docs-tutorial-platformio
         run: pio ci --project-option="lib_ignore=WiFiNINA" --board esp32dev docs/tutorials/code/platformio/src/main.cpp
+      - name: docs-howto-esp8266
+        run: pio ci --project-option="lib_ignore=WiFiNINA" --board nodemcuv2 docs/how-to/code/esp8266/esp8266.ino
+      - name: docs-howto-esp8266-tls
+        run: pio ci --project-option="lib_ignore=WiFiNINA" --project-option="build_flags=-DSKETCH_USE_TLS=1" --board nodemcuv2 docs/how-to/code/esp8266/esp8266.ino
+      - name: docs-howto-sensor-logging
+        run: pio ci --project-option="lib_ignore=WiFiNINA" --board esp32dev docs/how-to/code/sensor-logging/sensor-logging.ino
+      # The projects (examples/projects/), with the libraries they use.
+      # docs.yml tests their SQL against a real server.
+      - name: project-mqtt-sql-bridge
+        run: pio ci --project-option="lib_ignore=WiFiNINA" --project-option="lib_deps=knolleary/PubSubClient@^2.8" --board esp32dev --board nodemcuv2 examples/projects/mqtt_sql_bridge/mqtt_sql_bridge.ino
+      - name: project-weather-station
+        run: pio ci --project-option="lib_ignore=WiFiNINA" --project-option="lib_deps=adafruit/Adafruit BME280 Library@^2.2" --board esp32dev --board nodemcuv2 examples/projects/weather_station/weather_station.ino
+      - name: project-rfid-attendance
+        run: pio ci --project-option="lib_ignore=WiFiNINA" --project-option="lib_deps=miguelbalboa/MFRC522@^1.4" --board esp32dev --board nodemcuv2 examples/projects/rfid_attendance/rfid_attendance.ino
+      - name: project-energy-monitor
+        run: pio ci --project-option="lib_ignore=WiFiNINA" --project-option="lib_deps=mandulaj/PZEM-004T-v30@^1.1" --board esp32dev --board nodemcuv2 examples/projects/energy_monitor/energy_monitor.ino
   Arduino-Library-Lint:
     runs-on: ubuntu-latest
     steps:

@@ -10,6 +10,15 @@
     width: 100%;
 }
 
+.tdsl-hero .tdsl-title {
+    font-size: 1.6rem;
+    font-weight: 700;
+    line-height: 1.3;
+    margin: 1rem auto 0;
+    max-width: 36rem;
+    color: var(--md-default-fg-color);
+}
+
 .tdsl-hero .tdsl-tagline {
     font-size: 1.25rem;
     line-height: 1.5;
@@ -21,9 +30,9 @@
     margin: 0.25rem;
 }
 
-/* The banner has a light background; soften it in dark mode */
+/* The banner is black on transparent: make it white in dark mode */
 [data-md-color-scheme="slate"] .tdsl-hero img {
-    border-radius: 0.5rem;
+    filter: invert(1);
 }
 
 .tdsl-facts {

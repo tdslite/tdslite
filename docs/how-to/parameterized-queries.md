@@ -1,3 +1,8 @@
+---
+title: "Parameterized SQL Server queries from Arduino and ESP32"
+description: "Run parameterized SQL Server queries from Arduino, ESP32 or C++ with tdslite's execute_rpc: bind integers, strings and binary values safely as @p0, @p1."
+---
+
 # Run parameterized queries
 
 Use `execute_rpc` when a query contains values that come from outside the

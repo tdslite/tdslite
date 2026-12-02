@@ -1,3 +1,7 @@
+---
+description: "Handle errors with tdslite: check connect, execute_query and execute_rpc results, receive SQL Server's error messages, and reconnect after a lost connection."
+---
+
 # Handle errors and server messages
 
 tdslite doesn't throw exceptions. `connect`, `execute_query` and `execute_rpc`
@@ -55,6 +59,14 @@ if (not result) {
 
 For `execute_rpc`, check `result.error()` instead; see
 [Run parameterized queries](parameterized-queries.md#check-the-result).
+
+!!! warning "Errors inside stored procedures"
+
+    In a stored procedure with `SET NOCOUNT ON`, an error that doesn't end
+    the procedure (e.g. `RAISERROR`, or a failed `INSERT`) reaches the info
+    callback, but the result reports success. Count the errors in the info
+    callback to catch them; see
+    [Call a stored procedure](stored-procedures.md#detect-errors-inside-the-procedure).
 
 ## Recover
 

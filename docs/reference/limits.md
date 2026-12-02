@@ -1,3 +1,7 @@
+---
+description: "tdslite limits: query length, row size, packet size, supported SQL Server versions, C++ standard, and measured RAM and flash use on an Arduino Uno."
+---
+
 # Limits
 
 ## Queries

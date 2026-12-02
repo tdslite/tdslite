@@ -1,3 +1,7 @@
+---
+description: "Replace malloc and free in tdslite with your own allocator functions, or remove the default allocator entirely with TDSL_DISABLE_DEFAULT_ALLOCATOR."
+---
+
 # Use your own memory allocator
 
 tdslite takes a little heap memory while a query runs, for the descriptors of

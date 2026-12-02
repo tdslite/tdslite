@@ -1,3 +1,7 @@
+---
+description: "Run tdslite on any network stack: use an EthernetClient-compatible client, or implement a network backend with five functions on network_io_base."
+---
+
 # Write a network backend
 
 tdslite doesn't open network connections itself. It talks through a *backend*,

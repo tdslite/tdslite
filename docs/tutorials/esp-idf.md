@@ -1,3 +1,8 @@
+---
+title: "Query SQL Server from ESP-IDF (ESP32)"
+description: "Query Microsoft SQL Server from an ESP-IDF application on ESP32, ESP32-C3 or ESP32-S3: add tdslite from the ESP Component Registry, configure it in menuconfig, read rows."
+---
+
 # Your first query on ESP-IDF
 
 In this tutorial you'll build an ESP-IDF application that connects to your

@@ -4,7 +4,7 @@
 # Run from the repository root:
 #   doxygen docs/Doxyfile
 #
-# The output goes to docs/reference/api/ (not tracked by git),
+# The output goes to docs/reference/cpp-api/ (not tracked by git),
 # which MkDocs then copies into the site as static files. The
 # theme (doxygen-awesome-css) is expected in
 # build/doxygen-awesome-css/; .github/workflows/docs.yml fetches
@@ -20,7 +20,7 @@
 PROJECT_NAME           = "tdslite"
 PROJECT_BRIEF          = "C++ API reference"
 PROJECT_NUMBER         = $(TDSL_DOCS_VERSION)
-OUTPUT_DIRECTORY       = docs/reference/api
+OUTPUT_DIRECTORY       = docs/reference/cpp-api
 CREATE_SUBDIRS         = NO
 HTML_OUTPUT            = .
 GENERATE_HTML          = YES

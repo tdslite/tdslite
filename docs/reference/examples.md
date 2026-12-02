@@ -1,3 +1,7 @@
+---
+description: "Example programs for tdslite: Arduino sketches, ESP32 and ESP8266 Wi-Fi and TLS sketches, ESP-IDF projects, and a desktop SQL shell."
+---
+
 # Examples
 
 Complete programs in the
@@ -26,6 +30,19 @@ is installed. Written for an Arduino Uno with an Ethernet shield.
 | [esp_wifi](https://github.com/tdslite/tdslite/blob/main/examples/boards/esp_wifi/esp_wifi.ino) | ESP32, ESP8266 | `WiFiClient`, parameterized inserts, reading rows back |
 | [esp_wifi_tls](https://github.com/tdslite/tdslite/blob/main/examples/boards/esp_wifi_tls/esp_wifi_tls.ino) | ESP32, ESP8266 | `WiFiClientSecure`, TDS 8.0 strict mode |
 | [uno_wifi_r2](https://github.com/tdslite/tdslite/blob/main/examples/boards/uno_wifi_r2/uno_wifi_r2.ino) | Arduino Uno WiFi Rev. 2 | WiFiNINA, insert and select |
+
+## Projects
+
+Complete projects for the ESP32 and the ESP8266, each with a sketch,
+`setup.sql` and `queries.sql`. Their guides are under
+[Projects](../how-to/projects/index.md).
+
+| Example | Libraries | Shows |
+|---|---|---|
+| [mqtt_sql_bridge](https://github.com/tdslite/tdslite/tree/main/examples/projects/mqtt_sql_bridge) | PubSubClient | Storing MQTT messages; reading JSON payloads in SQL |
+| [weather_station](https://github.com/tdslite/tdslite/tree/main/examples/projects/weather_station) | Adafruit BME280 | Deep sleep between readings; checks in a stored procedure |
+| [rfid_attendance](https://github.com/tdslite/tdslite/tree/main/examples/projects/rfid_attendance) | MFRC522 | A lookup and a log in one call; reading `bit`, `nvarchar` and `NULL` |
+| [energy_monitor](https://github.com/tdslite/tdslite/tree/main/examples/projects/energy_monitor) | PZEM-004T-v30 | Readings every 10 seconds; consumption reports with window functions |
 
 ## ESP-IDF
 

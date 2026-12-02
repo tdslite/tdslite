@@ -1,3 +1,7 @@
+---
+description: "Every tdslite connection parameter with its type and default: server_name, port, user_name, password, db_name, packet_size, retry settings."
+---
+
 # Connection parameters
 
 `driver.connect(params)` takes one of three parameter structs. They have the

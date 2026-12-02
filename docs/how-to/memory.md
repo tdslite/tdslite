@@ -1,3 +1,8 @@
+---
+title: "SQL Server client in 2 kB of RAM: memory tuning"
+description: "Fit a SQL Server client into 2 kB of RAM: size tdslite's network buffer, keep strings in flash with TDSL_PMEMSTR, and measure memory on an Arduino Uno."
+---
+
 # Fit tdslite into a small RAM budget
 
 On a board with 2 kB of RAM, such as the Arduino Uno, every byte counts. This

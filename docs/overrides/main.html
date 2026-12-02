@@ -1,0 +1,54 @@
+{#-
+  Search engine and social metadata on top of Material's own
+  (title, description, canonical link):
+
+  - Open Graph and Twitter card tags, for link previews
+  - JSON-LD structured data on the home page, describing tdslite
+    as a software library
+  - a link to llms.txt, for LLMs and AI assistants
+-#}
+{% extends "base.html" %}
+
+{% block extrahead %}
+  {#- The same as Material's <title> -#}
+  {%- if page.meta and page.meta.title -%}
+    {%- set title = page.meta.title ~ " - " ~ config.site_name -%}
+  {%- elif page.title and not page.is_homepage -%}
+    {%- set title = page.title | striptags ~ " - " ~ config.site_name -%}
+  {%- else -%}
+    {%- set title = config.site_name -%}
+  {%- endif -%}
+  {%- set description = page.meta.description if page.meta and page.meta.description else config.site_description -%}
+  {%- set image = config.site_url ~ "assets/social-card.png" -%}
+  <meta property="og:type" content="{{ 'website' if page.is_homepage else 'article' }}">
+  <meta property="og:site_name" content="{{ config.site_name }}">
+  <meta property="og:title" content="{{ title }}">
+  <meta property="og:description" content="{{ description }}">
+  <meta property="og:url" content="{{ page.canonical_url }}">
+  <meta property="og:image" content="{{ image }}">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="tdslite: Microsoft SQL Server client for Arduino, ESP32 and C++">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="{{ title }}">
+  <meta name="twitter:description" content="{{ description }}">
+  <meta name="twitter:image" content="{{ image }}">
+  <link rel="alternate" type="text/plain" title="llms.txt" href="{{ config.site_url }}llms.txt">
+  {%- if page.is_homepage %}
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareSourceCode",
+    "name": "tdslite",
+    "description": {{ config.site_description | tojson }},
+    "url": {{ config.site_url | tojson }},
+    "codeRepository": "https://github.com/tdslite/tdslite",
+    "programmingLanguage": "C++",
+    "runtimePlatform": ["Arduino", "ESP32", "ESP8266", "ESP-IDF", "Linux", "macOS"],
+    "license": "https://opensource.org/licenses/MIT",
+    "keywords": "SQL Server, MSSQL, TDS, Arduino, ESP32, ESP8266, ESP-IDF, embedded, IoT, C++11",
+    "image": {{ image | tojson }}
+  }
+  </script>
+  {%- endif %}
+{% endblock %}

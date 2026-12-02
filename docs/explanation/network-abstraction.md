@@ -1,3 +1,7 @@
+---
+description: "Why tdslite doesn't open sockets itself: how the driver and its network backends fit together through a compile-time (CRTP) interface."
+---
+
 # The network abstraction
 
 tdslite doesn't open sockets. The protocol code hands finished packets to a

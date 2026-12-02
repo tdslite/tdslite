@@ -1,3 +1,7 @@
+---
+description: "Why tdslite is built the way it is: zero-cost C++11 for microcontrollers, no dependencies, header-only, and only the parts of TDS that devices need."
+---
+
 # Design goals
 
 tdslite exists so that small, constrained devices (microcontrollers, IoT
