@@ -82,6 +82,12 @@ jobs:
             docs/how-to/code/projects_sql_test.cpp -o build-projects_sql_test
           ./build-projects_sql_test . "Tutorial-Passw0rd"
 
+      - name: Test the ESPHome component's SQL worker (extras/esphome)
+        run: |
+          c++ -std=c++11 -Wall -Wextra -Werror -pthread -I src \
+            extras/esphome/test/sql_worker_test.cpp -o build-sql_worker_test
+          ./build-sql_worker_test "Tutorial-Passw0rd"
+
       - name: Compile the custom backend guide and the API at a glance
         run: |
           for f in docs/how-to/code/custom_backend.cpp docs/reference/code/api_at_a_glance.cpp; do
@@ -91,6 +97,16 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+
+      - name: Test the ESPHome component end to end (host platform)
+        working-directory: extras/esphome
+        run: |
+          python -m venv /tmp/esphome && /tmp/esphome/bin/pip install -q esphome
+          /tmp/esphome/bin/esphome -s sa_password "Tutorial-Passw0rd" compile test/host.yaml
+          timeout 60 test/.esphome/build/sqltest/.pioenvs/sqltest/program 2>&1 \
+            | sed 's/\x1b\[[0-9;]*m//g' | tee out.txt
+          grep -q "PASSED unless" out.txt
+          ! grep -q "\[E\]" out.txt
 
       - name: Install the tools
         run: |

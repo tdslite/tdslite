@@ -1,0 +1,162 @@
+# ____________________________________________________
+# ESPHome sql_server component: sends queries and stored
+# procedure calls to Microsoft SQL Server, using tdslite.
+#
+# Docs: https://tdslite.github.io/tdslite/latest/how-to/esphome/
+#
+# SPDX-License-Identifier:    MIT
+# ____________________________________________________
+
+import math
+from pathlib import Path
+
+from esphome import automation
+import esphome.codegen as cg
+import esphome.config_validation as cv
+from esphome.const import (
+    CONF_ID,
+    CONF_PARAMETERS,
+    CONF_PASSWORD,
+    CONF_PORT,
+    CONF_USERNAME,
+    PLATFORM_ESP32,
+    PLATFORM_HOST,
+)
+from esphome.core import CORE, Lambda
+from esphome.helpers import cpp_string_escape
+
+CODEOWNERS = ["@mustafakemalgilor"]
+DEPENDENCIES = ["network"]
+
+CONF_HOST = "host"
+CONF_DATABASE = "database"
+CONF_APP_NAME = "app_name"
+CONF_QUEUE_SIZE = "queue_size"
+CONF_QUERY = "query"
+
+sql_server_ns = cg.esphome_ns.namespace("sql_server")
+SQLServerComponent = sql_server_ns.class_("SQLServerComponent", cg.Component)
+ExecuteAction = sql_server_ns.class_("ExecuteAction", automation.Action)
+IsConnectedCondition = sql_server_ns.class_("IsConnectedCondition", automation.Condition)
+
+
+def _tdslite_root() -> Path:
+    """The tdslite repository: this component lives in its
+    extras/esphome/components/, and builds against that copy's headers."""
+    root = Path(__file__).resolve().parents[4]
+    if not (root / "src" / "tdslite.h").is_file():
+        raise cv.Invalid(
+            f"tdslite's headers are not at {root / 'src'}. Load this component "
+            "from the tdslite repository, with path: extras/esphome/components"
+        )
+    return root
+
+
+def _validate_tdslite(config):
+    _tdslite_root()
+    return config
+
+
+CONFIG_SCHEMA = cv.All(
+    cv.Schema(
+        {
+            cv.GenerateID(): cv.declare_id(SQLServerComponent),
+            cv.Required(CONF_HOST): cv.string_strict,
+            cv.Optional(CONF_PORT, default=1433): cv.port,
+            cv.Optional(CONF_DATABASE, default=""): cv.string,
+            cv.Required(CONF_USERNAME): cv.string_strict,
+            cv.Required(CONF_PASSWORD): cv.string,
+            cv.Optional(CONF_APP_NAME, default="esphome"): cv.string,
+            cv.Optional(CONF_QUEUE_SIZE, default=16): cv.int_range(min=1, max=256),
+        }
+    ).extend(cv.COMPONENT_SCHEMA),
+    cv.only_on([PLATFORM_ESP32, PLATFORM_HOST]),
+    _validate_tdslite,
+)
+
+
+async def to_code(config):
+    root = _tdslite_root()
+    if CORE.is_esp32:
+        from esphome.components import esp32
+
+        # The repository root is an ESP-IDF component (its CMakeLists.txt
+        # and idf_component.yml); native ESP-IDF builds ignore -I flags.
+        # It requires esp-tls, which ESPHome leaves out unless asked.
+        esp32.add_idf_component(name="tdslite", path=root.as_posix())
+        esp32.request_tls()
+    else:
+        cg.add_build_flag(f"-I{(root / 'src').as_posix()}")
+
+    var = cg.new_Pvariable(config[CONF_ID])
+    await cg.register_component(var, config)
+    cg.add(var.set_host(config[CONF_HOST]))
+    cg.add(var.set_port(config[CONF_PORT]))
+    cg.add(var.set_database(config[CONF_DATABASE]))
+    cg.add(var.set_username(config[CONF_USERNAME]))
+    cg.add(var.set_password(config[CONF_PASSWORD]))
+    cg.add(var.set_app_name(config[CONF_APP_NAME]))
+    cg.add(var.set_queue_size(config[CONF_QUEUE_SIZE]))
+
+
+def _parameter(value):
+    """A query parameter: a lambda, or a constant string, number or boolean.
+    The C++ type of the value picks the SQL type: float -> REAL,
+    integers -> BIGINT, bool -> BIT, strings -> VARCHAR."""
+    if isinstance(value, Lambda):
+        return value
+    if isinstance(value, float) and not math.isfinite(value):
+        raise cv.Invalid("SQL Server can't store NaN or infinity")
+    if isinstance(value, (bool, int, float, str)):
+        return value
+    raise cv.Invalid(
+        "A parameter must be a !lambda, or a constant string, number or boolean"
+    )
+
+
+EXECUTE_ACTION_SCHEMA = cv.Schema(
+    {
+        cv.GenerateID(): cv.use_id(SQLServerComponent),
+        cv.Required(CONF_QUERY): cv.templatable(cv.string),
+        cv.Optional(CONF_PARAMETERS, default=[]): cv.ensure_list(_parameter),
+    }
+)
+
+
+@automation.register_action(
+    "sql_server.execute", ExecuteAction, EXECUTE_ACTION_SCHEMA, synchronous=True
+)
+async def execute_action_to_code(config, action_id, template_arg, args):
+    parent = await cg.get_variable(config[CONF_ID])
+    var = cg.new_Pvariable(action_id, template_arg, parent)
+    query = await cg.templatable(config[CONF_QUERY], args, cg.std_string)
+    cg.add(var.set_query(query))
+
+    value_t = "esphome::sql_server::sql_value"
+    for p in config[CONF_PARAMETERS]:
+        if isinstance(p, Lambda):
+            lambda_ = await cg.process_lambda(p, args)
+            cg.add(var.add_param(lambda_))
+        elif isinstance(p, bool):
+            cg.add(var.add_constant(cg.RawExpression(f"{value_t}::boolean({str(p).lower()})")))
+        elif isinstance(p, int):
+            cg.add(var.add_constant(cg.RawExpression(f"{value_t}::integer({p}LL)")))
+        elif isinstance(p, float):
+            cg.add(var.add_constant(cg.RawExpression(f"{value_t}::real({p!r}f)")))
+        else:
+            cg.add(
+                var.add_constant(
+                    cg.RawExpression(f"{value_t}::text({cpp_string_escape(p)})")
+                )
+            )
+    return var
+
+
+@automation.register_condition(
+    "sql_server.is_connected",
+    IsConnectedCondition,
+    cv.Schema({cv.GenerateID(): cv.use_id(SQLServerComponent)}),
+)
+async def is_connected_to_code(config, condition_id, template_arg, args):
+    parent = await cg.get_variable(config[CONF_ID])
+    return cg.new_Pvariable(condition_id, template_arg, parent)
