@@ -24,7 +24,7 @@ static const char * wifi_ssid     = "<your Wi-Fi name>";
 static const char * wifi_password = "<your Wi-Fi password>";
 
 // The computer that runs SQL Server
-static const char * db_server     = "192.168.1.10";
+static const char db_server []     = "192.168.1.10";
 // --8<-- [end:settings]
 
 // --8<-- [start:driver]

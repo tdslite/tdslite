@@ -30,27 +30,27 @@ step by step with the code below.
 Start with the two libraries the sketch uses:
 
 ```c++
---8<-- "docs/tutorials/code/arduino/first-query/first-query.ino:includes"
+--8<-- "examples/tutorials/first-query/first-query.ino:includes"
 ```
 
 tdslite needs a buffer to send and receive data through. You give it one when
 you create the driver, so you decide how much RAM it uses:
 
 ```c++
---8<-- "docs/tutorials/code/arduino/first-query/first-query.ino:driver"
+--8<-- "examples/tutorials/first-query/first-query.ino:driver"
 ```
 
 When a query returns rows, tdslite calls a function of yours once for each
 row. This one prints the two columns of the table you'll create:
 
 ```c++
---8<-- "docs/tutorials/code/arduino/first-query/first-query.ino:row_callback"
+--8<-- "examples/tutorials/first-query/first-query.ino:row_callback"
 ```
 
 Add a small helper that stops the sketch when something goes wrong:
 
 ```c++
---8<-- "docs/tutorials/code/arduino/first-query/first-query.ino:halt"
+--8<-- "examples/tutorials/first-query/first-query.ino:halt"
 ```
 
 ## 3. Connect to SQL Server
@@ -60,14 +60,14 @@ that is free in your network:
 
 ```c++
 void setup() {
---8<-- "docs/tutorials/code/arduino/first-query/first-query.ino:network"
+--8<-- "examples/tutorials/first-query/first-query.ino:network"
 ```
 
 Then tell tdslite where the server is and log in. Put your computer's IP
 address in `server_name`:
 
 ```c++
---8<-- "docs/tutorials/code/arduino/first-query/first-query.ino:connect"
+--8<-- "examples/tutorials/first-query/first-query.ino:connect"
 ```
 
 ## 4. Create a table
@@ -76,7 +76,7 @@ Still in `setup()`, create a table and put three rows in it, then close the
 function:
 
 ```c++
---8<-- "docs/tutorials/code/arduino/first-query/first-query.ino:create"
+--8<-- "examples/tutorials/first-query/first-query.ino:create"
 }
 ```
 
@@ -86,7 +86,7 @@ Finally, select the rows every ten seconds in `loop()`:
 
 ```c++
 void loop() {
---8<-- "docs/tutorials/code/arduino/first-query/first-query.ino:select"
+--8<-- "examples/tutorials/first-query/first-query.ino:select"
     delay(10000);
 }
 ```
@@ -123,7 +123,7 @@ is most of it.
 ??? example "The complete sketch"
 
     ```c++
-    --8<-- "docs/tutorials/code/arduino/first-query/first-query.ino:full"
+    --8<-- "examples/tutorials/first-query/first-query.ino:full"
     ```
 
 ## Next steps
