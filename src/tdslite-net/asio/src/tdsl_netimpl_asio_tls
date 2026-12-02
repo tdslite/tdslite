@@ -202,8 +202,7 @@ namespace tdsl { namespace net {
             const auto packet = as_packet(header, message);
             if (packet.size_bytes() == 0) {
                 TDSL_DEBUG_PRINT("tdsl_netimpl_asio_tls::do_send(...) -> error, the header "
-                                 "must be directly in front of the message
-");
+                                 "must be directly in front of the message\n");
                 return -3; // nothing sent, the connection stays usable
             }
 
