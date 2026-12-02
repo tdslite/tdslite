@@ -502,9 +502,12 @@ namespace tdsl { namespace detail {
                         this->set_tds_packet_size(u16v_to_u16(envchange_info.new_value));
                     }
 
-                    TDSL_ASSERT_MSG(rr.remaining_bytes() == 0,
-                                    "There are unhandled stray bytes in ENVCHANGE token, probably "
-                                    "something is wrong!");
+                    // Stray bytes at the end of the token (a longer token than
+                    // its type has) come from the server: ignored, since the
+                    // token's length is known.
+                    if (rr.remaining_bytes() != 0) {
+                        TDSL_DEBUG_PRINTLN("stray bytes at the end of an ENVCHANGE token");
+                    }
                     TDSL_DEBUG_PRINT("received environment change -> type [%d] | ",
                                      static_cast<int>(envchange_info.type));
                     TDSL_DEBUG_PRINT("new_value: [");
@@ -562,9 +565,11 @@ namespace tdsl { namespace detail {
             info_msg.server_name = tdsl::u16le_view{server_name};
             info_msg.proc_name   = tdsl::u16le_view{proc_name};
 
-            TDSL_ASSERT_MSG(
-                rr.remaining_bytes() == 0,
-                "There are unhandled stray bytes in INFO token, probably something is wrong!");
+            // Stray bytes at the end of the token come from the server:
+            // ignored, since the token's length is known
+            if (rr.remaining_bytes() != 0) {
+                TDSL_DEBUG_PRINTLN("stray bytes at the end of an INFO token");
+            }
 
             TDSL_DEBUG_PRINT("received info message -> number [%d] | state [%d] | class [%d] | "
                              "line number [%d] | ",

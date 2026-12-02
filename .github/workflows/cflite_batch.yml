@@ -1,0 +1,38 @@
+# Fuzzes main for longer, on a schedule, with ClusterFuzzLite
+# (libFuzzer): an hour per sanitizer. The corpus it grows is kept
+# between runs as a workflow artifact, and a crash fails the run with
+# the crashing input attached.
+#
+# The targets are in tests/fuzz; .clusterfuzzlite builds them.
+name: ClusterFuzzLite batch fuzzing
+
+on:
+  schedule:
+    - cron: "0 3 * * 1,4" # Mondays and Thursdays, 03:00 UTC
+  workflow_dispatch:
+
+permissions: read-all
+
+jobs:
+  batch:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        sanitizer: [address, undefined]
+    steps:
+      - name: Build fuzzers (${{ matrix.sanitizer }})
+        id: build
+        uses: google/clusterfuzzlite/actions/build_fuzzers@v1
+        with:
+          language: c++
+          sanitizer: ${{ matrix.sanitizer }}
+      - name: Run fuzzers (${{ matrix.sanitizer }})
+        id: run
+        uses: google/clusterfuzzlite/actions/run_fuzzers@v1
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          fuzz-seconds: 3600
+          mode: batch
+          sanitizer: ${{ matrix.sanitizer }}
+          output-sarif: true

@@ -316,3 +316,16 @@ TEST_F(dtype_mcmd_fixture, is_variable_size_vp) {
     props.size_type = tdsl::detail::e_tds_data_size_type::var_precision;
     ASSERT_TRUE(props.is_variable_size());
 }
+// --------------------------------------------------------------------------------
+
+// The length comes from the server's COLMETADATA. An INTN length other than
+// 1, 2, 4 or 8 once fell through to TDSL_UNREACHABLE (found by fuzzing).
+TEST(dtype_valid_length, intn) {
+    using tdsl::detail::is_valid_variable_length_for_type;
+    for (tdsl::uint32_t length : {0u, 1u, 2u, 4u, 8u}) {
+        EXPECT_TRUE(is_valid_variable_length_for_type(dtype::INTNTYPE, length)) << length;
+    }
+    for (tdsl::uint32_t length : {3u, 5u, 6u, 7u, 9u, 16u, 255u, 0xFFFFFFFFu}) {
+        EXPECT_FALSE(is_valid_variable_length_for_type(dtype::INTNTYPE, length)) << length;
+    }
+}

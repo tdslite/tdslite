@@ -349,8 +349,11 @@ namespace tdsl { namespace detail {
                     case 0x04:
                     case 0x08:
                         return true;
+                    default:
+                        // Any other length is invalid. It comes from the
+                        // server, so it must not reach the end of the function.
+                        return false;
                 }
-                break;
 
             case e_tds_data_type::GUIDTYPE:
                 return length == 0x10;
