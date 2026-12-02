@@ -1,0 +1,69 @@
+# Fault-injection tests: tdslite against SQL Server through Toxiproxy,
+# which adds latency, limits bandwidth, splits TCP segments down to single
+# bytes, cuts the connection at byte offsets, resets it, or stops all data
+# without closing it. tdslite must never report wrong data as a success,
+# never crash or hang past its I/O timeout, and must fully recover once
+# the fault is gone. See tests/fault/run_faults.py.
+#
+#  - Pull requests that touch the library or the tests: the quick set.
+#  - Weekly, and on demand: the full set (every byte offset through the
+#    login, sampled through the rest).
+name: Fault injection
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "src/**"
+      - "tests/fault/**"
+      - ".github/workflows/fault-injection.yml"
+  schedule:
+    - cron: "0 4 * * 0" # Sundays, 04:00 UTC
+  workflow_dispatch:
+
+permissions: read-all
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  faults:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    services:
+      mssql:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env:
+          MSSQL_SA_PASSWORD: "2022-tds-lite-test!"
+          ACCEPT_EULA: "Y"
+      toxiproxy:
+        image: ghcr.io/shopify/toxiproxy:2.13.0
+        ports:
+          - 8474:8474 # API
+          - 21433:21433 # the proxy to mssql:1433, created by run_faults.py
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the client (ASan, UBSan)
+        run: |
+          clang++ -std=c++11 -g -O1 -fsanitize=address,undefined \
+            -fno-sanitize-recover=undefined -Wno-braced-scalar-init \
+            -Isrc tests/fault/fault_client.cpp -o fault_client
+      - name: Wait for SQL Server
+        env:
+          MSSQL_ID: ${{ job.services.mssql.id }}
+        run: |
+          for i in $(seq 90); do
+            if docker exec "$MSSQL_ID" /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa \
+                 -P "2022-tds-lite-test!" -Q "SELECT 1" >/dev/null 2>&1; then
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "SQL Server did not come up"; exit 1
+      - name: Run the fault scenarios
+        run: |
+          python3 tests/fault/run_faults.py ./fault_client "2022-tds-lite-test!" \
+            --api http://127.0.0.1:8474 --listen 0.0.0.0:21433 --connect 127.0.0.1:21433 \
+            --upstream mssql:1433 \
+            ${{ github.event_name == 'pull_request' && '--quick' || '' }}
