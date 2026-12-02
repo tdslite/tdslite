@@ -19,10 +19,11 @@ site_description: >-
   for Arduino, ESP32, ESP8266, ESP-IDF and desktop, working with just 2 kB of RAM.
 site_author: mkg
 # mike serves each version from its own folder, and only the site root
-# redirects to the default one. Canonical links, the sitemap and llms.txt
-# point at "latest", so search engines and LLMs index the current docs,
-# also from the pages of older versions.
-site_url: https://tdslite.github.io/tdslite/latest/
+# redirects to the default one. On deploy, the mike plugin (below) adds
+# "latest" to this URL, for every version: canonical links, the sitemap
+# and llms.txt then point at the current docs, also from the pages of
+# older versions. So don't put the version here.
+site_url: https://tdslite.github.io/tdslite/
 repo_url: https://github.com/tdslite/tdslite
 repo_name: tdslite/tdslite
 edit_uri: edit/main/docs/
@@ -82,6 +83,9 @@ hooks:
 
 plugins:
   - search
+  # Does nothing outside "mike deploy"
+  - mike:
+      canonical_version: latest
   # "Last update" on each page, and its <lastmod> in the sitemap (see
   # docs/hooks/llmstxt_sections.py). Needs the full git history.
   - git-revision-date-localized:
