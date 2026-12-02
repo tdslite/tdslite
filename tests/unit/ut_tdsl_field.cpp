@@ -162,7 +162,8 @@ TEST_F(tdsl_field_fixture, field_as_sql_smalldatetime) {
     field                  = buf1;
     EXPECT_EQ(field.as<tdsl::sql_smalldatetime>().days_elapsed, 26874);
     EXPECT_EQ(field.as<tdsl::sql_smalldatetime>().minutes_elapsed, 135);
-    EXPECT_EQ(field.as<tdsl::sql_smalldatetime>().to_unix_timestamp(), 114401700);
+    // 1973-07-31 02:15 UTC
+    EXPECT_EQ(field.as<tdsl::sql_smalldatetime>().to_unix_timestamp(), 112932900u);
 }
 
 // --------------------------------------------------------------------------------
@@ -188,7 +189,8 @@ TEST_F(tdsl_field_fixture, field_as_sql_datetime) {
     field                  = buf1;
     EXPECT_EQ(field.as<tdsl::sql_datetime>().days_elapsed, 26874);
     EXPECT_EQ(field.as<tdsl::sql_datetime>().centiseconds_elapsed, 987000);
-    EXPECT_EQ(field.as<tdsl::sql_datetime>().to_unix_timestamp(), 114403470);
+    // 1973-07-31 00:54:50 UTC: the time is in 1/300 seconds
+    EXPECT_EQ(field.as<tdsl::sql_datetime>().to_unix_timestamp(), 112928090u);
 }
 
 // --------------------------------------------------------------------------------
@@ -592,6 +594,40 @@ TEST(tdsl_field_sqltypes, decimal_with_unsupported_precision_is_invalid) {
     EXPECT_FALSE(f.as<tdsl::sql_decimal>().is_valid());
 }
 
+// A large scale overflowed computing 10^scale, and a magnitude above
+// 2^63 overflowed negating it (both found by fuzzing)
+TEST(tdsl_field_sqltypes, decimal_with_bad_scale_or_magnitude_is_invalid) {
+    tdsl::tds_column_info c{};
+    // DECIMAL(38, 20): a real type, unsupported, and its integer() was UB
+    c.typeprops.ps.precision = 38;
+    c.typeprops.ps.scale     = 20;
+    tdsl::uint8_t buf [17]   = {0x01, 0x01};
+    const tdsl::tdsl_field f{c, tdsl::byte_view{buf}};
+    EXPECT_FALSE(f.as<tdsl::sql_decimal>().is_valid());
+    EXPECT_EQ(0, f.as<tdsl::sql_decimal>().integer());
+    EXPECT_EQ(0, f.as<tdsl::sql_decimal>().fraction());
+
+    // Scale above the precision
+    c.typeprops.ps.precision = 5;
+    c.typeprops.ps.scale     = 9;
+    EXPECT_FALSE(f.as<tdsl::sql_decimal>().is_valid());
+
+    // A magnitude of 2^63, and one of 10^precision: too many digits
+    c.typeprops.ps.precision = 18;
+    c.typeprops.ps.scale     = 0;
+    tdsl::uint8_t big [9]    = {0x00, 0, 0, 0, 0, 0, 0, 0, 0x80};
+    const tdsl::tdsl_field fb{c, tdsl::byte_view{big}};
+    EXPECT_FALSE(fb.as<tdsl::sql_decimal>().is_valid());
+    EXPECT_EQ(0, fb.as<tdsl::sql_decimal>().integer());
+    c.typeprops.ps.precision  = 2;
+    tdsl::uint8_t hundred [5] = {0x01, 100, 0, 0, 0};
+    const tdsl::tdsl_field fh{c, tdsl::byte_view{hundred}};
+    EXPECT_FALSE(fh.as<tdsl::sql_decimal>().is_valid());
+    hundred [1] = 99;
+    EXPECT_TRUE(fh.as<tdsl::sql_decimal>().is_valid());
+    EXPECT_EQ(99, fh.as<tdsl::sql_decimal>().integer());
+}
+
 // A value shorter than its precision requires used to trap
 TEST(tdsl_field_sqltypes, decimal_with_short_value_is_invalid) {
     tdsl::tds_column_info c{};
@@ -608,4 +644,28 @@ TEST(tdsl_field_sqltypes, smallmoney_values) {
     tdsl::uint8_t buf [4] = {0x40, 0xE2, 0x01, 0x00};
     const tdsl::tdsl_field f{c, tdsl::byte_view{buf}};
     EXPECT_EQ(12, f.as<tdsl::sql_money>().integer());
+}
+
+// --------------------------------------------------------------------------------
+
+// Values recorded from SQL Server: 2026-12-03 10:20:30 as DATETIME and
+// 2026-12-03 10:20 as SMALLDATETIME
+TEST_F(tdsl_field_fixture, sql_datetime_real_value) {
+    tdsl::uint8_t dt [8] = {0x15, 0xb5, 0x00, 0x00, 0xe8, 0x6c, 0xaa, 0x00};
+    field                = dt;
+    EXPECT_EQ(field.as<tdsl::sql_datetime>().to_unix_timestamp(), 1796293230u);
+
+    tdsl::uint8_t sdt [4] = {0x15, 0xb5, 0x6c, 0x02};
+    field                 = sdt;
+    EXPECT_EQ(field.as<tdsl::sql_smalldatetime>().to_unix_timestamp(), 1796293200u);
+}
+
+// --------------------------------------------------------------------------------
+
+// The largest SMALLDATETIME, 2079-06-06 23:59, once overflowed int (found by
+// fuzzing): every date from 2038 on did
+TEST_F(tdsl_field_fixture, sql_smalldatetime_max) {
+    tdsl::uint8_t sdt [4] = {0xff, 0xff, 0x9f, 0x05};
+    field                 = sdt;
+    EXPECT_EQ(field.as<tdsl::sql_smalldatetime>().to_unix_timestamp(), 3453321540u);
 }

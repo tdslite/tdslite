@@ -52,11 +52,14 @@ namespace tdsl {
          * @return tdsl::uint64_t datetime value as unix timestamp
          */
         inline tdsl::uint64_t to_unix_timestamp() const noexcept {
-            constexpr auto days_between_epochs = ((1970 - 1900) * 365);
+            // Days from 1900-01-01 to 1970-01-01, leap days included
+            constexpr tdsl::int32_t days_between_epochs = 25567;
             if (days_elapsed < days_between_epochs) {
                 return 0; // 1-1-1970
             }
-            return ((days_elapsed - days_between_epochs) * 86400ul) + (centiseconds_elapsed / 100);
+            // 64-bit arithmetic: unsigned long is 32 bits on many targets
+            return (static_cast<tdsl::uint64_t>(days_elapsed - days_between_epochs) * 86400u) +
+                   (centiseconds_elapsed / 300u);
         }
 
         // --------------------------------------------------------------------------------
@@ -67,7 +70,7 @@ namespace tdsl {
         tdsl::int32_t days_elapsed          = {0};
         // One 4-byte unsigned integer that represents the number of one
         // three-hundredths of a second (300 counts per second) elapsed
-        // since 12 AM that day.
+        // since 12 AM that day. (Despite the name: not centiseconds.)
         tdsl::uint32_t centiseconds_elapsed = {0};
     };
 
