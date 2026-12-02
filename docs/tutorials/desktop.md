@@ -1,3 +1,8 @@
+---
+title: "Query SQL Server from C++ on Linux and macOS"
+description: "Query Microsoft SQL Server from a C++ program on Linux or macOS with tdslite, a header-only library: build with one compiler command and read rows."
+---
+
 # Your first query on desktop
 
 In this tutorial you'll write a small command line program that logs in to

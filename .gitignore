@@ -577,4 +577,4 @@ MigrationBackup/
 
 # Documentation site (mkdocs build, Doxygen output)
 /site/
-/docs/reference/api/
+/docs/reference/cpp-api/

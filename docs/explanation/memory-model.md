@@ -1,3 +1,7 @@
+---
+description: "How tdslite uses memory: one fixed network buffer, rows streamed through a callback, brief heap allocations, and strings kept in flash."
+---
+
 # Memory model
 
 On a microcontroller with 2 kB of RAM, a database client can't buffer a result

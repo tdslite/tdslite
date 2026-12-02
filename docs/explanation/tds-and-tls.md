@@ -1,3 +1,7 @@
+---
+description: "TDS 7.1 logins, SQL Server's type conversions, and TDS 8.0 strict encryption explained, including why transactions must stay within one query over TLS."
+---
+
 # TDS versions and encryption
 
 SQL Server speaks TDS, the *Tabular Data Stream* protocol, described in

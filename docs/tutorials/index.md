@@ -1,3 +1,7 @@
+---
+description: "Step-by-step tutorials: run your first SQL Server query from an Arduino, an ESP32 with PlatformIO, ESP-IDF, or a Linux or macOS computer with tdslite."
+---
+
 # Tutorials
 
 Each tutorial takes you from nothing to a program that prints rows from

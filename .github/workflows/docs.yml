@@ -51,6 +51,8 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ inputs.ref }}
+          # Full history: each page's "Last update" date comes from git
+          fetch-depth: 0
 
       - name: Compile and run the desktop tutorial
         run: |
@@ -65,10 +67,26 @@ jobs:
           grep -qx "3: cherry" out.txt
           grep -qx "3 row(s)" out.txt
 
-      - name: Compile the custom backend guide
+      - name: Compile and run the stored procedure guide
         run: |
-          c++ -std=c++11 -Wall -Wextra -Werror -I src -c \
-            docs/how-to/code/custom_backend.cpp -o /dev/null
+          c++ -std=c++11 -Wall -Wextra -Werror -I src \
+            docs/how-to/code/stored_procedures.cpp -o build-stored_procedures
+          ./build-stored_procedures | tee out.txt
+          grep -qx "rejected by the procedure" out.txt
+          grep -qx "count: 2 (greenhouse-1)" out.txt
+          grep -qx "value: 7" out.txt
+
+      - name: Test the SQL of the projects (examples/projects)
+        run: |
+          c++ -std=c++11 -Wall -Wextra -Werror -I src \
+            docs/how-to/code/projects_sql_test.cpp -o build-projects_sql_test
+          ./build-projects_sql_test . "Tutorial-Passw0rd"
+
+      - name: Compile the custom backend guide and the API at a glance
+        run: |
+          for f in docs/how-to/code/custom_backend.cpp docs/reference/code/api_at_a_glance.cpp; do
+            c++ -std=c++11 -Wall -Wextra -Werror -I src -c "$f" -o /dev/null
+          done
 
       - uses: actions/setup-python@v5
         with:
@@ -91,7 +109,9 @@ jobs:
             echo "::warning::Doxygen reported warnings"
             cat doxygen-warnings.txt
           fi
-          test -f docs/reference/api/index.html
+          test -f docs/reference/cpp-api/index.html
+          # Meta descriptions and canonical links for search engines
+          python docs/doxygen/postprocess.py
 
       - name: Build the site
         run: mkdocs build --strict
@@ -102,7 +122,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: api-reference
-          path: docs/reference/api
+          path: docs/reference/cpp-api
           retention-days: 1
 
   deploy:
@@ -127,7 +147,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: api-reference
-          path: docs/reference/api
+          path: docs/reference/cpp-api
 
       - uses: actions/setup-python@v5
         with:
@@ -147,4 +167,18 @@ jobs:
           else
             mike deploy --push latest
             mike set-default --push latest
+          fi
+
+      - name: Put llms.txt at the site root
+        # LLM tools look for /llms.txt at the root of a site; mike keeps
+        # it in latest/. The copies link to the pages under latest/.
+        if: ${{ !inputs.version }}
+        run: |
+          git worktree add ../gh-pages gh-pages
+          cd ../gh-pages
+          cp latest/llms.txt latest/llms-full.txt .
+          git add llms.txt llms-full.txt
+          if ! git diff --cached --quiet; then
+            git commit -m "Copy llms.txt of latest to the site root"
+            git push origin gh-pages
           fi

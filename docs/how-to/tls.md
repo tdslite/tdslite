@@ -1,3 +1,8 @@
+---
+title: "Encrypted SQL Server connections (TLS) from ESP32 and C++"
+description: "Encrypt SQL Server connections with TLS (TDS 8.0 strict mode) using tdslite on ESP32 and ESP8266 (WiFiClientSecure), ESP-IDF (esp-tls) and desktop (OpenSSL)."
+---
+
 # Connect with TLS
 
 Encrypt the connection when the network between your device and SQL Server

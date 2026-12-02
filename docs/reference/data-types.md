@@ -1,3 +1,8 @@
+---
+title: "SQL Server data types in tdslite"
+description: "How tdslite reads SQL Server column types (int, varchar, nvarchar, money, binary, datetime2...) and which C++ types bind as query parameters."
+---
+
 # Data types
 
 ## Reading columns

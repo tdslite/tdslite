@@ -16,7 +16,7 @@
         }
     ],
     "license": "MIT",
-    "homepage": "https://github.com/tdslite/tdslite",
+    "homepage": "https://tdslite.github.io/tdslite/",
     "frameworks": "*",
     "platforms": "*",
     "headers": "tdslite.h",

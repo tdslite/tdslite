@@ -1,3 +1,7 @@
+---
+description: "tdslite's network backends for Arduino, BSD sockets, ESP-IDF TLS and Boost.ASIO: headers, driver types, functions and TLS options."
+---
+
 # Network backends
 
 A backend is the part of tdslite that moves bytes over the network. Choose it

@@ -1,3 +1,8 @@
+---
+title: "Connect an Arduino to SQL Server: first query tutorial"
+description: "Connect an Arduino Uno with an Ethernet shield to Microsoft SQL Server: install tdslite in the Arduino IDE, log in, create a table and read rows."
+---
+
 # Your first query on Arduino
 
 In this tutorial you'll program an Arduino Uno to log in to SQL Server, create

@@ -1,3 +1,8 @@
+---
+title: "tdslite error codes"
+description: "All tdslite result and error codes: connect, execute_query, execute_rpc, the info callback's message fields, and each network backend's error codes."
+---
+
 # Results and error codes
 
 ## `connect`
@@ -41,7 +46,7 @@ returned. Otherwise `error()` is a `tdsl::detail::e_rpc_error_code`:
 | `invalid_mode` | The mode isn't supported. Only `tdsl::rpc_mode::executesql` is |
 | `request_too_large` | The request doesn't fit into the network buffer. Nothing was sent |
 | `invalid_response` | The response couldn't be processed completely |
-| `server_error` | SQL Server reported an error. Its message went to the info callback |
+| `server_error` | SQL Server reported an error. Its message went to the info callback. Not reported for some errors inside stored procedures; see [Call a stored procedure](../how-to/stored-procedures.md#detect-errors-inside-the-procedure) |
 | `network_error` | Sending or receiving failed. Reconnect |
 | `invalid_parameter` | A parameter has an unsupported type or an invalid size. Nothing was sent |
 

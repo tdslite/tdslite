@@ -15,10 +15,10 @@
 
 <p align="center">
 <strong><a href="https://tdslite.github.io/tdslite/">📖 Documentation</a></strong> ·
-<a href="https://tdslite.github.io/tdslite/tutorials/">Tutorials</a> ·
-<a href="https://tdslite.github.io/tdslite/how-to/">How-to guides</a> ·
-<a href="https://tdslite.github.io/tdslite/reference/">Reference</a> ·
-<a href="https://tdslite.github.io/tdslite/explanation/">Explanation</a>
+<a href="https://tdslite.github.io/tdslite/latest/tutorials/">Tutorials</a> ·
+<a href="https://tdslite.github.io/tdslite/latest/how-to/">How-to guides</a> ·
+<a href="https://tdslite.github.io/tdslite/latest/reference/">Reference</a> ·
+<a href="https://tdslite.github.io/tdslite/latest/explanation/">Explanation</a>
 </p>
 
 ----
@@ -42,7 +42,7 @@
 | **ESP-IDF** | `idf.py add-dependency "tdslite/tdslite"` |
 | **CMake / desktop** | Add `src/` to your include path; it's header-only |
 
-See [Install the library](https://tdslite.github.io/tdslite/how-to/install/) for details.
+See [Install the library](https://tdslite.github.io/tdslite/latest/how-to/install/) for details.
 
 ## A taste
 
@@ -80,7 +80,7 @@ void setup() {
 void loop() {}
 ```
 
-New to tdslite? The [tutorials](https://tdslite.github.io/tdslite/tutorials/) walk you through your first query on Arduino, PlatformIO, ESP-IDF or a desktop computer.
+New to tdslite? The [tutorials](https://tdslite.github.io/tdslite/latest/tutorials/) walk you through your first query on Arduino, PlatformIO, ESP-IDF or a desktop computer.
 
 ## Contributing
 

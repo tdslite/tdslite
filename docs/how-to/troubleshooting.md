@@ -1,3 +1,8 @@
+---
+title: "Troubleshooting SQL Server connections from Arduino and ESP32"
+description: "Fix common tdslite problems: connection_failed, login_failed (error 18456), TLS errors, numbers reading as zero, garbled nvarchar strings, request_too_large."
+---
+
 # Troubleshoot
 
 Start by registering an [info callback](handle-errors.md#receive-sql-servers-messages):

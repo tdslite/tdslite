@@ -1,3 +1,7 @@
+---
+description: "Boards tdslite is tested on (Arduino Uno, Mega, Nano, Uno WiFi Rev. 2, Portenta H7, ESP32, ESP8266) and the boards CI builds for."
+---
+
 # Tested hardware
 
 Before each release, the

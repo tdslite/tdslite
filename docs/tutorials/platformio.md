@@ -1,3 +1,8 @@
+---
+title: "Connect an ESP32 to SQL Server with PlatformIO"
+description: "Connect an ESP32 to Microsoft SQL Server over Wi-Fi with PlatformIO and tdslite: create a project, log in, run queries and read SQL Server's error messages."
+---
+
 # Your first query with PlatformIO
 
 In this tutorial you'll build a PlatformIO project for an ESP32 that joins

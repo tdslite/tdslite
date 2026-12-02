@@ -1,3 +1,7 @@
+---
+description: "Task-focused guides for tdslite: installing, ESP8266, Azure SQL, parameterized queries, stored procedures, logging sensor data, error handling, TLS, memory tuning and custom network backends."
+---
+
 # How-to guides
 
 Recipes for specific jobs. They assume you've got tdslite running; if not,
@@ -7,11 +11,24 @@ start with a [tutorial](../tutorials/index.md).
 
 - [Install the library](install.md) in the Arduino IDE, PlatformIO, ESP-IDF
   or a CMake project
+- [Connect an ESP8266](esp8266.md) (NodeMCU, Wemos D1 mini), with or
+  without TLS
+- [Connect to Azure SQL Database](azure-sql.md) (not tested in CI)
 
 **Working with data**
 
 - [Run parameterized queries](parameterized-queries.md)
 - [Read column values](read-columns.md): numbers, strings, NULLs, column names
+- [Call a stored procedure](stored-procedures.md): parameters, result sets,
+  OUTPUT parameters and errors
+- [Log sensor readings](log-sensor-data.md): insert readings on a schedule,
+  and reconnect when the connection drops
+
+**Projects**
+
+- [Complete projects](projects/index.md) for the ESP32 and the ESP8266: an
+  MQTT to SQL Server bridge, a battery weather station, RFID attendance, and
+  an energy monitor
 
 **When things go wrong**
 

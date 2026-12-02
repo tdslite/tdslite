@@ -1,3 +1,7 @@
+---
+description: "Read SQL Server column values with tdslite: integers, floats, varchar and nvarchar strings, NULLs, binary data, money and column names in a row callback."
+---
+
 # Read column values
 
 The row callback receives each row of a result set. Read a field with
