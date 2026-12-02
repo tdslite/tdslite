@@ -38,6 +38,32 @@ sql_server_ns = cg.esphome_ns.namespace("sql_server")
 SQLServerComponent = sql_server_ns.class_("SQLServerComponent", cg.Component)
 ExecuteAction = sql_server_ns.class_("ExecuteAction", automation.Action)
 IsConnectedCondition = sql_server_ns.class_("IsConnectedCondition", automation.Condition)
+SQLResult = sql_server_ns.class_("SQLResult")
+
+CONF_SQL_SERVER_ID = "sql_server_id"
+CONF_COLUMN = "column"
+CONF_MAX_TEXT_SIZE = "max_text_size"
+CONF_ON_RESULT = "on_result"
+CONF_ON_ERROR = "on_error"
+
+
+def polling_query_schema(default_interval: str):
+    """What the sensor, text_sensor and binary_sensor platforms share"""
+    return cv.Schema(
+        {
+            cv.GenerateID(CONF_SQL_SERVER_ID): cv.use_id(SQLServerComponent),
+            cv.Required(CONF_QUERY): cv.string,
+            cv.Optional(CONF_COLUMN, default=0): cv.int_range(min=0, max=1023),
+        }
+    ).extend(cv.polling_component_schema(default_interval))
+
+
+async def setup_polling_query(var, config):
+    await cg.register_component(var, config)
+    parent = await cg.get_variable(config[CONF_SQL_SERVER_ID])
+    cg.add(var.set_parent(parent))
+    cg.add(var.set_query(config[CONF_QUERY]))
+    cg.add(var.set_column(config[CONF_COLUMN]))
 
 
 def _tdslite_root() -> Path:
@@ -68,6 +94,7 @@ CONFIG_SCHEMA = cv.All(
             cv.Required(CONF_PASSWORD): cv.string,
             cv.Optional(CONF_APP_NAME, default="esphome"): cv.string,
             cv.Optional(CONF_QUEUE_SIZE, default=16): cv.int_range(min=1, max=256),
+            cv.Optional(CONF_MAX_TEXT_SIZE, default=255): cv.int_range(min=1, max=4000),
         }
     ).extend(cv.COMPONENT_SCHEMA),
     cv.only_on([PLATFORM_ESP32, PLATFORM_HOST]),
@@ -97,6 +124,7 @@ async def to_code(config):
     cg.add(var.set_password(config[CONF_PASSWORD]))
     cg.add(var.set_app_name(config[CONF_APP_NAME]))
     cg.add(var.set_queue_size(config[CONF_QUEUE_SIZE]))
+    cg.add(var.set_max_text_size(config[CONF_MAX_TEXT_SIZE]))
 
 
 def _parameter(value):
@@ -119,6 +147,8 @@ EXECUTE_ACTION_SCHEMA = cv.Schema(
         cv.GenerateID(): cv.use_id(SQLServerComponent),
         cv.Required(CONF_QUERY): cv.templatable(cv.string),
         cv.Optional(CONF_PARAMETERS, default=[]): cv.ensure_list(_parameter),
+        cv.Optional(CONF_ON_RESULT): automation.validate_automation(single=True),
+        cv.Optional(CONF_ON_ERROR): automation.validate_automation(single=True),
     }
 )
 
@@ -149,6 +179,19 @@ async def execute_action_to_code(config, action_id, template_arg, args):
                     cg.RawExpression(f"{value_t}::text({cpp_string_escape(p)})")
                 )
             )
+
+    # The triggers see the result, and the action's own arguments (e.g. x)
+    trigger_args = [(SQLResult.operator("const").operator("ref"), "result"), *args]
+    if result_conf := config.get(CONF_ON_RESULT):
+        await automation.build_automation(
+            var.get_result_trigger(), trigger_args, result_conf
+        )
+    if error_conf := config.get(CONF_ON_ERROR):
+        await automation.build_automation(
+            var.get_error_trigger(), trigger_args, error_conf
+        )
+    if CONF_ON_RESULT in config or CONF_ON_ERROR in config:
+        cg.add(var.set_wants_result(True))
     return var
 
 

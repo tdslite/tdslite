@@ -143,6 +143,102 @@ int main(int argc, char ** argv) {
         CHECK(ks.failed == 0);
     }
 
+    std::printf("Results: the first row, of each column type\n");
+    {
+        sql_worker w{s, print_log};
+        w.start();
+        sql_result r;
+        auto keep = [&r](sql_result && res) { r = std::move(res); };
+
+        sql_request q = query(
+            "SELECT CAST(1 AS BIT), CAST(200 AS TINYINT), CAST(-300 AS SMALLINT), "
+            "CAST(-70000 AS INT), CAST(-5000000000 AS BIGINT), CAST(1.5 AS REAL), "
+            "CAST(2.25 AS FLOAT), CAST(12.3456 AS MONEY), CAST(-1.5 AS SMALLMONEY), "
+            "CAST('abc' AS VARCHAR(10)), "
+            "NCHAR(231) + NCHAR(287) + NCHAR(8364) + NCHAR(55357) + NCHAR(56832), "
+            "CAST(NULL AS INT), 0x0A0BFF, CAST('42' AS VARCHAR(4))");
+        q.on_done = keep;
+        w.submit(std::move(q));
+        CHECK(w.wait_idle(10000));
+        CHECK(r.ok);
+        CHECK(r.row_count == 1);
+        CHECK(r.columns() == 14);
+        CHECK(r.get_bool(0) && r.get_int(0) == 1);
+        CHECK(r.get_int(1) == 200);
+        CHECK(r.get_int(2) == -300);
+        CHECK(r.get_int(3) == -70000);
+        CHECK(r.get_int(4) == -5000000000LL);
+        CHECK(r.get_float(5) == 1.5f);
+        CHECK(r.get_double(6) == 2.25);
+        CHECK(std::fabs(r.get_double(7) - 12.3456) < 1e-9);
+        CHECK(r.get_double(8) == -1.5);
+        CHECK(r.get_string(9) == "abc");
+        CHECK(std::isnan(r.get_float(9)));
+        CHECK(r.get_string(10) == "\xC3\xA7\xC4\x9F\xE2\x82\xAC\xF0\x9F\x98\x80");
+        CHECK(r.is_null(11) && std::isnan(r.get_float(11)) && r.get_string(11).empty());
+        CHECK(r.get_string(12) == "0A0BFF");
+        CHECK(r.get_int(13) == 42 && r.get_float(13) == 42.0f && r.get_bool(13) == false);
+        CHECK(r.get_string(4) == "-5000000000" && r.get_string(5) == "1.5");
+        CHECK(r.is_null(99) && std::isnan(r.get_float(99)));
+
+        // Nullable columns (sent as other TDS types), several rows
+        q         = query("SELECT x, y FROM (VALUES (CAST(NULL AS INT), CAST(NULL AS FLOAT)), "
+                          "(5, 2.5)) v(x, y)");
+        q.on_done = keep;
+        w.submit(std::move(q));
+        CHECK(w.wait_idle(10000));
+        CHECK(r.ok && r.row_count == 2 && r.is_null(0) && r.is_null(1));
+        q         = query("SELECT x, y FROM (VALUES (5, 2.5), (CAST(NULL AS INT), "
+                          "CAST(NULL AS FLOAT))) v(x, y)");
+        q.on_done = keep;
+        w.submit(std::move(q));
+        CHECK(w.wait_idle(10000));
+        CHECK(r.ok && r.get_int(0) == 5 && r.get_double(1) == 2.5);
+
+        // With parameters (an RPC), and no rows
+        q         = query("SELECT @p0 + 1, @p1", {sql_value::integer(41), sql_value::text("hi")});
+        q.on_done = keep;
+        w.submit(std::move(q));
+        CHECK(w.wait_idle(10000));
+        CHECK(r.ok && r.get_int(0) == 42 && r.get_string(1) == "hi");
+        q         = query("SELECT 1 WHERE 1 = 0");
+        q.on_done = keep;
+        w.submit(std::move(q));
+        CHECK(w.wait_idle(10000));
+        CHECK(r.ok && r.row_count == 0 && not r.has_row() && r.is_null(0));
+
+        // Errors
+        q         = query("THROW 50001, 'rejected on purpose', 1");
+        q.on_done = keep;
+        w.submit(std::move(q));
+        CHECK(w.wait_idle(10000));
+        CHECK(not r.ok && r.error_code == 50001 && r.error == "rejected on purpose");
+        q         = query("SELECT @p0", {sql_value::real(std::nanf(""))});
+        q.on_done = keep;
+        w.submit(std::move(q));
+        CHECK(not r.ok && r.error.find("not a number") != std::string::npos);
+    }
+
+    std::printf("Dropped requests complete too\n");
+    {
+        sql_settings bad       = s;
+        bad.port               = 1;
+        bad.queue_size         = 1;
+        bad.connect_timeout_ms = 500;
+        sql_worker w{bad, print_log};
+        int dropped = 0;
+        for (int i = 0; i < 3; i++) {
+            sql_request q = query("SELECT 1");
+            q.on_done     = [&dropped](sql_result && res) {
+                if (not res.ok && res.error.find("queue was full") != std::string::npos) {
+                    dropped++;
+                }
+            };
+            w.submit(std::move(q));
+        }
+        CHECK(dropped == 2);
+    }
+
     if (failures != 0) {
         std::printf("%d check(s) failed\n", failures);
         return EXIT_FAILURE;

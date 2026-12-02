@@ -1,7 +1,8 @@
 # ESPHome component: `sql_server`
 
 Sends queries and stored procedure calls from ESPHome to Microsoft SQL
-Server, using tdslite. ESP32 only. Experimental.
+Server, acts on their results, and shows database values as sensors,
+using tdslite. ESP32 only. Experimental.
 
 Guide: https://tdslite.github.io/tdslite/latest/how-to/esphome/
 
@@ -28,6 +29,13 @@ sensor:
         - sql_server.execute:
             query: "INSERT INTO dbo.readings (device, temperature) VALUES (@p0, @p1)"
             parameters: ["greenhouse", !lambda "return x;"]
+            on_error:
+              - logger.log: "Not stored"
+
+  - platform: sql_server
+    name: "Readings today"
+    query: "SELECT COUNT(*) FROM dbo.readings WHERE recorded_at >= CAST(SYSUTCDATETIME() AS DATE)"
+    update_interval: 5min
 ```
 
 ## Files
@@ -36,8 +44,14 @@ sensor:
   headers in this repository (`src/`), so it needs the whole repository,
   not this folder alone.
   - `sql_worker.h`: the part that talks to SQL Server, on a thread of its
-    own. It doesn't depend on ESPHome.
+    own, and the result type (`result` in the YAML lambdas). It doesn't
+    depend on ESPHome.
+  - `sql_server.h`/`.cpp`: the component, the action and the condition.
+  - `sql_server_sensors.h`/`.cpp`, `sensor.py`, `text_sensor.py`,
+    `binary_sensor.py`: the sensor platforms.
 - `example.yaml`: a BME280 logging to SQL Server; CI compiles it.
+- `rfid-access.yaml`: a door reader that asks SQL Server about each card
+  (`on_result`), and sensors showing database values; CI compiles it.
 - `test/sql_worker_test.cpp`: tests the worker against a real SQL Server.
 - `test/host.yaml`: tests the whole component against a real SQL Server,
   built for ESPHome's host platform (a Linux program).
@@ -53,7 +67,7 @@ esphome compile example.yaml
 c++ -std=c++11 -pthread -I ../../src test/sql_worker_test.cpp -o sql_worker_test
 ./sql_worker_test '<sa password>'
 
-# The whole component (Linux or macOS): prints PASSED, and no [E] lines
+# The whole component (Linux or macOS): 9 "OK:" lines, no "FAIL:"
 esphome -s sa_password '<sa password>' compile test/host.yaml
 test/.esphome/build/sqltest/.pioenvs/sqltest/program
 ```
