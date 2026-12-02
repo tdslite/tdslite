@@ -31,7 +31,7 @@ else
     engine="-fsanitize=fuzzer"
 fi
 
-for target in fuzz_login fuzz_query; do
+for target in fuzz_login fuzz_query fuzz_request; do
     echo "### $target"
     # shellcheck disable=SC2086 # CXX and the flags are lists of words
     $cxx -std=c++11 $flags -I "$root/src" "$here/$target.cpp" $engine -o "$out/$target"
@@ -39,7 +39,7 @@ done
 
 # Seed inputs and the dictionary, named the way libFuzzer and
 # ClusterFuzzLite pick them up next to each target
-for target in fuzz_login fuzz_query; do
+for target in fuzz_login fuzz_query fuzz_request; do
     cp "$here/tds.dict" "$out/$target.dict"
     if [ -d "$here/corpus/$target" ]; then
         (cd "$here/corpus/$target" && zip -q -r "$out/${target}_seed_corpus.zip" . 2>/dev/null) ||

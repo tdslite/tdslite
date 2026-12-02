@@ -77,10 +77,26 @@ namespace tdsl {
 
             TDSL_ASSERT(read_length <= sizeof(stor.raw));
 
+            // The scale can't exceed the precision
+            if (col.typeprops.ps.scale > col.typeprops.ps.precision) {
+                return;
+            }
+
             tdsl::binary_reader<tdsl::endian::little> br{v};
             flags.sign                 = not(br.read<tdsl::uint8_t>() == 0);
             const tdsl::byte_view data = br.read(read_length);
             memcpy(stor.raw, data.data(), data.size_bytes());
+
+            // The magnitude has at most `precision` digits. (A larger one,
+            // from a malformed value, could also be negative as int64_t.)
+            tdsl::uint64_t limit = 1;
+            for (tdsl::uint8_t i = 0; i < col.typeprops.ps.precision; i++) {
+                limit *= 10;
+            }
+            if (not(static_cast<tdsl::uint64_t>(stor.value) < limit)) {
+                stor.value = 0;
+                return;
+            }
             flags.valid = true;
         }
 
@@ -101,6 +117,9 @@ namespace tdsl {
          * Integer part of the decimal
          */
         inline TDSL_NODISCARD tdsl::int64_t integer() const noexcept {
+            if (not flags.valid) {
+                return 0;
+            }
             const auto mod = modifier();
             return (stor.value / mod) * (flags.sign ? 1 : -1);
         }
@@ -109,11 +128,15 @@ namespace tdsl {
          * Fraction part of the decimal
          */
         inline TDSL_NODISCARD tdsl::int64_t fraction() const noexcept {
+            if (not flags.valid) {
+                return 0;
+            }
             const auto mod = modifier();
             return (stor.value % mod) * (flags.sign ? 1 : -1);
         }
 
     private:
+        // 10^scale. Only for a valid value, where scale <= precision <= 18.
         inline TDSL_NODISCARD tdsl::int64_t modifier() const noexcept {
             tdsl::int64_t result = 1;
             for (tdsl::uint64_t i = 0; i < flags.scale; i++) {

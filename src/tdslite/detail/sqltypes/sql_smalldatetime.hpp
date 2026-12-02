@@ -52,11 +52,14 @@ namespace tdsl {
          * @return tdsl::uint64_t smalldatetime value as unix timestamp
          */
         inline tdsl::uint64_t to_unix_timestamp() const noexcept {
-            constexpr auto days_between_epochs = ((1970 - 1900) * 365);
+            // Days from 1900-01-01 to 1970-01-01, leap days included
+            constexpr tdsl::uint16_t days_between_epochs = 25567;
             if (days_elapsed < days_between_epochs) {
                 return 0; // 1-1-1970
             }
-            return ((days_elapsed - days_between_epochs) * 86400) + (minutes_elapsed * 60);
+            // 64-bit arithmetic: in int, the dates from 2038 on overflow
+            return (static_cast<tdsl::uint64_t>(days_elapsed - days_between_epochs) * 86400u) +
+                   (static_cast<tdsl::uint64_t>(minutes_elapsed) * 60u);
         }
 
         // --------------------------------------------------------------------------------

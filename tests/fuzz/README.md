@@ -1,21 +1,26 @@
 # Fuzz targets
 
-libFuzzer targets that feed tdslite arbitrary server responses, through a
-network backend that reads them from the fuzzer's input (`fuzz_net.hpp`):
+libFuzzer targets for tdslite. A network backend (`fuzz_net.hpp`) serves the
+fuzzer's input as what the server sends, and drops what tdslite sends.
 
-| Target       | Input after the option byte                                  |
-| ------------ | ------------------------------------------------------------ |
-| `fuzz_login` | the login response, then a query's                           |
-| `fuzz_query` | the responses to up to three queries or RPCs, after a canned login |
+| Target         | Input after the two option bytes                                   |
+| -------------- | ------------------------------------------------------------------ |
+| `fuzz_login`   | the login response, then a query's                                 |
+| `fuzz_query`   | the responses to up to three queries or RPCs, after a canned login |
+| `fuzz_request` | the login parameters, command and RPC parameter bindings, then the server's response |
 
-The first input byte selects options: bit 0 a strict (TDS 8.0) connection,
-which uses the TDS 7.2 framing after the login; bit 1 a 512-byte network
-buffer; for `fuzz_query`, bits 2-3 the kind of requests (SQL batches, RPCs,
-or both in turn).
+The first option byte: bit 0 a strict (TDS 8.0) connection, which uses the
+TDS 7.2 framing after the login; bit 1 a 512-byte network buffer; then
+per target, see its source. The second: bit 0 reads the column names, and
+bits 1-7, if not zero, make allocations fail after (n - 1) of them.
 
-The fuzzer is coverage-guided. It starts from `corpus/`, responses recorded
-from a real SQL Server, and uses `tds.dict`, the protocol's token and type
-bytes.
+The row callback reads every field, and converts each with every typed
+accessor (`sql_decimal`, `sql_money`, `sql_datetime`, ...), whatever the
+column's type.
+
+The fuzzer is coverage-guided. It starts from `corpus/` (responses recorded
+from a real SQL Server, and requests for `fuzz_request`) and uses `tds.dict`,
+the protocol's token and type bytes.
 
 ## Running
 
@@ -44,5 +49,7 @@ python3 tests/fuzz/record/record_seeds.py --scrub "$(hostname)" \
 ```
 
 Responses name the server, often after its machine: `--scrub` replaces the
-name. Check the result before committing it. A crash the fuzzer finds and
+name. Check the result before committing it. The `fuzz_request` seeds are
+made, not recorded: `python3 tests/fuzz/record/make_request_seeds.py
+tests/fuzz/corpus`. A crash the fuzzer finds and
 that is fixed goes into `corpus/` too, so the fix stays tested.

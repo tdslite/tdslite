@@ -113,13 +113,14 @@ def main():
 
     os.makedirs(os.path.join(corpus, "fuzz_login"), exist_ok=True)
     os.makedirs(os.path.join(corpus, "fuzz_query"), exist_ok=True)
-    # fuzz_login: option byte 0, the login response, then a query's
+    # Two option bytes (see the targets): plain framing, column names read.
+    # fuzz_login: the login response, then a query's
     first_query = rest[0] if rest else b""
     with open(os.path.join(corpus, "fuzz_login", "login"), "wb") as f:
-        f.write(b"\x00" + login + first_query)
-    # fuzz_query: option byte 0 for a SQL batch, 4 (bits 2-3: 1) for an RPC
+        f.write(b"\x00\x01" + login + first_query)
+    # fuzz_query: a SQL batch (0), or an RPC (4: bits 2-3 are 1)
     for (kind, name), response in zip(requests, rest):
-        option = b"\x04" if kind == "rpc" else b"\x00"
+        option = b"\x04\x01" if kind == "rpc" else b"\x00\x01"
         with open(os.path.join(corpus, "fuzz_query", name), "wb") as f:
             f.write(option + response)
     print(f"{len(rest)} query seeds and 1 login seed in {corpus}")
