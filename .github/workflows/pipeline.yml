@@ -384,6 +384,69 @@ jobs:
             tests/simulation/esp-idf/build/*.elf
             tests/simulation/esp-idf/sdkconfig
           if-no-files-found: ignore
+  ESPHome-Simulation:
+    # The ESPHome component with TLS (extras/esphome/test/qemu-tls.yaml),
+    # on a simulated ESP32 against SQL Server 2025, as in
+    # ESP-IDF-Simulation. Also checks that a server whose certificate isn't
+    # from the configured CA is refused.
+    runs-on: ubuntu-24.04
+    env:
+      QEMU_URL: https://github.com/espressif/qemu/releases/download/esp-develop-9.2.2-20261109/qemu-xtensa-softmmu-esp_develop_9.2.2_20261109-x86_64-linux-gnu.tar.xz
+      SA_PASSWORD: "2022-tds-lite-test!"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Create the test certificates
+        run: |
+          tests/integration/tls/make-test-certs.sh "$RUNNER_TEMP/tls" localhost 10.0.2.2
+          cp "$RUNNER_TEMP/tls/ca.pem" "$RUNNER_TEMP/tls/other-ca.pem" "$RUNNER_TEMP/"
+          sudo chown -R 10001:0 "$RUNNER_TEMP/tls"
+          sudo chmod 600 "$RUNNER_TEMP/tls/mssql.key"
+      - name: Start SQL Server 2025
+        run: |
+          docker run -d --name mssql -p 1433:1433 -e ACCEPT_EULA=Y -e MSSQL_SA_PASSWORD="$SA_PASSWORD" -v "$RUNNER_TEMP/tls:/var/opt/mssql/tls:ro" -v "$RUNNER_TEMP/tls/mssql.conf:/var/opt/mssql/mssql.conf" mcr.microsoft.com/mssql/server:2025-latest
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install ESPHome and QEMU
+        run: |
+          pip install esphome && esphome version
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libsdl2-2.0-0 libslirp0 libpixman-1-0 libgcrypt20 libglib2.0-0
+          mkdir -p "$HOME/qemu"
+          curl -sSfL "$QEMU_URL" | tar xJ -C "$HOME/qemu"
+          echo "$HOME/qemu/qemu/bin" >> "$GITHUB_PATH"
+      - name: Build the test firmware
+        working-directory: extras/esphome
+        run: |
+          esphome -s sa_password "$SA_PASSWORD" -s ca_pem "$(cat "$RUNNER_TEMP/ca.pem")" \
+            compile test/qemu-tls.yaml
+      - name: Wait for SQL Server
+        run: |
+          for i in $(seq 1 120); do
+            if docker exec mssql /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P "$SA_PASSWORD" -Q "SELECT 1" >/dev/null 2>&1; then
+              echo "SQL Server is up after ${i}s"; exit 0
+            fi
+            sleep 1
+          done
+          docker logs mssql 2>&1 | tail -50
+          exit 1
+      - name: Run it on the simulated board
+        working-directory: extras/esphome
+        run: test/run-qemu.sh test/.esphome/build/tlstest
+      - name: With another CA, the server must be refused
+        working-directory: extras/esphome
+        run: |
+          esphome -s sa_password "$SA_PASSWORD" -s ca_pem "$(cat "$RUNNER_TEMP/other-ca.pem")" \
+            compile test/qemu-tls.yaml
+          if SIM_TIMEOUT=120 test/run-qemu.sh test/.esphome/build/tlstest > out.txt 2>&1; then
+            cat out.txt; echo "### Connected with a CA that didn't sign the server's certificate"; exit 1
+          fi
+          cat out.txt
+          grep -q "mbedtls_ssl_handshake returned" out.txt
+          ! grep -q "OK: encrypted" out.txt
+      - name: SQL Server log
+        if: failure()
+        run: docker logs mssql 2>&1 | tail -100
   Device-Toolchain-Build:
     runs-on: ubuntu-latest
     steps:
@@ -492,6 +555,7 @@ jobs:
         run: |
           esphome compile example.yaml
           esphome compile rfid-access.yaml
+          esphome compile test/tls-bundle.yaml
   Arduino-Library-Lint:
     runs-on: ubuntu-latest
     steps:

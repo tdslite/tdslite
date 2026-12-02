@@ -232,24 +232,47 @@ enum class log_level : uint8_t
     debug,
 };
 
-class sql_worker {
+/// Called from the worker thread
+using log_fn = std::function<void(log_level, const std::string &)>;
+
+/// What the component needs of a worker, whichever driver it uses
+class sql_worker_base {
 public:
-    /// Called from the worker thread
-    using log_fn = std::function<void(log_level, const std::string &)>;
-
-    sql_worker(sql_settings settings, log_fn log) :
-        settings_(std::move(settings)), log_(std::move(log)) {}
-
-    sql_worker(const sql_worker &)             = delete;
-    sql_worker & operator=(const sql_worker &) = delete;
-
-    ~sql_worker() {
-        stop();
-    }
+    virtual ~sql_worker_base() = default;
 
     /// Starts the worker thread. On ESP32, set the thread's stack size
     /// first (esp_pthread_set_cfg).
-    void start() {
+    virtual void start()                         = 0;
+    virtual void stop()                          = 0;
+    /// Queues a request; returns at once. Thread-safe.
+    virtual void submit(sql_request request)     = 0;
+    virtual sql_stats stats() const              = 0;
+    virtual bool is_connected() const            = 0;
+    virtual size_t queued() const                = 0;
+    /// Waits until the queue is empty and the last request is done.
+    /// For tests; don't call it from ESPHome's loop.
+    virtual bool wait_idle(uint32_t timeout_ms) = 0;
+};
+
+/// A worker that connects with a tdslite driver: tdsl::socket_driver
+/// (plain TCP), or tdsl::esp_tls_driver (TLS, ESP-IDF only)
+template <typename Driver>
+class basic_sql_worker : public sql_worker_base {
+public:
+    /// Called before each connection attempt, e.g. to set TLS options
+    using network_setup_fn = std::function<void(Driver &)>;
+
+    basic_sql_worker(sql_settings settings, log_fn log, network_setup_fn setup = nullptr) :
+        settings_(std::move(settings)), log_(std::move(log)), setup_(std::move(setup)) {}
+
+    basic_sql_worker(const basic_sql_worker &)             = delete;
+    basic_sql_worker & operator=(const basic_sql_worker &) = delete;
+
+    ~basic_sql_worker() override {
+        stop();
+    }
+
+    void start() override {
         std::lock_guard<std::mutex> lock{mutex_};
         if (thread_.joinable()) {
             return;
@@ -258,7 +281,7 @@ public:
         thread_  = std::thread{[this] { run(); }};
     }
 
-    void stop() {
+    void stop() override {
         {
             std::lock_guard<std::mutex> lock{mutex_};
             running_ = false;
@@ -269,8 +292,7 @@ public:
         }
     }
 
-    /// Queues a request; returns at once. Thread-safe.
-    void submit(sql_request request) {
+    void submit(sql_request request) override {
         for (size_t i = 0; i < request.params.size(); i++) {
             const sql_value & p = request.params [i];
             if (p.type == sql_value::kind::real && not std::isfinite(p.real_value)) {
@@ -307,24 +329,22 @@ public:
         }
     }
 
-    sql_stats stats() const {
+    sql_stats stats() const override {
         std::lock_guard<std::mutex> lock{mutex_};
         return stats_;
     }
 
-    bool is_connected() const {
+    bool is_connected() const override {
         std::lock_guard<std::mutex> lock{mutex_};
         return connected_;
     }
 
-    size_t queued() const {
+    size_t queued() const override {
         std::lock_guard<std::mutex> lock{mutex_};
         return queue_.size();
     }
 
-    /// Waits until the queue is empty and the last request is done.
-    /// For tests; don't call it from ESPHome's loop.
-    bool wait_idle(uint32_t timeout_ms) {
+    bool wait_idle(uint32_t timeout_ms) override {
         std::unique_lock<std::mutex> lock{mutex_};
         return idle_.wait_for(lock, std::chrono::milliseconds{timeout_ms},
                               [this] { return queue_.empty() && not busy_; });
@@ -483,7 +503,7 @@ private:
 
     static void on_row(void * self, const tdsl::tds_colmetadata_token &,
                        const tdsl::tdsl_row & row) noexcept {
-        auto & w = *static_cast<sql_worker *>(self);
+        auto & w = *static_cast<basic_sql_worker *>(self);
         if (w.result_.row_count++ != 0) {
             return; // only the first row is kept
         }
@@ -498,7 +518,7 @@ private:
     }
 
     static void on_server_message(void * self, const tdsl::tds_info_token & token) noexcept {
-        auto & w = *static_cast<sql_worker *>(self);
+        auto & w = *static_cast<basic_sql_worker *>(self);
         if (not token.is_error()) {
             return;
         }
@@ -515,8 +535,11 @@ private:
         driver_.network().set_socket_timeouts(settings_.connect_timeout_ms,
                                               settings_.io_timeout_ms);
         driver_.set_info_callback(&on_server_message, this);
+        if (setup_) {
+            setup_(driver_);
+        }
 
-        tdsl::socket_driver::connection_parameters params;
+        typename Driver::connection_parameters params;
         params.server_name         = view(settings_.host);
         params.port                = settings_.port;
         params.db_name             = view(settings_.database);
@@ -527,7 +550,7 @@ private:
         params.conn_retry_count    = 1;
         params.conn_retry_delay_ms = 0;
         const auto result          = driver_.connect(params);
-        if (not(result == tdsl::socket_driver::e_driver_error_code::success)) {
+        if (not(result == Driver::e_driver_error_code::success)) {
             log(log_level::warning, "Could not connect to " + settings_.host + ":" +
                                         std::to_string(settings_.port) + " (error " +
                                         std::to_string(static_cast<int>(result)) + ")");
@@ -603,7 +626,7 @@ private:
             view(request.query),
             tdsl::span<tdsl::sql_parameter_binding>{bindings.data(),
                                                     static_cast<tdsl::uint32_t>(n)},
-            tdsl::socket_driver::sql_command_rpc_mode::executesql, &on_row, this);
+            Driver::sql_command_rpc_mode::executesql, &on_row, this);
         if (r) {
             // With SET NOCOUNT ON, some errors in a procedure come with a
             // successful result; the info callback has seen them
@@ -723,6 +746,7 @@ private:
 
     sql_settings settings_;
     log_fn log_;
+    network_setup_fn setup_;
 
     mutable std::mutex mutex_;
     std::condition_variable wake_;
@@ -738,7 +762,10 @@ private:
     int server_errors_ = 0;
     sql_result result_;
     tdsl::uint8_t net_buf_ [4096] = {};
-    tdsl::socket_driver driver_{net_buf_};
+    Driver driver_{net_buf_};
 };
+
+/// Plain TCP
+using sql_worker = basic_sql_worker<tdsl::socket_driver>;
 
 } // namespace tdsl_esphome

@@ -1,0 +1,105 @@
+# ____________________________________________________
+# End-to-end test of the sql_server component with TLS,
+# on an emulated ESP32
+#
+# Runs in Espressif's QEMU, with the emulated OpenCores
+# Ethernet MAC, against a SQL Server that accepts TDS 8.0
+# strict connections (SQL Server 2025) with a certificate
+# from the given CA. QEMU's user-mode network reaches the
+# host as 10.0.2.2. Each check logs "OK: <name>" or
+# "FAIL: <name>", then "@@DONE"; all 4 must be OK:
+#
+#   cd extras/esphome
+#   esphome -s sa_password '<password>' -s ca_pem "$(cat ca.pem)" \
+#     -s server_name '<a name in the server certificate>' compile test/qemu-tls.yaml
+#   test/run-qemu.sh test/.esphome/build/tlstest
+#
+# SPDX-License-Identifier:    MIT
+# ____________________________________________________
+
+substitutions:
+  sa_password: "Tutorial-Passw0rd"
+  ca_pem: ""
+  server_name: "localhost"
+
+esphome:
+  name: tlstest
+  on_boot:
+    priority: -100
+    then:
+      # Wait for the network: the emulated Ethernet needs a moment
+      - wait_until:
+          condition:
+            lambda: "return network::is_connected();"
+          timeout: 30s
+      - lambda: 'ESP_LOGI("test", "heap before: %u free", (unsigned) esp_get_free_heap_size());'
+      - sql_server.execute:
+          query: "SELECT encrypt_option, @p0 FROM sys.dm_exec_connections WHERE session_id = @@SPID"
+          parameters: ["over tls"]
+          on_result:
+            - lambda: |-
+                // "TRUE": the server sees an encrypted connection
+                if (result.get_string(0) == "TRUE" && result.get_string(1) == "over tls")
+                  ESP_LOGI("test", "OK: encrypted");
+                else
+                  ESP_LOGE("test", "FAIL: encrypted (%s)", result.get_string(0).c_str());
+          on_error:
+            - lambda: 'ESP_LOGE("test", "FAIL: encrypted (%s)", result.error.c_str());'
+      - sql_server.execute:
+          query: "THROW 50006, 'on purpose', 1"
+          on_result:
+            - logger.log: "FAIL: server error (on_result)"
+          on_error:
+            - lambda: |-
+                if (result.error_code == 50006)
+                  ESP_LOGI("test", "OK: server error");
+                else
+                  ESP_LOGE("test", "FAIL: server error (%s)", result.error.c_str());
+      - delay: 5s
+      - if:
+          condition: sql_server.is_connected
+          then:
+            - logger.log: "OK: connected"
+          else:
+            - logger.log: "FAIL: connected"
+      - lambda: |-
+          if (id(sql_number).state == 42.5f)
+            ESP_LOGI("test", "OK: sensor");
+          else
+            ESP_LOGE("test", "FAIL: sensor (%f)", id(sql_number).state);
+      - lambda: |-
+          ESP_LOGI("test", "heap connected: %u free, lowest %u", (unsigned) esp_get_free_heap_size(),
+                   (unsigned) esp_get_minimum_free_heap_size());
+      - logger.log: "@@DONE"
+
+esp32:
+  board: esp32dev
+
+ethernet:
+  type: OPENETH
+
+logger:
+  level: DEBUG
+
+external_components:
+  - source:
+      type: local
+      path: ../components
+    components: [sql_server]
+
+sql_server:
+  host: 10.0.2.2
+  database: tempdb
+  username: sa
+  password: ${sa_password}
+  tls:
+    ca_certificate: ${ca_pem}
+    # The address isn't in the certificate: check this name instead
+    server_name: ${server_name}
+
+sensor:
+  - platform: sql_server
+    id: sql_number
+    name: "Number"
+    query: "SELECT CAST(42.5 AS FLOAT)"
+    update_interval: 2s

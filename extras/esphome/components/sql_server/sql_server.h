@@ -18,6 +18,9 @@
 #include "esphome/core/component.h"
 
 #include "sql_worker.h"
+#ifdef USE_SQL_SERVER_TLS
+#include <tdslite-net/esp-idf/tdsl_netimpl_esp_tls.hpp>
+#endif
 
 #include <atomic>
 #include <functional>
@@ -87,6 +90,20 @@ public:
     void set_max_text_size(size_t v) {
         settings_.max_text_size = v;
     }
+    /// TLS (TDS 8.0 strict mode): trust these CA certificates (PEM)
+    void set_tls_ca_certificate(const std::string & v) {
+        tls_ = true;
+        tls_ca_pem_ = v;
+    }
+    /// TLS: trust the public CAs of ESP-IDF's certificate bundle
+    void set_tls_use_certificate_bundle(bool v) {
+        tls_ = true;
+        tls_use_bundle_ = v;
+    }
+    /// TLS: the name to check the server's certificate against
+    void set_tls_server_name(const std::string & v) {
+        tls_server_name_ = v;
+    }
 
     void setup() override;
     void loop() override;
@@ -109,7 +126,11 @@ protected:
     void complete(result_callback done, SQLResult && result);
 
     tdsl_esphome::sql_settings settings_;
-    std::unique_ptr<tdsl_esphome::sql_worker> worker_;
+    std::unique_ptr<tdsl_esphome::sql_worker_base> worker_;
+    bool tls_{false};
+    bool tls_use_bundle_{false};
+    std::string tls_ca_pem_;
+    std::string tls_server_name_;
 
     struct completion {
         result_callback done;

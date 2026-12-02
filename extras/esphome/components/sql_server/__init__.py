@@ -43,6 +43,10 @@ SQLResult = sql_server_ns.class_("SQLResult")
 CONF_SQL_SERVER_ID = "sql_server_id"
 CONF_COLUMN = "column"
 CONF_MAX_TEXT_SIZE = "max_text_size"
+CONF_TLS = "tls"
+CONF_CA_CERTIFICATE = "ca_certificate"
+CONF_USE_CERTIFICATE_BUNDLE = "use_certificate_bundle"
+CONF_SERVER_NAME = "server_name"
 CONF_ON_RESULT = "on_result"
 CONF_ON_ERROR = "on_error"
 
@@ -83,6 +87,39 @@ def _validate_tdslite(config):
     return config
 
 
+def _validate_pem(value):
+    value = cv.string_strict(value)
+    if "-----BEGIN CERTIFICATE-----" not in value:
+        raise cv.Invalid("Expected PEM text: -----BEGIN CERTIFICATE----- ...")
+    return value
+
+
+# TDS 8.0 strict mode, with esp-tls. The server's certificate is always
+# verified: against ca_certificate, or ESP-IDF's certificate bundle.
+TLS_SCHEMA = cv.All(
+    cv.Schema(
+        {
+            cv.Exclusive(CONF_CA_CERTIFICATE, "trust"): _validate_pem,
+            cv.Exclusive(CONF_USE_CERTIFICATE_BUNDLE, "trust"): cv.boolean,
+            cv.Optional(CONF_SERVER_NAME): cv.string_strict,
+        }
+    ),
+    cv.has_exactly_one_key(CONF_CA_CERTIFICATE, CONF_USE_CERTIFICATE_BUNDLE),
+)
+
+
+def _validate_tls_platform(config):
+    if CONF_TLS in config and not CORE.is_esp32:
+        raise cv.Invalid("tls is only available on ESP32", [CONF_TLS])
+    tls = config.get(CONF_TLS, {})
+    if tls.get(CONF_USE_CERTIFICATE_BUNDLE) is False:
+        raise cv.Invalid(
+            "Set ca_certificate, or use_certificate_bundle: true",
+            [CONF_TLS, CONF_USE_CERTIFICATE_BUNDLE],
+        )
+    return config
+
+
 CONFIG_SCHEMA = cv.All(
     cv.Schema(
         {
@@ -95,10 +132,12 @@ CONFIG_SCHEMA = cv.All(
             cv.Optional(CONF_APP_NAME, default="esphome"): cv.string,
             cv.Optional(CONF_QUEUE_SIZE, default=16): cv.int_range(min=1, max=256),
             cv.Optional(CONF_MAX_TEXT_SIZE, default=255): cv.int_range(min=1, max=4000),
+            cv.Optional(CONF_TLS): TLS_SCHEMA,
         }
     ).extend(cv.COMPONENT_SCHEMA),
     cv.only_on([PLATFORM_ESP32, PLATFORM_HOST]),
     _validate_tdslite,
+    _validate_tls_platform,
 )
 
 
@@ -125,6 +164,18 @@ async def to_code(config):
     cg.add(var.set_app_name(config[CONF_APP_NAME]))
     cg.add(var.set_queue_size(config[CONF_QUEUE_SIZE]))
     cg.add(var.set_max_text_size(config[CONF_MAX_TEXT_SIZE]))
+
+    if tls := config.get(CONF_TLS):
+        from esphome.components import esp32
+
+        cg.add_define("USE_SQL_SERVER_TLS")
+        if CONF_CA_CERTIFICATE in tls:
+            cg.add(var.set_tls_ca_certificate(tls[CONF_CA_CERTIFICATE]))
+        else:
+            esp32.require_certificate_bundle()
+            cg.add(var.set_tls_use_certificate_bundle(True))
+        if CONF_SERVER_NAME in tls:
+            cg.add(var.set_tls_server_name(tls[CONF_SERVER_NAME]))
 
 
 def _parameter(value):
