@@ -1,0 +1,155 @@
+# Builds the documentation site (MkDocs Material + Doxygen) and
+# publishes it to GitHub Pages with mike, which keeps one copy of
+# the site per version on the gh-pages branch.
+#
+#  - Pull requests: build only. Broken links, missing snippet files
+#    and code samples that don't compile fail the check. The desktop
+#    tutorial also runs against a real SQL Server.
+#  - Pushes to main: publish as version "latest" (the default).
+#  - Releases: release-publish.yml calls this workflow with the
+#    released version, which publishes a snapshot of it. (The
+#    release tag is pushed with GITHUB_TOKEN, which doesn't trigger
+#    workflows, hence the call.)
+#
+# One-time setup: Settings -> Pages -> Build and deployment ->
+# Source: "Deploy from a branch", branch gh-pages, folder / (root).
+# The gh-pages branch appears after the first push to main.
+name: Docs
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      version:
+        description: "Released version to publish, e.g. 0.10.0"
+        required: true
+        type: string
+      ref:
+        description: "Commit to build the docs from"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    services:
+      # For running the desktop tutorial, with the tutorial's password
+      mssql:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env:
+          ACCEPT_EULA: "Y"
+          MSSQL_SA_PASSWORD: "Tutorial-Passw0rd"
+        ports:
+          - 1433:1433
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+
+      - name: Compile and run the desktop tutorial
+        run: |
+          c++ -std=c++11 -Wall -Wextra -Werror -I src \
+            docs/tutorials/code/desktop/first_query.cpp -o build-first_query
+          # SQL Server takes a while to accept logins after the container starts
+          for i in $(seq 1 30); do
+            if ./build-first_query > out.txt; then break; fi
+            sleep 2
+          done
+          cat out.txt
+          grep -qx "3: cherry" out.txt
+          grep -qx "3 row(s)" out.txt
+
+      - name: Compile the custom backend guide
+        run: |
+          c++ -std=c++11 -Wall -Wextra -Werror -I src -c \
+            docs/how-to/code/custom_backend.cpp -o /dev/null
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: docs/requirements.txt
+
+      - name: Install the tools
+        run: |
+          pip install -r docs/requirements.txt
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends doxygen
+          git clone --depth 1 --branch v2.5.0 \
+            https://github.com/jothepro/doxygen-awesome-css.git build/doxygen-awesome-css
+
+      - name: Generate the C++ API reference
+        env:
+          TDSL_DOCS_VERSION: ${{ inputs.version || 'latest' }}
+        run: |
+          doxygen docs/Doxyfile 2> doxygen-warnings.txt
+          if [ -s doxygen-warnings.txt ]; then
+            echo "::warning::Doxygen reported warnings"
+            cat doxygen-warnings.txt
+          fi
+          test -f docs/reference/api/index.html
+
+      - name: Build the site
+        run: mkdocs build --strict
+
+      - name: Upload the API reference
+        # The deploy job needs it: mike rebuilds the site from docs/
+        if: inputs.version || (github.event_name != 'pull_request' && github.ref == 'refs/heads/main')
+        uses: actions/upload-artifact@v4
+        with:
+          name: api-reference
+          path: docs/reference/api
+          retention-days: 1
+
+  deploy:
+    # A release (called from release-publish.yml, whose event is the
+    # merged pull request), or main. When called, github.* describes
+    # the caller's run, hence the check on inputs.version first.
+    if: inputs.version || (github.event_name != 'pull_request' && github.ref == 'refs/heads/main')
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    concurrency:
+      # mike commits to gh-pages; one deploy at a time
+      group: docs-deploy
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+          fetch-depth: 0
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: api-reference
+          path: docs/reference/api
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: docs/requirements.txt
+
+      - run: pip install -r docs/requirements.txt
+
+      - name: Publish with mike
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch origin gh-pages --depth=1 || true
+          if [ -n "$VERSION" ]; then
+            mike deploy --push "$VERSION"
+          else
+            mike deploy --push latest
+            mike set-default --push latest
+          fi

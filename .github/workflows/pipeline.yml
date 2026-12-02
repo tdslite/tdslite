@@ -450,6 +450,13 @@ jobs:
         # Builds the Arduino backend with the boards' real TLS clients
         # (WiFiClientSecure of the ESP32 and the ESP8266 cores)
         run: pio ci --project-option="lib_ignore=WiFiNINA" --board nodemcu-32s --board nodemcuv2 examples/boards/esp_wifi_tls/esp_wifi_tls.ino
+      # The tutorials' programs (docs/tutorials/), built against this
+      # checkout of the library. The ESP-IDF tutorial uses
+      # examples/esp-idf/query, and docs.yml builds the desktop one.
+      - name: docs-tutorial-arduino
+        run: pio ci --project-option="lib_ignore=WiFiNINA" --board uno --board megaatmega2560 docs/tutorials/code/arduino/first-query/first-query.ino
+      - name: docs-tutorial-platformio
+        run: pio ci --project-option="lib_ignore=WiFiNINA" --board esp32dev docs/tutorials/code/platformio/src/main.cpp
   Arduino-Library-Lint:
     runs-on: ubuntu-latest
     steps:

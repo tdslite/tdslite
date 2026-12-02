@@ -574,3 +574,7 @@ MigrationBackup/
 **/esp-idf/**/sdkconfig
 **/esp-idf/**/sdkconfig.old
 **/esp-idf/**/dependencies.lock
+
+# Documentation site (mkdocs build, Doxygen output)
+/site/
+/docs/reference/api/

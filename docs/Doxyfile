@@ -1,0 +1,119 @@
+# _______________________________________________________
+# Doxygen configuration for tdslite's C++ API reference
+#
+# Run from the repository root:
+#   doxygen docs/Doxyfile
+#
+# The output goes to docs/reference/api/ (not tracked by git),
+# which MkDocs then copies into the site as static files. The
+# theme (doxygen-awesome-css) is expected in
+# build/doxygen-awesome-css/; .github/workflows/docs.yml fetches
+# it.
+#
+# Only the user-facing headers are listed in INPUT: the driver,
+# the result/row/field types, parameters, and the network
+# backends. The protocol internals are left out.
+#
+# SPDX-License-Identifier:    MIT
+# _______________________________________________________
+
+PROJECT_NAME           = "tdslite"
+PROJECT_BRIEF          = "C++ API reference"
+PROJECT_NUMBER         = $(TDSL_DOCS_VERSION)
+OUTPUT_DIRECTORY       = docs/reference/api
+CREATE_SUBDIRS         = NO
+HTML_OUTPUT            = .
+GENERATE_HTML          = YES
+GENERATE_LATEX         = NO
+GENERATE_TREEVIEW      = YES
+DISABLE_INDEX          = NO
+FULL_SIDEBAR           = NO
+# doxygen-awesome-css follows the system's light/dark preference
+HTML_COLORSTYLE        = LIGHT
+HTML_EXTRA_STYLESHEET  = build/doxygen-awesome-css/doxygen-awesome.css \
+                         build/doxygen-awesome-css/doxygen-awesome-sidebar-only.css
+SEARCHENGINE           = YES
+
+# Sources
+INPUT                  = docs/doxygen/mainpage.md \
+                         src/tdslite.h \
+                         src/tdslite/tdslite.hpp \
+                         src/tdslite/detail/tdsl_driver.hpp \
+                         src/tdslite/detail/tdsl_command_context.hpp \
+                         src/tdslite/detail/tdsl_login_context.hpp \
+                         src/tdslite/detail/tdsl_row.hpp \
+                         src/tdslite/detail/tdsl_field.hpp \
+                         src/tdslite/detail/tdsl_sql_parameter.hpp \
+                         src/tdslite/detail/tdsl_tds_procedure_id.hpp \
+                         src/tdslite/detail/tdsl_allocator.hpp \
+                         src/tdslite/detail/tdsl_tds_column_info.hpp \
+                         src/tdslite/detail/token/tds_info_token.hpp \
+                         src/tdslite/detail/token/tds_colmetadata_token.hpp \
+                         src/tdslite/detail/token/tds_done_token.hpp \
+                         src/tdslite/detail/sqltypes/sql_money.hpp \
+                         src/tdslite/util/tdsl_string_view.hpp \
+                         src/tdslite/util/tdsl_u16le_view.hpp \
+                         src/tdslite/util/tdsl_span.hpp \
+                         src/tdslite/util/tdsl_expected.hpp \
+                         src/tdslite-net/base/network_io_base.hpp \
+                         src/tdslite-net/base/network_io_contract.hpp \
+                         src/tdslite-net/arduino/tdsl_netimpl_arduino.hpp \
+                         src/tdslite-net/socket/tdsl_netimpl_socket.hpp \
+                         src/tdslite-net/esp-idf/tdsl_netimpl_esp_tls.hpp \
+                         src/tdslite-net/asio/include/tdslite-net/asio/tdsl_netimpl_asio.hpp \
+                         src/tdslite-net/asio/include/tdslite-net/asio/tdsl_netimpl_asio_tls.hpp
+USE_MDFILE_AS_MAINPAGE = docs/doxygen/mainpage.md
+FILE_PATTERNS          = *.hpp *.h *.md
+EXTENSION_MAPPING      = h=C++
+STRIP_FROM_PATH        = src
+STRIP_FROM_INC_PATH    = src \
+                         src/tdslite-net/asio/include
+FULL_PATH_NAMES        = YES
+SHOW_INCLUDE_FILES     = YES
+
+# What to document
+EXTRACT_ALL            = YES
+EXTRACT_PRIVATE        = NO
+EXTRACT_STATIC         = NO
+EXTRACT_LOCAL_CLASSES  = NO
+EXTRACT_ANON_NSPACES   = NO
+HIDE_UNDOC_CLASSES     = NO
+HIDE_FRIEND_COMPOUNDS  = YES
+INLINE_INHERITED_MEMB  = YES
+SORT_MEMBER_DOCS       = NO
+JAVADOC_AUTOBRIEF      = YES
+MARKDOWN_SUPPORT       = YES
+SOURCE_BROWSER         = NO
+VERBATIM_HEADERS       = NO
+REFERENCED_BY_RELATION = NO
+REFERENCES_RELATION    = NO
+HAVE_DOT               = NO
+CLASS_GRAPH            = NO
+COLLABORATION_GRAPH    = NO
+INCLUDE_GRAPH          = NO
+INCLUDED_BY_GRAPH      = NO
+
+# The library's attribute macros are noise in signatures
+ENABLE_PREPROCESSING   = YES
+MACRO_EXPANSION        = YES
+EXPAND_ONLY_PREDEF     = YES
+PREDEFINED             = TDSL_NODISCARD= \
+                         TDSL_NORETURN= \
+                         TDSL_SYMBOL_VISIBLE= \
+                         TDSL_SYMBOL_HIDDEN= \
+                         TDSL_SYMBOL_VISIBILITY(x)= \
+                         TDSL_PACKED= \
+                         TDSL_PACKED_ALIGNED(x)= \
+                         TDSL_ALIGNED(x)= \
+                         TDSL_MAYBE_UNUSED= \
+                         TDSL_CXX14_CONSTEXPR=constexpr \
+                         CONFIG_MBEDTLS_SSL_OUT_CONTENT_LEN=4096
+
+# Warnings: undocumented members are expected until the public
+# headers are fully commented, so only real problems are reported.
+QUIET                  = YES
+WARNINGS               = YES
+WARN_IF_UNDOCUMENTED   = NO
+WARN_IF_DOC_ERROR      = YES
+WARN_NO_PARAMDOC       = NO
+WARN_AS_ERROR          = NO
