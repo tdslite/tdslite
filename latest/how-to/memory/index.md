@@ -53,10 +53,10 @@ Column names aren't stored unless you turn them on with `driver.option_set_read_
 
 The Arduino IDE prints RAM use when it compiles ("Global variables use ... bytes"). That includes the network buffer, but not the heap allocations made while a query runs. For those, print the free memory at runtime, e.g. with the [MemoryFree](https://github.com/McNeight/MemoryFree) library, while a query is running (inside the row callback).
 
-For reference, the [tested numbers on an Uno](https://tdslite.github.io/tdslite/latest/latest/reference/limits/#memory-on-an-arduino-uno).
+For reference, the [tested numbers on an Uno](https://tdslite.github.io/tdslite/latest/reference/limits/#memory-on-an-arduino-uno).
 
 ## Related
 
-- [Memory model](https://tdslite.github.io/tdslite/latest/latest/explanation/memory-model/index.md): where tdslite keeps what, and why.
-- [Use your own memory allocator](https://tdslite.github.io/tdslite/latest/latest/how-to/custom-allocator/index.md)
-- [Limits](https://tdslite.github.io/tdslite/latest/latest/reference/limits/index.md)
+- [Memory model](https://tdslite.github.io/tdslite/latest/explanation/memory-model/index.md): where tdslite keeps what, and why.
+- [Use your own memory allocator](https://tdslite.github.io/tdslite/latest/how-to/custom-allocator/index.md)
+- [Limits](https://tdslite.github.io/tdslite/latest/reference/limits/index.md)

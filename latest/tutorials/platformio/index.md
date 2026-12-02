@@ -7,7 +7,7 @@ In this tutorial you'll build a PlatformIO project for an ESP32 that joins your 
 - An ESP32 development board (any ESP32 DevKit will do) and a USB cable
 - [PlatformIO](https://platformio.org/install): the VS Code extension, or PlatformIO Core on the command line
 - A 2.4 GHz Wi-Fi network that your computer is on too
-- A SQL Server: see [Before you start](https://tdslite.github.io/tdslite/latest/latest/tutorials/#before-you-start-a-sql-server-to-talk-to)
+- A SQL Server: see [Before you start](https://tdslite.github.io/tdslite/latest/tutorials/#before-you-start-a-sql-server-to-talk-to)
 
 ## 1. Create the project
 
@@ -267,6 +267,6 @@ void loop() {
 
 ## Next steps
 
-- [Run parameterized queries](https://tdslite.github.io/tdslite/latest/latest/how-to/parameterized-queries/index.md) to put sensor readings into a table safely.
-- [Connect with TLS](https://tdslite.github.io/tdslite/latest/latest/how-to/tls/index.md) to encrypt the connection with `WiFiClientSecure`.
-- [Handle errors and server messages](https://tdslite.github.io/tdslite/latest/latest/how-to/handle-errors/index.md) for all the ways a query can fail.
+- [Run parameterized queries](https://tdslite.github.io/tdslite/latest/how-to/parameterized-queries/index.md) to put sensor readings into a table safely.
+- [Connect with TLS](https://tdslite.github.io/tdslite/latest/how-to/tls/index.md) to encrypt the connection with `WiFiClientSecure`.
+- [Handle errors and server messages](https://tdslite.github.io/tdslite/latest/how-to/handle-errors/index.md) for all the ways a query can fail.

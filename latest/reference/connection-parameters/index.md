@@ -24,13 +24,13 @@
 | `conn_retry_count`    | `uint32_t` | `10`        | Connection attempts before `connect` gives up, at most 65535          |
 | `conn_retry_delay_ms` | `uint32_t` | `3000`      | Milliseconds between connection attempts, at most 65535               |
 
-`connect` checks the parameters before connecting, and returns an [error code](https://tdslite.github.io/tdslite/latest/latest/reference/errors/#connect) when one is out of range.
+`connect` checks the parameters before connecting, and returns an [error code](https://tdslite.github.io/tdslite/latest/reference/errors/#connect) when one is out of range.
 
-The login struct has more fields (`client_program_version`, `client_pid`, option flags, ...) that map directly to the TDS login packet. Leave them at their defaults unless you know the protocol; see the [C++ API](https://tdslite.github.io/tdslite/latest/latest/reference/api/index.md).
+The login struct has more fields (`client_program_version`, `client_pid`, option flags, ...) that map directly to the TDS login packet. Leave them at their defaults unless you know the protocol; see the [C++ API](https://tdslite.github.io/tdslite/latest/reference/api/index.md).
 
 ## Packet size
 
 The packet size is the size of the TDS packets that client and server exchange. The server may grant a different size than the one asked for. The login itself is sent in packets of at most 4096 bytes.
 
 - On small boards, use 512 with a network buffer somewhat larger than that.
-- On TLS connections, the packet size must not exceed what one TLS record can hold; see [Connect with TLS](https://tdslite.github.io/tdslite/latest/latest/how-to/tls/index.md).
+- On TLS connections, the packet size must not exceed what one TLS record can hold; see [Connect with TLS](https://tdslite.github.io/tdslite/latest/how-to/tls/index.md).

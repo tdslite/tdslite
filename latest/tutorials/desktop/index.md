@@ -5,7 +5,7 @@ In this tutorial you'll write a small command line program that logs in to SQL S
 **You need:**
 
 - Linux or macOS, with `git` and a C++11 compiler (`g++` or `clang++`)
-- A SQL Server: see [Before you start](https://tdslite.github.io/tdslite/latest/latest/tutorials/#before-you-start-a-sql-server-to-talk-to). Running it in Docker on the same computer is the easiest.
+- A SQL Server: see [Before you start](https://tdslite.github.io/tdslite/latest/tutorials/#before-you-start-a-sql-server-to-talk-to). Running it in Docker on the same computer is the easiest.
 
 > **Note: Windows**
 >
@@ -200,7 +200,7 @@ int main() {
 
 ## Next steps
 
-- [Run parameterized queries](https://tdslite.github.io/tdslite/latest/latest/how-to/parameterized-queries/index.md).
-- [Connect with TLS](https://tdslite.github.io/tdslite/latest/latest/how-to/tls/index.md) using the Boost.ASIO backend.
-- [Handle errors and server messages](https://tdslite.github.io/tdslite/latest/latest/how-to/handle-errors/index.md).
-- [Results and error codes](https://tdslite.github.io/tdslite/latest/latest/reference/errors/index.md) lists every value `connect` and the queries can return.
+- [Run parameterized queries](https://tdslite.github.io/tdslite/latest/how-to/parameterized-queries/index.md).
+- [Connect with TLS](https://tdslite.github.io/tdslite/latest/how-to/tls/index.md) using the Boost.ASIO backend.
+- [Handle errors and server messages](https://tdslite.github.io/tdslite/latest/how-to/handle-errors/index.md).
+- [Results and error codes](https://tdslite.github.io/tdslite/latest/reference/errors/index.md) lists every value `connect` and the queries can return.

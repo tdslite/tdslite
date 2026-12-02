@@ -26,7 +26,7 @@ When the arguments are part of your code, put the whole `EXEC` in a query:
 
 ## Pass values from your program
 
-For values that come from your program (sensor readings, user input), use parameters: `@p0`, `@p1`, ... in the order of the bindings, passed on to the procedure's parameters by name. Don't paste the values into the SQL text; see [Run parameterized queries](https://tdslite.github.io/tdslite/latest/latest/how-to/parameterized-queries/index.md) for why.
+For values that come from your program (sensor readings, user input), use parameters: `@p0`, `@p1`, ... in the order of the bindings, passed on to the procedure's parameters by name. Don't paste the values into the SQL text; see [Run parameterized queries](https://tdslite.github.io/tdslite/latest/how-to/parameterized-queries/index.md) for why.
 
 ```c++
     // Values from the program: parameters, passed on to the procedure
@@ -136,7 +136,7 @@ The procedure can still insert into its table: when a procedure and the tables i
 
 ## Related
 
-- [Run parameterized queries](https://tdslite.github.io/tdslite/latest/latest/how-to/parameterized-queries/index.md): parameter types and binding
-- [Read column values](https://tdslite.github.io/tdslite/latest/latest/how-to/read-columns/index.md)
-- [Handle errors and server messages](https://tdslite.github.io/tdslite/latest/latest/how-to/handle-errors/index.md)
-- [Log sensor readings](https://tdslite.github.io/tdslite/latest/latest/how-to/log-sensor-data/index.md)
+- [Run parameterized queries](https://tdslite.github.io/tdslite/latest/how-to/parameterized-queries/index.md): parameter types and binding
+- [Read column values](https://tdslite.github.io/tdslite/latest/how-to/read-columns/index.md)
+- [Handle errors and server messages](https://tdslite.github.io/tdslite/latest/how-to/handle-errors/index.md)
+- [Log sensor readings](https://tdslite.github.io/tdslite/latest/how-to/log-sensor-data/index.md)

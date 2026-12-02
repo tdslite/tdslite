@@ -6,7 +6,7 @@ In this tutorial you'll program an Arduino Uno to log in to SQL Server, create a
 
 - An Arduino Uno, Mega or Nano, with a W5100 or W5500 Ethernet shield, plugged into the same network as your computer
 - The [Arduino IDE](https://www.arduino.cc/en/software) 2.x
-- A SQL Server: see [Before you start](https://tdslite.github.io/tdslite/latest/latest/tutorials/#before-you-start-a-sql-server-to-talk-to)
+- A SQL Server: see [Before you start](https://tdslite.github.io/tdslite/latest/tutorials/#before-you-start-a-sql-server-to-talk-to)
 
 ## 1. Install tdslite
 
@@ -141,7 +141,7 @@ Connected
 
 and the last four lines again every ten seconds.
 
-If you see `Could not connect to SQL Server` instead, check the server's IP address and that your computer's firewall lets port 1433 in. [Troubleshoot](https://tdslite.github.io/tdslite/latest/latest/how-to/troubleshooting/index.md) has more.
+If you see `Could not connect to SQL Server` instead, check the server's IP address and that your computer's firewall lets port 1433 in. [Troubleshoot](https://tdslite.github.io/tdslite/latest/how-to/troubleshooting/index.md) has more.
 
 ## What you've done
 
@@ -219,6 +219,6 @@ void loop() {
 
 ## Next steps
 
-- [Run parameterized queries](https://tdslite.github.io/tdslite/latest/latest/how-to/parameterized-queries/index.md) to put values in a query safely.
-- [Handle errors and server messages](https://tdslite.github.io/tdslite/latest/latest/how-to/handle-errors/index.md) to find out why a query failed.
-- [Fit tdslite into a small RAM budget](https://tdslite.github.io/tdslite/latest/latest/how-to/memory/index.md) to choose the buffer size for your own queries.
+- [Run parameterized queries](https://tdslite.github.io/tdslite/latest/how-to/parameterized-queries/index.md) to put values in a query safely.
+- [Handle errors and server messages](https://tdslite.github.io/tdslite/latest/how-to/handle-errors/index.md) to find out why a query failed.
+- [Fit tdslite into a small RAM budget](https://tdslite.github.io/tdslite/latest/how-to/memory/index.md) to choose the buffer size for your own queries.

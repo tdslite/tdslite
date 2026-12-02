@@ -1,6 +1,6 @@
 # Write a network backend
 
-tdslite doesn't open network connections itself. It talks through a *backend*, and you can plug in your own when none of the [built-in ones](https://tdslite.github.io/tdslite/latest/latest/reference/network-backends/index.md) fits your network stack.
+tdslite doesn't open network connections itself. It talks through a *backend*, and you can plug in your own when none of the [built-in ones](https://tdslite.github.io/tdslite/latest/reference/network-backends/index.md) fits your network stack.
 
 There are two ways, depending on what your stack looks like.
 
@@ -177,5 +177,5 @@ The [BSD sockets backend](https://github.com/tdslite/tdslite/blob/main/src/tdsli
 
 ## Related
 
-- [The network abstraction](https://tdslite.github.io/tdslite/latest/latest/explanation/network-abstraction/index.md): why tdslite is split this way.
-- [Network backends](https://tdslite.github.io/tdslite/latest/latest/reference/network-backends/index.md)
+- [The network abstraction](https://tdslite.github.io/tdslite/latest/explanation/network-abstraction/index.md): why tdslite is split this way.
+- [Network backends](https://tdslite.github.io/tdslite/latest/reference/network-backends/index.md)

@@ -6,7 +6,7 @@ SQL Server speaks TDS, the *Tabular Data Stream* protocol, described in Microsof
 
 A client tells SQL Server which TDS version it speaks when it logs in, and the server shapes its answers to fit. tdslite logs in as TDS 7.1, the version of SQL Server 2000.
 
-That's a deliberate trade. TDS 7.1 covers the classic data types, and its messages are simple to parse, which keeps the library small. For the types that came later, SQL Server does the work: it converts them into types a 7.1 client understands before sending them. A `datetime2` arrives as a string, a `varchar(max)` as `text`. The [data types reference](https://tdslite.github.io/tdslite/latest/latest/reference/data-types/#types-sql-server-converts) lists the conversions.
+That's a deliberate trade. TDS 7.1 covers the classic data types, and its messages are simple to parse, which keeps the library small. For the types that came later, SQL Server does the work: it converts them into types a 7.1 client understands before sending them. A `datetime2` arrives as a string, a `varchar(max)` as `text`. The [data types reference](https://tdslite.github.io/tdslite/latest/reference/data-types/#types-sql-server-converts) lists the conversions.
 
 What a 7.1 client can't have is the newer protocol features. One of them shows up with encryption; see [transactions over TLS](#transactions-over-tls) below.
 
@@ -32,7 +32,7 @@ Inside the encrypted channel, tdslite still logs in as TDS 7.1.
 
 ## One packet per record
 
-Under strict mode, SQL Server expects each TDS packet to arrive in a single TLS record, and drops the connection when one is split. That's why the packet size and the TLS client's record size have to agree, and why tdslite's TLS support refuses a packet larger than a record instead of sending it in pieces. See [Connect with TLS](https://tdslite.github.io/tdslite/latest/latest/how-to/tls/index.md).
+Under strict mode, SQL Server expects each TDS packet to arrive in a single TLS record, and drops the connection when one is split. That's why the packet size and the TLS client's record size have to agree, and why tdslite's TLS support refuses a packet larger than a record instead of sending it in pieces. See [Connect with TLS](https://tdslite.github.io/tdslite/latest/how-to/tls/index.md).
 
 ## Transactions over TLS
 

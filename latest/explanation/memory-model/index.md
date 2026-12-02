@@ -13,7 +13,7 @@ tdsl::arduino_driver<EthernetClient> driver{net_buf};
 
 tdslite uses it both ways: it builds outgoing packets in it, and receives responses into it. It never reallocates it. This makes the biggest piece of tdslite's memory use visible and fixed at compile time: the IDE's "global variables use ... bytes" includes it, and nothing grows behind your back.
 
-The cost of a fixed buffer is that two things have to fit into it: the longest query you send, and the largest row you receive. The [how-to guide](https://tdslite.github.io/tdslite/latest/latest/how-to/memory/index.md) shows how to size it.
+The cost of a fixed buffer is that two things have to fit into it: the longest query you send, and the largest row you receive. The [how-to guide](https://tdslite.github.io/tdslite/latest/how-to/memory/index.md) shows how to size it.
 
 ## Rows stream through
 
@@ -35,7 +35,7 @@ While a query runs, tdslite allocates a few small descriptors from the heap:
 
 Between queries, tdslite holds no heap memory of its own.
 
-By default this uses `malloc` and `free`. You can [supply your own functions](https://tdslite.github.io/tdslite/latest/latest/how-to/custom-allocator/index.md), e.g. to serve them from a static pool on a system without a heap, or to trace them. If an allocation fails, the query fails with `response_error`, and the connection remains usable.
+By default this uses `malloc` and `free`. You can [supply your own functions](https://tdslite.github.io/tdslite/latest/how-to/custom-allocator/index.md), e.g. to serve them from a static pool on a system without a heap, or to trace them. If an allocation fails, the query fails with `response_error`, and the connection remains usable.
 
 ## Strings in flash
 
@@ -43,5 +43,5 @@ On AVR boards (Uno, Mega, Nano), string literals are copied into RAM at startup,
 
 ## Related
 
-- [Fit tdslite into a small RAM budget](https://tdslite.github.io/tdslite/latest/latest/how-to/memory/index.md)
-- [Limits](https://tdslite.github.io/tdslite/latest/latest/reference/limits/index.md)
+- [Fit tdslite into a small RAM budget](https://tdslite.github.io/tdslite/latest/how-to/memory/index.md)
+- [Limits](https://tdslite.github.io/tdslite/latest/reference/limits/index.md)

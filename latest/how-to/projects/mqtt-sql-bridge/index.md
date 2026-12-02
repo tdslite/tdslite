@@ -363,10 +363,10 @@ void loop() {
 
 - **Store only what you need:** subscribe to specific topics, or filter in `on_mqtt_message`, rather than storing everything.
 - **Parse on the device:** if your devices send plain numbers, add columns for them and a procedure that takes numbers, instead of storing text.
-- **Encrypt:** for a broker or a SQL Server outside your network, use TLS on both connections; see [Connect with TLS](https://tdslite.github.io/tdslite/latest/latest/how-to/tls/index.md).
+- **Encrypt:** for a broker or a SQL Server outside your network, use TLS on both connections; see [Connect with TLS](https://tdslite.github.io/tdslite/latest/how-to/tls/index.md).
 
 ## Related
 
-- [Log sensor readings](https://tdslite.github.io/tdslite/latest/latest/how-to/log-sensor-data/index.md): the same reconnect logic, without MQTT
-- [Call a stored procedure](https://tdslite.github.io/tdslite/latest/latest/how-to/stored-procedures/index.md)
-- [Direct connections and gateways](https://tdslite.github.io/tdslite/latest/latest/explanation/direct-vs-gateway/index.md)
+- [Log sensor readings](https://tdslite.github.io/tdslite/latest/how-to/log-sensor-data/index.md): the same reconnect logic, without MQTT
+- [Call a stored procedure](https://tdslite.github.io/tdslite/latest/how-to/stored-procedures/index.md)
+- [Direct connections and gateways](https://tdslite.github.io/tdslite/latest/explanation/direct-vs-gateway/index.md)

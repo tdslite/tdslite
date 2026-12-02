@@ -55,11 +55,11 @@ if (not result) {
 }
 ```
 
-For `execute_rpc`, check `result.error()` instead; see [Run parameterized queries](https://tdslite.github.io/tdslite/latest/latest/how-to/parameterized-queries/#check-the-result).
+For `execute_rpc`, check `result.error()` instead; see [Run parameterized queries](https://tdslite.github.io/tdslite/latest/how-to/parameterized-queries/#check-the-result).
 
 > **Warning: Errors inside stored procedures**
 >
-> In a stored procedure with `SET NOCOUNT ON`, an error that doesn't end the procedure (e.g. `RAISERROR`, or a failed `INSERT`) reaches the info callback, but the result reports success. Count the errors in the info callback to catch them; see [Call a stored procedure](https://tdslite.github.io/tdslite/latest/latest/how-to/stored-procedures/#detect-errors-inside-the-procedure).
+> In a stored procedure with `SET NOCOUNT ON`, an error that doesn't end the procedure (e.g. `RAISERROR`, or a failed `INSERT`) reaches the info callback, but the result reports success. Count the errors in the info callback to catch them; see [Call a stored procedure](https://tdslite.github.io/tdslite/latest/how-to/stored-procedures/#detect-errors-inside-the-procedure).
 
 ## Recover
 
@@ -90,6 +90,6 @@ void loop() {
 
 ## Related
 
-- [Results and error codes](https://tdslite.github.io/tdslite/latest/latest/reference/errors/index.md): every value these calls return.
-- [Troubleshoot](https://tdslite.github.io/tdslite/latest/latest/how-to/troubleshooting/index.md): what common errors mean.
+- [Results and error codes](https://tdslite.github.io/tdslite/latest/reference/errors/index.md): every value these calls return.
+- [Troubleshoot](https://tdslite.github.io/tdslite/latest/how-to/troubleshooting/index.md): what common errors mean.
 - Example sketch: [04 - Read info/error messages](https://github.com/tdslite/tdslite/tree/main/examples/arduino/04-info-callback)

@@ -1,6 +1,6 @@
 # Log sensor readings to SQL Server
 
-Send a reading to SQL Server every few seconds: the table, a login that may only insert, the insert itself, and reconnecting when the connection drops. The sketch is for an ESP32. For an ESP8266, include `ESP8266WiFi.h` in place of `WiFi.h`; for other boards, see [Install the library](https://tdslite.github.io/tdslite/latest/latest/how-to/install/index.md) and the [Arduino tutorial](https://tdslite.github.io/tdslite/latest/latest/tutorials/arduino/index.md).
+Send a reading to SQL Server every few seconds: the table, a login that may only insert, the insert itself, and reconnecting when the connection drops. The sketch is for an ESP32. For an ESP8266, include `ESP8266WiFi.h` in place of `WiFi.h`; for other boards, see [Install the library](https://tdslite.github.io/tdslite/latest/how-to/install/index.md) and the [Arduino tutorial](https://tdslite.github.io/tdslite/latest/tutorials/arduino/index.md).
 
 ## Create the table and a login
 
@@ -27,7 +27,7 @@ CREATE USER logger FOR LOGIN logger;
 GRANT INSERT ON dbo.readings TO logger;
 ```
 
-[Direct connections and gateways](https://tdslite.github.io/tdslite/latest/latest/explanation/direct-vs-gateway/index.md) explains what else to consider before putting a database login on a device.
+[Direct connections and gateways](https://tdslite.github.io/tdslite/latest/explanation/direct-vs-gateway/index.md) explains what else to consider before putting a database login on a device.
 
 ## Connect
 
@@ -85,7 +85,7 @@ static bool log_reading(const reading & r) {
 }
 ```
 
-`REAL` columns take `sql_parameter_float4`. For other column types, see the parameter types in [Data types](https://tdslite.github.io/tdslite/latest/latest/reference/data-types/index.md).
+`REAL` columns take `sql_parameter_float4`. For other column types, see the parameter types in [Data types](https://tdslite.github.io/tdslite/latest/reference/data-types/index.md).
 
 ## Reconnect when the connection drops
 
@@ -238,11 +238,11 @@ void loop() {
 
 - **Readings while offline:** if a reading can't be sent, keep it in a small array and send the backlog after reconnecting. Without a clock on the device, add the age of each reading to the insert, e.g. `DATEADD(SECOND, -@p3, SYSUTCDATETIME())`.
 - **Several readings at once:** one `INSERT ... VALUES (@p0, @p1, @p2), (@p3, @p4, @p5)` takes fewer round trips than one insert per reading.
-- **A stored procedure** keeps the SQL on the server, so you can change the table without updating the firmware. See [Call a stored procedure](https://tdslite.github.io/tdslite/latest/latest/how-to/stored-procedures/index.md).
-- **Encrypt the connection** when the network isn't yours: see [Connect with TLS](https://tdslite.github.io/tdslite/latest/latest/how-to/tls/index.md).
+- **A stored procedure** keeps the SQL on the server, so you can change the table without updating the firmware. See [Call a stored procedure](https://tdslite.github.io/tdslite/latest/how-to/stored-procedures/index.md).
+- **Encrypt the connection** when the network isn't yours: see [Connect with TLS](https://tdslite.github.io/tdslite/latest/how-to/tls/index.md).
 
 ## Related
 
-- [Run parameterized queries](https://tdslite.github.io/tdslite/latest/latest/how-to/parameterized-queries/index.md)
-- [Handle errors and server messages](https://tdslite.github.io/tdslite/latest/latest/how-to/handle-errors/index.md)
-- [Fit tdslite into a small RAM budget](https://tdslite.github.io/tdslite/latest/latest/how-to/memory/index.md), for boards smaller than the ESP32
+- [Run parameterized queries](https://tdslite.github.io/tdslite/latest/how-to/parameterized-queries/index.md)
+- [Handle errors and server messages](https://tdslite.github.io/tdslite/latest/how-to/handle-errors/index.md)
+- [Fit tdslite into a small RAM budget](https://tdslite.github.io/tdslite/latest/how-to/memory/index.md), for boards smaller than the ESP32

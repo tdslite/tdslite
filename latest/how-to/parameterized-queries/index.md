@@ -44,7 +44,7 @@ if (result) {
 }
 ```
 
-All the error codes are listed in [Results and error codes](https://tdslite.github.io/tdslite/latest/latest/reference/errors/#execute_rpc).
+All the error codes are listed in [Results and error codes](https://tdslite.github.io/tdslite/latest/reference/errors/#execute_rpc).
 
 ## Pass strings and bytes
 
@@ -79,6 +79,6 @@ void loop() {
 
 ## Related
 
-- [Data types](https://tdslite.github.io/tdslite/latest/latest/reference/data-types/#query-parameters): which parameter type goes with which SQL type, and which types can't be bound yet.
-- [Limits](https://tdslite.github.io/tdslite/latest/latest/reference/limits/index.md): the length limit of a query.
+- [Data types](https://tdslite.github.io/tdslite/latest/reference/data-types/#query-parameters): which parameter type goes with which SQL type, and which types can't be bound yet.
+- [Limits](https://tdslite.github.io/tdslite/latest/reference/limits/index.md): the length limit of a query.
 - Example sketch: [05 - Execute query with parameters](https://github.com/tdslite/tdslite/tree/main/examples/arduino/05-query-with-parameters)

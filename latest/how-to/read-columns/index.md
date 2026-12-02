@@ -18,7 +18,7 @@ static void on_row(void *, const tdsl::tds_colmetadata_token &, const tdsl::tdsl
 
 > **Warning: The size must match**
 >
-> A type that is wider than the column reads as zero: `as<tdsl::int32_t>()` on a `smallint` column returns 0. If a number reads as zero, check the column type. The full mapping is in [Data types](https://tdslite.github.io/tdslite/latest/latest/reference/data-types/#reading-columns).
+> A type that is wider than the column reads as zero: `as<tdsl::int32_t>()` on a `smallint` column returns 0. If a number reads as zero, check the column type. The full mapping is in [Data types](https://tdslite.github.io/tdslite/latest/reference/data-types/#reading-columns).
 
 ## Read strings
 
@@ -106,5 +106,5 @@ driver.execute_query("SELECT stock FROM fruits", add_up, &t);
 
 ## Related
 
-- [Data types](https://tdslite.github.io/tdslite/latest/latest/reference/data-types/index.md): how each SQL type is read, and how SQL Server converts the newer types for tdslite.
-- [Limits](https://tdslite.github.io/tdslite/latest/latest/reference/limits/index.md): every row must fit into the network buffer.
+- [Data types](https://tdslite.github.io/tdslite/latest/reference/data-types/index.md): how each SQL type is read, and how SQL Server converts the newer types for tdslite.
+- [Limits](https://tdslite.github.io/tdslite/latest/reference/limits/index.md): every row must fit into the network buffer.

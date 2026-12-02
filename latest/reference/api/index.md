@@ -2,7 +2,7 @@
 
 The classes and functions of tdslite, generated from the comments in the headers with Doxygen.
 
-[Open the C++ API reference](https://tdslite.github.io/tdslite/latest/latest/reference/cpp-api/index.md)
+[Open the C++ API reference](https://tdslite.github.io/tdslite/latest/reference/cpp-api/index.md)
 
 It covers the user-facing headers:
 

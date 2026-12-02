@@ -7,7 +7,7 @@ In this tutorial you'll build an ESP-IDF application that connects to your netwo
 - An ESP32, ESP32-C3 or ESP32-S3 board and a USB cable
 - [ESP-IDF](https://docs.espressif.com/projects/esp-idf/en/stable/esp32/get-started/) 5.0 or newer, installed and set up in your shell (`idf.py --version` works)
 - A Wi-Fi network that your computer is on too
-- A SQL Server: see [Before you start](https://tdslite.github.io/tdslite/latest/latest/tutorials/#before-you-start-a-sql-server-to-talk-to)
+- A SQL Server: see [Before you start](https://tdslite.github.io/tdslite/latest/tutorials/#before-you-start-a-sql-server-to-talk-to)
 
 ## 1. Create the project
 
@@ -367,6 +367,6 @@ extern "C" void app_main(void) {
 
 ## Next steps
 
-- [Connect with TLS](https://tdslite.github.io/tdslite/latest/latest/how-to/tls/index.md) to encrypt the connection with `esp_tls_driver`.
-- [Run parameterized queries](https://tdslite.github.io/tdslite/latest/latest/how-to/parameterized-queries/index.md).
-- [Fit tdslite into a small RAM budget](https://tdslite.github.io/tdslite/latest/latest/how-to/memory/index.md) to size the network buffer for your queries.
+- [Connect with TLS](https://tdslite.github.io/tdslite/latest/how-to/tls/index.md) to encrypt the connection with `esp_tls_driver`.
+- [Run parameterized queries](https://tdslite.github.io/tdslite/latest/how-to/parameterized-queries/index.md).
+- [Fit tdslite into a small RAM budget](https://tdslite.github.io/tdslite/latest/how-to/memory/index.md) to size the network buffer for your queries.

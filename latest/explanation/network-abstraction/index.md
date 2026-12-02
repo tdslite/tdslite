@@ -34,5 +34,5 @@ The driver lays each packet out in the network buffer with its 8-byte header dir
 
 ## Related
 
-- [Write a network backend](https://tdslite.github.io/tdslite/latest/latest/how-to/custom-backend/index.md)
-- [Network backends](https://tdslite.github.io/tdslite/latest/latest/reference/network-backends/index.md)
+- [Write a network backend](https://tdslite.github.io/tdslite/latest/how-to/custom-backend/index.md)
+- [Network backends](https://tdslite.github.io/tdslite/latest/reference/network-backends/index.md)

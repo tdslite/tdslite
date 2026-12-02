@@ -25,7 +25,7 @@ In the Arduino IDE, they're under **File → Examples → tdslite** once the lib
 
 ## Projects
 
-Complete projects for the ESP32 and the ESP8266, each with a sketch, `setup.sql` and `queries.sql`. Their guides are under [Projects](https://tdslite.github.io/tdslite/latest/latest/how-to/projects/index.md).
+Complete projects for the ESP32 and the ESP8266, each with a sketch, `setup.sql` and `queries.sql`. Their guides are under [Projects](https://tdslite.github.io/tdslite/latest/how-to/projects/index.md).
 
 | Example                                                                                           | Libraries       | Shows                                                                |
 | ------------------------------------------------------------------------------------------------- | --------------- | -------------------------------------------------------------------- |

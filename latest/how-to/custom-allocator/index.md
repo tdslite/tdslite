@@ -45,5 +45,5 @@ You must then call `tdsl::tdslite_malloc_free(...)` before using the driver.
 
 ## Related
 
-- [Memory model](https://tdslite.github.io/tdslite/latest/latest/explanation/memory-model/index.md): what tdslite allocates and when.
+- [Memory model](https://tdslite.github.io/tdslite/latest/explanation/memory-model/index.md): what tdslite allocates and when.
 - Example sketch: [06 - Custom memory allocator functions](https://github.com/tdslite/tdslite/tree/main/examples/arduino/06-custom-malloc)

@@ -1,12 +1,12 @@
 # Connect an ESP8266 to SQL Server
 
-The ESP8266 works like the ESP32 with the Arduino core, as in the [PlatformIO tutorial](https://tdslite.github.io/tdslite/latest/latest/tutorials/platformio/index.md), with three differences: the Wi-Fi header, less RAM, and a TLS client (BearSSL) that needs some setup. This guide covers those differences. It applies to any ESP8266 board: NodeMCU, Wemos D1 mini, ESP-01 and others.
+The ESP8266 works like the ESP32 with the Arduino core, as in the [PlatformIO tutorial](https://tdslite.github.io/tdslite/latest/tutorials/platformio/index.md), with three differences: the Wi-Fi header, less RAM, and a TLS client (BearSSL) that needs some setup. This guide covers those differences. It applies to any ESP8266 board: NodeMCU, Wemos D1 mini, ESP-01 and others.
 
 ## Install
 
 Install tdslite and the ESP8266 core:
 
-- **Arduino IDE:** install the [ESP8266 board package](https://arduino-esp8266.readthedocs.io/en/latest/installing.html), then tdslite from the Library Manager. See [Install the library](https://tdslite.github.io/tdslite/latest/latest/how-to/install/index.md).
+- **Arduino IDE:** install the [ESP8266 board package](https://arduino-esp8266.readthedocs.io/en/latest/installing.html), then tdslite from the Library Manager. See [Install the library](https://tdslite.github.io/tdslite/latest/how-to/install/index.md).
 
 - **PlatformIO:** use `platform = espressif8266`, e.g. with `board = nodemcuv2` or `board = d1_mini`, and add tdslite to `lib_deps`:
 
@@ -62,7 +62,7 @@ Then connect and query as on any board:
     Serial.printf("Free heap: %u bytes\n", ESP.getFreeHeap());
 ```
 
-`ESP.getFreeHeap()` shows how much RAM is left. tdslite allocates the fields of each row while it's processed, so check it after a query on your widest rows. [Fit tdslite into a small RAM budget](https://tdslite.github.io/tdslite/latest/latest/how-to/memory/index.md) explains what takes the space.
+`ESP.getFreeHeap()` shows how much RAM is left. tdslite allocates the fields of each row while it's processed, so check it after a query on your widest rows. [Fit tdslite into a small RAM budget](https://tdslite.github.io/tdslite/latest/how-to/memory/index.md) explains what takes the space.
 
 ## Connect with TLS
 
@@ -112,7 +112,7 @@ and in `setup()`, after Wi-Fi is up and before `connect`:
 #endif
 ```
 
-The server must accept TDS 8.0 strict connections: see [Connect with TLS](https://tdslite.github.io/tdslite/latest/latest/how-to/tls/#check-the-server-first) for what that needs. With TLS, the sketch's static RAM grows by about 2.6 kB (mostly the larger network buffer), and BearSSL takes its 16 kB receive buffer from the heap when it connects.
+The server must accept TDS 8.0 strict connections: see [Connect with TLS](https://tdslite.github.io/tdslite/latest/how-to/tls/#check-the-server-first) for what that needs. With TLS, the sketch's static RAM grows by about 2.6 kB (mostly the larger network buffer), and BearSSL takes its 16 kB receive buffer from the heap when it connects.
 
 ## The complete sketch
 
@@ -227,10 +227,10 @@ void loop() {
 
 - **It resets while connecting, or `connect` fails with TLS:** the heap is probably exhausted. Lower `packet_size` (e.g. to 1024, in both `setBufferSizes` and `set_tls_client`) and the receive buffer, e.g. `setBufferSizes(4096, 1024)`. TLS records can be up to 16 kB, so a smaller receive buffer only works if the server never sends larger ones: try it, and go back to 16384 if the connection fails.
 - **The sketch hangs before connecting:** the NTP loop waits until the clock is set; check that the network can reach `pool.ntp.org`, or use a local NTP server.
-- For everything else, see [Troubleshoot](https://tdslite.github.io/tdslite/latest/latest/how-to/troubleshooting/index.md).
+- For everything else, see [Troubleshoot](https://tdslite.github.io/tdslite/latest/how-to/troubleshooting/index.md).
 
 ## Related
 
 - [examples/boards/esp_wifi](https://github.com/tdslite/tdslite/blob/main/examples/boards/esp_wifi/esp_wifi.ino) and [esp_wifi_tls](https://github.com/tdslite/tdslite/blob/main/examples/boards/esp_wifi_tls/esp_wifi_tls.ino): examples that build for both the ESP32 and the ESP8266.
-- [Connect with TLS](https://tdslite.github.io/tdslite/latest/latest/how-to/tls/index.md): TLS on the other platforms.
-- [Log sensor readings](https://tdslite.github.io/tdslite/latest/latest/how-to/log-sensor-data/index.md): a sketch that inserts readings and reconnects; it works on the ESP8266 with `ESP8266WiFi.h`.
+- [Connect with TLS](https://tdslite.github.io/tdslite/latest/how-to/tls/index.md): TLS on the other platforms.
+- [Log sensor readings](https://tdslite.github.io/tdslite/latest/how-to/log-sensor-data/index.md): a sketch that inserts readings and reconnects; it works on the ESP8266 with `ESP8266WiFi.h`.

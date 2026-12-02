@@ -352,5 +352,5 @@ void loop() {
 
 ## Related
 
-- [Log sensor readings](https://tdslite.github.io/tdslite/latest/latest/how-to/log-sensor-data/index.md)
-- [Run parameterized queries](https://tdslite.github.io/tdslite/latest/latest/how-to/parameterized-queries/index.md): the parameter types
+- [Log sensor readings](https://tdslite.github.io/tdslite/latest/how-to/log-sensor-data/index.md)
+- [Run parameterized queries](https://tdslite.github.io/tdslite/latest/how-to/parameterized-queries/index.md): the parameter types

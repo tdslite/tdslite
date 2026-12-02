@@ -140,13 +140,13 @@ driver.execute_query(
     "BEGIN TRAN; UPDATE stock SET n = n - 1 WHERE id = 7; INSERT INTO log VALUES (7); COMMIT;");
 ```
 
-A `BEGIN TRAN` on its own makes every later request fail with error 3989, until the driver reconnects. [TDS versions and encryption](https://tdslite.github.io/tdslite/latest/latest/explanation/tds-and-tls/#transactions-over-tls) explains why.
+A `BEGIN TRAN` on its own makes every later request fail with error 3989, until the driver reconnects. [TDS versions and encryption](https://tdslite.github.io/tdslite/latest/explanation/tds-and-tls/#transactions-over-tls) explains why.
 
 ## If it doesn't connect
 
-A failed TLS connection makes `connect` return `connection_failed`. See [Troubleshoot](https://tdslite.github.io/tdslite/latest/latest/how-to/troubleshooting/#a-tls-connection-fails) and the TLS error codes in [Results and error codes](https://tdslite.github.io/tdslite/latest/latest/reference/errors/#tls-backends).
+A failed TLS connection makes `connect` return `connection_failed`. See [Troubleshoot](https://tdslite.github.io/tdslite/latest/how-to/troubleshooting/#a-tls-connection-fails) and the TLS error codes in [Results and error codes](https://tdslite.github.io/tdslite/latest/reference/errors/#tls-backends).
 
 ## Related
 
-- [TDS versions and encryption](https://tdslite.github.io/tdslite/latest/latest/explanation/tds-and-tls/index.md): what strict mode is, and why tdslite uses it.
-- [Network backends](https://tdslite.github.io/tdslite/latest/latest/reference/network-backends/index.md): the TLS options of each backend.
+- [TDS versions and encryption](https://tdslite.github.io/tdslite/latest/explanation/tds-and-tls/index.md): what strict mode is, and why tdslite uses it.
+- [Network backends](https://tdslite.github.io/tdslite/latest/reference/network-backends/index.md): the TLS options of each backend.

@@ -114,5 +114,5 @@ int main() {}
 
 ## Related
 
-- [Network backends](https://tdslite.github.io/tdslite/latest/latest/reference/network-backends/index.md): which header and driver type to use on each platform.
-- [Tested hardware](https://tdslite.github.io/tdslite/latest/latest/reference/tested-hardware/index.md)
+- [Network backends](https://tdslite.github.io/tdslite/latest/reference/network-backends/index.md): which header and driver type to use on each platform.
+- [Tested hardware](https://tdslite.github.io/tdslite/latest/reference/tested-hardware/index.md)

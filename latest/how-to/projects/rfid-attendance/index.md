@@ -392,5 +392,5 @@ A card's UID is easy to copy: cheap cards and phones can pretend to have any UID
 
 ## Related
 
-- [Call a stored procedure](https://tdslite.github.io/tdslite/latest/latest/how-to/stored-procedures/index.md): result sets and errors
-- [Read column values](https://tdslite.github.io/tdslite/latest/latest/how-to/read-columns/index.md): `bit`, `nvarchar` and `NULL`
+- [Call a stored procedure](https://tdslite.github.io/tdslite/latest/how-to/stored-procedures/index.md): result sets and errors
+- [Read column values](https://tdslite.github.io/tdslite/latest/how-to/read-columns/index.md): `bit`, `nvarchar` and `NULL`

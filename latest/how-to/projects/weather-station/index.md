@@ -337,5 +337,5 @@ void loop() {
 
 ## Related
 
-- [Log sensor readings](https://tdslite.github.io/tdslite/latest/latest/how-to/log-sensor-data/index.md): a station that stays connected
-- [Fit tdslite into a small RAM budget](https://tdslite.github.io/tdslite/latest/latest/how-to/memory/index.md)
+- [Log sensor readings](https://tdslite.github.io/tdslite/latest/how-to/log-sensor-data/index.md): a station that stays connected
+- [Fit tdslite into a small RAM budget](https://tdslite.github.io/tdslite/latest/how-to/memory/index.md)

@@ -2,9 +2,9 @@
 
 > **Warning: Not tested**
 >
-> tdslite's tests run against SQL Server 2017 to 2025, not against Azure SQL. These steps follow Microsoft's documentation and the [TLS guide](https://tdslite.github.io/tdslite/latest/latest/how-to/tls/index.md), which is tested against SQL Server. If you try them, please report what happened in a [GitHub issue](https://github.com/tdslite/tdslite/issues), whether it worked or not.
+> tdslite's tests run against SQL Server 2017 to 2025, not against Azure SQL. These steps follow Microsoft's documentation and the [TLS guide](https://tdslite.github.io/tdslite/latest/how-to/tls/index.md), which is tested against SQL Server. If you try them, please report what happened in a [GitHub issue](https://github.com/tdslite/tdslite/issues), whether it worked or not.
 
-Azure SQL Database accepts only encrypted connections, so this is the [TLS guide](https://tdslite.github.io/tdslite/latest/latest/how-to/tls/index.md) with Azure's settings. You need:
+Azure SQL Database accepts only encrypted connections, so this is the [TLS guide](https://tdslite.github.io/tdslite/latest/how-to/tls/index.md) with Azure's settings. You need:
 
 - A device or program that tdslite can encrypt the connection on: ESP32 or ESP8266 (Arduino core), ESP-IDF, or desktop with Boost.ASIO and OpenSSL. Boards without a TLS client, such as the Arduino Uno with an Ethernet shield, can't connect to Azure SQL.
 - A database with **SQL authentication** on. tdslite logs in with a user name and a password; it doesn't support Microsoft Entra ID (Azure AD) logins.
@@ -25,7 +25,7 @@ Azure SQL Database accepts only encrypted connections, so this is the [TLS guide
    GRANT INSERT ON dbo.readings TO device;
    ```
 
-   Give devices a login with only the permissions they need, as in [Log sensor readings](https://tdslite.github.io/tdslite/latest/latest/how-to/log-sensor-data/#create-the-table-and-a-login).
+   Give devices a login with only the permissions they need, as in [Log sensor readings](https://tdslite.github.io/tdslite/latest/how-to/log-sensor-data/#create-the-table-and-a-login).
 
 ## Get the CA certificates
 
@@ -91,7 +91,7 @@ driver.network().set_tls_client(true, 2048);
 params.packet_size = 2048;
 ```
 
-[Connect an ESP8266](https://tdslite.github.io/tdslite/latest/latest/how-to/esp8266/#connect-with-tls) explains the buffer sizes.
+[Connect an ESP8266](https://tdslite.github.io/tdslite/latest/how-to/esp8266/#connect-with-tls) explains the buffer sizes.
 
 **ESP-IDF:**
 
@@ -135,16 +135,16 @@ Azure reports these to the info callback, with `connect` returning `login_failed
 | 40613 | The database isn't available right now, e.g. a serverless database resuming from auto-pause.   | Retry after a minute.                                                                                            |
 | 40531 | The server name couldn't be determined.                                                        | Use the full `<server>.database.windows.net` name. If that doesn't help, try `device@<server>` as the user name. |
 
-If `connect` returns `connection_failed` with no server message, the TLS connection didn't come up: check the CA certificates, the clock, and the host name, as in [Troubleshoot](https://tdslite.github.io/tdslite/latest/latest/how-to/troubleshooting/#a-tls-connection-fails).
+If `connect` returns `connection_failed` with no server message, the TLS connection didn't come up: check the CA certificates, the clock, and the host name, as in [Troubleshoot](https://tdslite.github.io/tdslite/latest/how-to/troubleshooting/#a-tls-connection-fails).
 
 ## Keep in mind
 
 - **Serverless databases pause** when unused, and the first connection after a pause fails while the database resumes. A device that logs every few minutes keeps it from pausing, which costs compute time; if that matters, log less often or use a provisioned database.
-- **Idle connections are closed** after a while by Azure's gateway. Expect `network_error` on the next request, and reconnect, as in [Log sensor readings](https://tdslite.github.io/tdslite/latest/latest/how-to/log-sensor-data/#reconnect-when-the-connection-drops).
-- **Transactions** must start and end within one request on a TLS connection; see [Connect with TLS](https://tdslite.github.io/tdslite/latest/latest/how-to/tls/#keep-transactions-inside-one-query).
+- **Idle connections are closed** after a while by Azure's gateway. Expect `network_error` on the next request, and reconnect, as in [Log sensor readings](https://tdslite.github.io/tdslite/latest/how-to/log-sensor-data/#reconnect-when-the-connection-drops).
+- **Transactions** must start and end within one request on a TLS connection; see [Connect with TLS](https://tdslite.github.io/tdslite/latest/how-to/tls/#keep-transactions-inside-one-query).
 
 ## Related
 
-- [Connect with TLS](https://tdslite.github.io/tdslite/latest/latest/how-to/tls/index.md)
-- [Direct connections and gateways](https://tdslite.github.io/tdslite/latest/latest/explanation/direct-vs-gateway/index.md): whether devices should connect to Azure SQL directly
-- [TDS versions and encryption](https://tdslite.github.io/tdslite/latest/latest/explanation/tds-and-tls/index.md)
+- [Connect with TLS](https://tdslite.github.io/tdslite/latest/how-to/tls/index.md)
+- [Direct connections and gateways](https://tdslite.github.io/tdslite/latest/explanation/direct-vs-gateway/index.md): whether devices should connect to Azure SQL directly
+- [TDS versions and encryption](https://tdslite.github.io/tdslite/latest/explanation/tds-and-tls/index.md)

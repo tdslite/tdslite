@@ -11,7 +11,7 @@ tdslite connects microcontrollers (Arduino, ESP32, ESP8266) and desktop programs
 A lightweight, header-only SQL Server client in pure C++11.\
 Query a database from an Arduino Uno with 2 kB of RAM, or from anything bigger.
 
-[Get started](https://tdslite.github.io/tdslite/latest/latest/tutorials/index.md) [Install](https://tdslite.github.io/tdslite/latest/latest/how-to/install/index.md) [View on GitHub](https://github.com/tdslite/tdslite)
+[Get started](https://tdslite.github.io/tdslite/latest/tutorials/index.md) [Install](https://tdslite.github.io/tdslite/latest/how-to/install/index.md) [View on GitHub](https://github.com/tdslite/tdslite)
 
 - Header-only
 
@@ -72,33 +72,33 @@ void setup() {
 
 ## Where to go next
 
-- **[Tutorials](https://tdslite.github.io/tdslite/latest/latest/tutorials/index.md)**
+- **[Tutorials](https://tdslite.github.io/tdslite/latest/tutorials/index.md)**
 
   New to tdslite? Run your first query on Arduino, PlatformIO, ESP-IDF or a desktop computer, step by step.
 
-- **[How-to guides](https://tdslite.github.io/tdslite/latest/latest/how-to/index.md)**
+- **[How-to guides](https://tdslite.github.io/tdslite/latest/how-to/index.md)**
 
   Recipes for a specific job: parameterized queries, TLS, error handling, squeezing into a small RAM budget.
 
-- **[Reference](https://tdslite.github.io/tdslite/latest/latest/reference/index.md)**
+- **[Reference](https://tdslite.github.io/tdslite/latest/reference/index.md)**
 
   Connection parameters, type mappings, error codes, limits and the C++ API.
 
-- **[Explanation](https://tdslite.github.io/tdslite/latest/latest/explanation/index.md)**
+- **[Explanation](https://tdslite.github.io/tdslite/latest/explanation/index.md)**
 
   Why tdslite is built the way it is: the design goals, the network abstraction, the memory model and TDS encryption.
 
 ## Frequently asked questions
 
-**Can an Arduino connect to SQL Server directly?** : Yes. tdslite speaks SQL Server's own protocol (TDS), so an Arduino with an Ethernet shield or Wi-Fi logs in and runs queries without a web service or gateway in between. It runs on an Arduino Uno, with 2 kB of RAM. See the [Arduino tutorial](https://tdslite.github.io/tdslite/latest/latest/tutorials/arduino/index.md).
+**Can an Arduino connect to SQL Server directly?** : Yes. tdslite speaks SQL Server's own protocol (TDS), so an Arduino with an Ethernet shield or Wi-Fi logs in and runs queries without a web service or gateway in between. It runs on an Arduino Uno, with 2 kB of RAM. See the [Arduino tutorial](https://tdslite.github.io/tdslite/latest/tutorials/arduino/index.md).
 
-**Does it work with ESP32 and ESP8266?** : Yes, with the Arduino core (`WiFiClient`, or `WiFiClientSecure` for TLS), PlatformIO, or ESP-IDF. See the [PlatformIO](https://tdslite.github.io/tdslite/latest/latest/tutorials/platformio/index.md) and [ESP-IDF](https://tdslite.github.io/tdslite/latest/latest/tutorials/esp-idf/index.md) tutorials, and [Connect an ESP8266](https://tdslite.github.io/tdslite/latest/latest/how-to/esp8266/index.md).
+**Does it work with ESP32 and ESP8266?** : Yes, with the Arduino core (`WiFiClient`, or `WiFiClientSecure` for TLS), PlatformIO, or ESP-IDF. See the [PlatformIO](https://tdslite.github.io/tdslite/latest/tutorials/platformio/index.md) and [ESP-IDF](https://tdslite.github.io/tdslite/latest/tutorials/esp-idf/index.md) tutorials, and [Connect an ESP8266](https://tdslite.github.io/tdslite/latest/how-to/esp8266/index.md).
 
-**Which SQL Server versions are supported?** : CI tests SQL Server 2017, 2019, 2022 and 2025 on every pull request. Encrypted connections need SQL Server 2025, SQL Server 2022 on Windows, or Azure SQL. See [Limits](https://tdslite.github.io/tdslite/latest/latest/reference/limits/#platform), and [Connect to Azure SQL Database](https://tdslite.github.io/tdslite/latest/latest/how-to/azure-sql/index.md) (not tested in CI).
+**Which SQL Server versions are supported?** : CI tests SQL Server 2017, 2019, 2022 and 2025 on every pull request. Encrypted connections need SQL Server 2025, SQL Server 2022 on Windows, or Azure SQL. See [Limits](https://tdslite.github.io/tdslite/latest/reference/limits/#platform), and [Connect to Azure SQL Database](https://tdslite.github.io/tdslite/latest/how-to/azure-sql/index.md) (not tested in CI).
 
-**Is the connection encrypted?** : It can be: tdslite supports TLS in TDS 8.0 strict mode on ESP32, ESP8266, ESP-IDF and desktop. The plaintext backends send everything unencrypted. See [Connect with TLS](https://tdslite.github.io/tdslite/latest/latest/how-to/tls/index.md).
+**Is the connection encrypted?** : It can be: tdslite supports TLS in TDS 8.0 strict mode on ESP32, ESP8266, ESP-IDF and desktop. The plaintext backends send everything unencrypted. See [Connect with TLS](https://tdslite.github.io/tdslite/latest/how-to/tls/index.md).
 
-**Does it support parameterized queries?** : Yes, with `execute_rpc`, which sends the values separately from the SQL text. See [Run parameterized queries](https://tdslite.github.io/tdslite/latest/latest/how-to/parameterized-queries/index.md).
+**Does it support parameterized queries?** : Yes, with `execute_rpc`, which sends the values separately from the SQL text. See [Run parameterized queries](https://tdslite.github.io/tdslite/latest/how-to/parameterized-queries/index.md).
 
 **Does it support Windows authentication?** : No, only SQL Server authentication (user name and password).
 
@@ -109,19 +109,19 @@ void setup() {
 
 Each tutorial takes you from nothing to a program that prints rows from SQL Server. Pick the one that matches what you have on your desk:
 
-- **[Arduino IDE](https://tdslite.github.io/tdslite/latest/latest/tutorials/arduino/index.md)**
+- **[Arduino IDE](https://tdslite.github.io/tdslite/latest/tutorials/arduino/index.md)**
 
   An Arduino Uno (or Mega, Nano...) with an Ethernet shield, programmed from the Arduino IDE.
 
-- **[PlatformIO (ESP32)](https://tdslite.github.io/tdslite/latest/latest/tutorials/platformio/index.md)**
+- **[PlatformIO (ESP32)](https://tdslite.github.io/tdslite/latest/tutorials/platformio/index.md)**
 
   An ESP32 board on Wi-Fi, built with PlatformIO in VS Code or on the command line.
 
-- **[ESP-IDF](https://tdslite.github.io/tdslite/latest/latest/tutorials/esp-idf/index.md)**
+- **[ESP-IDF](https://tdslite.github.io/tdslite/latest/tutorials/esp-idf/index.md)**
 
   An ESP32, ESP32-C3 or ESP32-S3 programmed with Espressif's own framework.
 
-- **[Desktop](https://tdslite.github.io/tdslite/latest/latest/tutorials/desktop/index.md)**
+- **[Desktop](https://tdslite.github.io/tdslite/latest/tutorials/desktop/index.md)**
 
   A Linux or macOS computer and a C++ compiler. The quickest way to try tdslite without any hardware.
 
@@ -157,7 +157,7 @@ In this tutorial you'll program an Arduino Uno to log in to SQL Server, create a
 
 - An Arduino Uno, Mega or Nano, with a W5100 or W5500 Ethernet shield, plugged into the same network as your computer
 - The [Arduino IDE](https://www.arduino.cc/en/software) 2.x
-- A SQL Server: see [Before you start](https://tdslite.github.io/tdslite/latest/latest/tutorials/#before-you-start-a-sql-server-to-talk-to)
+- A SQL Server: see [Before you start](https://tdslite.github.io/tdslite/latest/tutorials/#before-you-start-a-sql-server-to-talk-to)
 
 ## 1. Install tdslite
 
@@ -292,7 +292,7 @@ Connected
 
 and the last four lines again every ten seconds.
 
-If you see `Could not connect to SQL Server` instead, check the server's IP address and that your computer's firewall lets port 1433 in. [Troubleshoot](https://tdslite.github.io/tdslite/latest/latest/how-to/troubleshooting/index.md) has more.
+If you see `Could not connect to SQL Server` instead, check the server's IP address and that your computer's firewall lets port 1433 in. [Troubleshoot](https://tdslite.github.io/tdslite/latest/how-to/troubleshooting/index.md) has more.
 
 ## What you've done
 
@@ -370,9 +370,9 @@ void loop() {
 
 ## Next steps
 
-- [Run parameterized queries](https://tdslite.github.io/tdslite/latest/latest/how-to/parameterized-queries/index.md) to put values in a query safely.
-- [Handle errors and server messages](https://tdslite.github.io/tdslite/latest/latest/how-to/handle-errors/index.md) to find out why a query failed.
-- [Fit tdslite into a small RAM budget](https://tdslite.github.io/tdslite/latest/latest/how-to/memory/index.md) to choose the buffer size for your own queries.
+- [Run parameterized queries](https://tdslite.github.io/tdslite/latest/how-to/parameterized-queries/index.md) to put values in a query safely.
+- [Handle errors and server messages](https://tdslite.github.io/tdslite/latest/how-to/handle-errors/index.md) to find out why a query failed.
+- [Fit tdslite into a small RAM budget](https://tdslite.github.io/tdslite/latest/how-to/memory/index.md) to choose the buffer size for your own queries.
 
 # Your first query with PlatformIO
 
@@ -383,7 +383,7 @@ In this tutorial you'll build a PlatformIO project for an ESP32 that joins your 
 - An ESP32 development board (any ESP32 DevKit will do) and a USB cable
 - [PlatformIO](https://platformio.org/install): the VS Code extension, or PlatformIO Core on the command line
 - A 2.4 GHz Wi-Fi network that your computer is on too
-- A SQL Server: see [Before you start](https://tdslite.github.io/tdslite/latest/latest/tutorials/#before-you-start-a-sql-server-to-talk-to)
+- A SQL Server: see [Before you start](https://tdslite.github.io/tdslite/latest/tutorials/#before-you-start-a-sql-server-to-talk-to)
 
 ## 1. Create the project
 
@@ -643,9 +643,9 @@ void loop() {
 
 ## Next steps
 
-- [Run parameterized queries](https://tdslite.github.io/tdslite/latest/latest/how-to/parameterized-queries/index.md) to put sensor readings into a table safely.
-- [Connect with TLS](https://tdslite.github.io/tdslite/latest/latest/how-to/tls/index.md) to encrypt the connection with `WiFiClientSecure`.
-- [Handle errors and server messages](https://tdslite.github.io/tdslite/latest/latest/how-to/handle-errors/index.md) for all the ways a query can fail.
+- [Run parameterized queries](https://tdslite.github.io/tdslite/latest/how-to/parameterized-queries/index.md) to put sensor readings into a table safely.
+- [Connect with TLS](https://tdslite.github.io/tdslite/latest/how-to/tls/index.md) to encrypt the connection with `WiFiClientSecure`.
+- [Handle errors and server messages](https://tdslite.github.io/tdslite/latest/how-to/handle-errors/index.md) for all the ways a query can fail.
 
 # Your first query on ESP-IDF
 
@@ -656,7 +656,7 @@ In this tutorial you'll build an ESP-IDF application that connects to your netwo
 - An ESP32, ESP32-C3 or ESP32-S3 board and a USB cable
 - [ESP-IDF](https://docs.espressif.com/projects/esp-idf/en/stable/esp32/get-started/) 5.0 or newer, installed and set up in your shell (`idf.py --version` works)
 - A Wi-Fi network that your computer is on too
-- A SQL Server: see [Before you start](https://tdslite.github.io/tdslite/latest/latest/tutorials/#before-you-start-a-sql-server-to-talk-to)
+- A SQL Server: see [Before you start](https://tdslite.github.io/tdslite/latest/tutorials/#before-you-start-a-sql-server-to-talk-to)
 
 ## 1. Create the project
 
@@ -1016,9 +1016,9 @@ extern "C" void app_main(void) {
 
 ## Next steps
 
-- [Connect with TLS](https://tdslite.github.io/tdslite/latest/latest/how-to/tls/index.md) to encrypt the connection with `esp_tls_driver`.
-- [Run parameterized queries](https://tdslite.github.io/tdslite/latest/latest/how-to/parameterized-queries/index.md).
-- [Fit tdslite into a small RAM budget](https://tdslite.github.io/tdslite/latest/latest/how-to/memory/index.md) to size the network buffer for your queries.
+- [Connect with TLS](https://tdslite.github.io/tdslite/latest/how-to/tls/index.md) to encrypt the connection with `esp_tls_driver`.
+- [Run parameterized queries](https://tdslite.github.io/tdslite/latest/how-to/parameterized-queries/index.md).
+- [Fit tdslite into a small RAM budget](https://tdslite.github.io/tdslite/latest/how-to/memory/index.md) to size the network buffer for your queries.
 
 # Your first query on desktop
 
@@ -1027,7 +1027,7 @@ In this tutorial you'll write a small command line program that logs in to SQL S
 **You need:**
 
 - Linux or macOS, with `git` and a C++11 compiler (`g++` or `clang++`)
-- A SQL Server: see [Before you start](https://tdslite.github.io/tdslite/latest/latest/tutorials/#before-you-start-a-sql-server-to-talk-to). Running it in Docker on the same computer is the easiest.
+- A SQL Server: see [Before you start](https://tdslite.github.io/tdslite/latest/tutorials/#before-you-start-a-sql-server-to-talk-to). Running it in Docker on the same computer is the easiest.
 
 > **Note: Windows**
 >
@@ -1222,50 +1222,50 @@ int main() {
 
 ## Next steps
 
-- [Run parameterized queries](https://tdslite.github.io/tdslite/latest/latest/how-to/parameterized-queries/index.md).
-- [Connect with TLS](https://tdslite.github.io/tdslite/latest/latest/how-to/tls/index.md) using the Boost.ASIO backend.
-- [Handle errors and server messages](https://tdslite.github.io/tdslite/latest/latest/how-to/handle-errors/index.md).
-- [Results and error codes](https://tdslite.github.io/tdslite/latest/latest/reference/errors/index.md) lists every value `connect` and the queries can return.
+- [Run parameterized queries](https://tdslite.github.io/tdslite/latest/how-to/parameterized-queries/index.md).
+- [Connect with TLS](https://tdslite.github.io/tdslite/latest/how-to/tls/index.md) using the Boost.ASIO backend.
+- [Handle errors and server messages](https://tdslite.github.io/tdslite/latest/how-to/handle-errors/index.md).
+- [Results and error codes](https://tdslite.github.io/tdslite/latest/reference/errors/index.md) lists every value `connect` and the queries can return.
 # How-to guides
 
 # How-to guides
 
-Recipes for specific jobs. They assume you've got tdslite running; if not, start with a [tutorial](https://tdslite.github.io/tdslite/latest/latest/tutorials/index.md).
+Recipes for specific jobs. They assume you've got tdslite running; if not, start with a [tutorial](https://tdslite.github.io/tdslite/latest/tutorials/index.md).
 
 **Getting set up**
 
-- [Install the library](https://tdslite.github.io/tdslite/latest/latest/how-to/install/index.md) in the Arduino IDE, PlatformIO, ESP-IDF or a CMake project
-- [Connect an ESP8266](https://tdslite.github.io/tdslite/latest/latest/how-to/esp8266/index.md) (NodeMCU, Wemos D1 mini), with or without TLS
-- [Connect to Azure SQL Database](https://tdslite.github.io/tdslite/latest/latest/how-to/azure-sql/index.md) (not tested in CI)
+- [Install the library](https://tdslite.github.io/tdslite/latest/how-to/install/index.md) in the Arduino IDE, PlatformIO, ESP-IDF or a CMake project
+- [Connect an ESP8266](https://tdslite.github.io/tdslite/latest/how-to/esp8266/index.md) (NodeMCU, Wemos D1 mini), with or without TLS
+- [Connect to Azure SQL Database](https://tdslite.github.io/tdslite/latest/how-to/azure-sql/index.md) (not tested in CI)
 
 **Working with data**
 
-- [Run parameterized queries](https://tdslite.github.io/tdslite/latest/latest/how-to/parameterized-queries/index.md)
-- [Read column values](https://tdslite.github.io/tdslite/latest/latest/how-to/read-columns/index.md): numbers, strings, NULLs, column names
-- [Call a stored procedure](https://tdslite.github.io/tdslite/latest/latest/how-to/stored-procedures/index.md): parameters, result sets, OUTPUT parameters and errors
-- [Log sensor readings](https://tdslite.github.io/tdslite/latest/latest/how-to/log-sensor-data/index.md): insert readings on a schedule, and reconnect when the connection drops
+- [Run parameterized queries](https://tdslite.github.io/tdslite/latest/how-to/parameterized-queries/index.md)
+- [Read column values](https://tdslite.github.io/tdslite/latest/how-to/read-columns/index.md): numbers, strings, NULLs, column names
+- [Call a stored procedure](https://tdslite.github.io/tdslite/latest/how-to/stored-procedures/index.md): parameters, result sets, OUTPUT parameters and errors
+- [Log sensor readings](https://tdslite.github.io/tdslite/latest/how-to/log-sensor-data/index.md): insert readings on a schedule, and reconnect when the connection drops
 
 **Projects**
 
-- [Complete projects](https://tdslite.github.io/tdslite/latest/latest/how-to/projects/index.md) for the ESP32 and the ESP8266: an MQTT to SQL Server bridge, a battery weather station, RFID attendance, and an energy monitor
+- [Complete projects](https://tdslite.github.io/tdslite/latest/how-to/projects/index.md) for the ESP32 and the ESP8266: an MQTT to SQL Server bridge, a battery weather station, RFID attendance, and an energy monitor
 
 **When things go wrong**
 
-- [Handle errors and server messages](https://tdslite.github.io/tdslite/latest/latest/how-to/handle-errors/index.md)
-- [Troubleshoot](https://tdslite.github.io/tdslite/latest/latest/how-to/troubleshooting/index.md) common problems
+- [Handle errors and server messages](https://tdslite.github.io/tdslite/latest/how-to/handle-errors/index.md)
+- [Troubleshoot](https://tdslite.github.io/tdslite/latest/how-to/troubleshooting/index.md) common problems
 
 **Security**
 
-- [Connect with TLS](https://tdslite.github.io/tdslite/latest/latest/how-to/tls/index.md) on ESP32/ESP8266, ESP-IDF and desktop
+- [Connect with TLS](https://tdslite.github.io/tdslite/latest/how-to/tls/index.md) on ESP32/ESP8266, ESP-IDF and desktop
 
 **Constrained devices**
 
-- [Fit tdslite into a small RAM budget](https://tdslite.github.io/tdslite/latest/latest/how-to/memory/index.md)
-- [Use your own memory allocator](https://tdslite.github.io/tdslite/latest/latest/how-to/custom-allocator/index.md)
+- [Fit tdslite into a small RAM budget](https://tdslite.github.io/tdslite/latest/how-to/memory/index.md)
+- [Use your own memory allocator](https://tdslite.github.io/tdslite/latest/how-to/custom-allocator/index.md)
 
 **Extending tdslite**
 
-- [Write a network backend](https://tdslite.github.io/tdslite/latest/latest/how-to/custom-backend/index.md) for a network stack tdslite doesn't support yet
+- [Write a network backend](https://tdslite.github.io/tdslite/latest/how-to/custom-backend/index.md) for a network stack tdslite doesn't support yet
 
 # Install the library
 
@@ -1383,18 +1383,18 @@ int main() {}
 
 ## Related
 
-- [Network backends](https://tdslite.github.io/tdslite/latest/latest/reference/network-backends/index.md): which header and driver type to use on each platform.
-- [Tested hardware](https://tdslite.github.io/tdslite/latest/latest/reference/tested-hardware/index.md)
+- [Network backends](https://tdslite.github.io/tdslite/latest/reference/network-backends/index.md): which header and driver type to use on each platform.
+- [Tested hardware](https://tdslite.github.io/tdslite/latest/reference/tested-hardware/index.md)
 
 # Connect an ESP8266 to SQL Server
 
-The ESP8266 works like the ESP32 with the Arduino core, as in the [PlatformIO tutorial](https://tdslite.github.io/tdslite/latest/latest/tutorials/platformio/index.md), with three differences: the Wi-Fi header, less RAM, and a TLS client (BearSSL) that needs some setup. This guide covers those differences. It applies to any ESP8266 board: NodeMCU, Wemos D1 mini, ESP-01 and others.
+The ESP8266 works like the ESP32 with the Arduino core, as in the [PlatformIO tutorial](https://tdslite.github.io/tdslite/latest/tutorials/platformio/index.md), with three differences: the Wi-Fi header, less RAM, and a TLS client (BearSSL) that needs some setup. This guide covers those differences. It applies to any ESP8266 board: NodeMCU, Wemos D1 mini, ESP-01 and others.
 
 ## Install
 
 Install tdslite and the ESP8266 core:
 
-- **Arduino IDE:** install the [ESP8266 board package](https://arduino-esp8266.readthedocs.io/en/latest/installing.html), then tdslite from the Library Manager. See [Install the library](https://tdslite.github.io/tdslite/latest/latest/how-to/install/index.md).
+- **Arduino IDE:** install the [ESP8266 board package](https://arduino-esp8266.readthedocs.io/en/latest/installing.html), then tdslite from the Library Manager. See [Install the library](https://tdslite.github.io/tdslite/latest/how-to/install/index.md).
 
 - **PlatformIO:** use `platform = espressif8266`, e.g. with `board = nodemcuv2` or `board = d1_mini`, and add tdslite to `lib_deps`:
 
@@ -1450,7 +1450,7 @@ Then connect and query as on any board:
     Serial.printf("Free heap: %u bytes\n", ESP.getFreeHeap());
 ```
 
-`ESP.getFreeHeap()` shows how much RAM is left. tdslite allocates the fields of each row while it's processed, so check it after a query on your widest rows. [Fit tdslite into a small RAM budget](https://tdslite.github.io/tdslite/latest/latest/how-to/memory/index.md) explains what takes the space.
+`ESP.getFreeHeap()` shows how much RAM is left. tdslite allocates the fields of each row while it's processed, so check it after a query on your widest rows. [Fit tdslite into a small RAM budget](https://tdslite.github.io/tdslite/latest/how-to/memory/index.md) explains what takes the space.
 
 ## Connect with TLS
 
@@ -1500,7 +1500,7 @@ and in `setup()`, after Wi-Fi is up and before `connect`:
 #endif
 ```
 
-The server must accept TDS 8.0 strict connections: see [Connect with TLS](https://tdslite.github.io/tdslite/latest/latest/how-to/tls/#check-the-server-first) for what that needs. With TLS, the sketch's static RAM grows by about 2.6 kB (mostly the larger network buffer), and BearSSL takes its 16 kB receive buffer from the heap when it connects.
+The server must accept TDS 8.0 strict connections: see [Connect with TLS](https://tdslite.github.io/tdslite/latest/how-to/tls/#check-the-server-first) for what that needs. With TLS, the sketch's static RAM grows by about 2.6 kB (mostly the larger network buffer), and BearSSL takes its 16 kB receive buffer from the heap when it connects.
 
 ## The complete sketch
 
@@ -1615,21 +1615,21 @@ void loop() {
 
 - **It resets while connecting, or `connect` fails with TLS:** the heap is probably exhausted. Lower `packet_size` (e.g. to 1024, in both `setBufferSizes` and `set_tls_client`) and the receive buffer, e.g. `setBufferSizes(4096, 1024)`. TLS records can be up to 16 kB, so a smaller receive buffer only works if the server never sends larger ones: try it, and go back to 16384 if the connection fails.
 - **The sketch hangs before connecting:** the NTP loop waits until the clock is set; check that the network can reach `pool.ntp.org`, or use a local NTP server.
-- For everything else, see [Troubleshoot](https://tdslite.github.io/tdslite/latest/latest/how-to/troubleshooting/index.md).
+- For everything else, see [Troubleshoot](https://tdslite.github.io/tdslite/latest/how-to/troubleshooting/index.md).
 
 ## Related
 
 - [examples/boards/esp_wifi](https://github.com/tdslite/tdslite/blob/main/examples/boards/esp_wifi/esp_wifi.ino) and [esp_wifi_tls](https://github.com/tdslite/tdslite/blob/main/examples/boards/esp_wifi_tls/esp_wifi_tls.ino): examples that build for both the ESP32 and the ESP8266.
-- [Connect with TLS](https://tdslite.github.io/tdslite/latest/latest/how-to/tls/index.md): TLS on the other platforms.
-- [Log sensor readings](https://tdslite.github.io/tdslite/latest/latest/how-to/log-sensor-data/index.md): a sketch that inserts readings and reconnects; it works on the ESP8266 with `ESP8266WiFi.h`.
+- [Connect with TLS](https://tdslite.github.io/tdslite/latest/how-to/tls/index.md): TLS on the other platforms.
+- [Log sensor readings](https://tdslite.github.io/tdslite/latest/how-to/log-sensor-data/index.md): a sketch that inserts readings and reconnects; it works on the ESP8266 with `ESP8266WiFi.h`.
 
 # Connect to Azure SQL Database
 
 > **Warning: Not tested**
 >
-> tdslite's tests run against SQL Server 2017 to 2025, not against Azure SQL. These steps follow Microsoft's documentation and the [TLS guide](https://tdslite.github.io/tdslite/latest/latest/how-to/tls/index.md), which is tested against SQL Server. If you try them, please report what happened in a [GitHub issue](https://github.com/tdslite/tdslite/issues), whether it worked or not.
+> tdslite's tests run against SQL Server 2017 to 2025, not against Azure SQL. These steps follow Microsoft's documentation and the [TLS guide](https://tdslite.github.io/tdslite/latest/how-to/tls/index.md), which is tested against SQL Server. If you try them, please report what happened in a [GitHub issue](https://github.com/tdslite/tdslite/issues), whether it worked or not.
 
-Azure SQL Database accepts only encrypted connections, so this is the [TLS guide](https://tdslite.github.io/tdslite/latest/latest/how-to/tls/index.md) with Azure's settings. You need:
+Azure SQL Database accepts only encrypted connections, so this is the [TLS guide](https://tdslite.github.io/tdslite/latest/how-to/tls/index.md) with Azure's settings. You need:
 
 - A device or program that tdslite can encrypt the connection on: ESP32 or ESP8266 (Arduino core), ESP-IDF, or desktop with Boost.ASIO and OpenSSL. Boards without a TLS client, such as the Arduino Uno with an Ethernet shield, can't connect to Azure SQL.
 - A database with **SQL authentication** on. tdslite logs in with a user name and a password; it doesn't support Microsoft Entra ID (Azure AD) logins.
@@ -1650,7 +1650,7 @@ Azure SQL Database accepts only encrypted connections, so this is the [TLS guide
    GRANT INSERT ON dbo.readings TO device;
    ```
 
-   Give devices a login with only the permissions they need, as in [Log sensor readings](https://tdslite.github.io/tdslite/latest/latest/how-to/log-sensor-data/#create-the-table-and-a-login).
+   Give devices a login with only the permissions they need, as in [Log sensor readings](https://tdslite.github.io/tdslite/latest/how-to/log-sensor-data/#create-the-table-and-a-login).
 
 ## Get the CA certificates
 
@@ -1716,7 +1716,7 @@ driver.network().set_tls_client(true, 2048);
 params.packet_size = 2048;
 ```
 
-[Connect an ESP8266](https://tdslite.github.io/tdslite/latest/latest/how-to/esp8266/#connect-with-tls) explains the buffer sizes.
+[Connect an ESP8266](https://tdslite.github.io/tdslite/latest/how-to/esp8266/#connect-with-tls) explains the buffer sizes.
 
 **ESP-IDF:**
 
@@ -1760,19 +1760,19 @@ Azure reports these to the info callback, with `connect` returning `login_failed
 | 40613 | The database isn't available right now, e.g. a serverless database resuming from auto-pause.   | Retry after a minute.                                                                                            |
 | 40531 | The server name couldn't be determined.                                                        | Use the full `<server>.database.windows.net` name. If that doesn't help, try `device@<server>` as the user name. |
 
-If `connect` returns `connection_failed` with no server message, the TLS connection didn't come up: check the CA certificates, the clock, and the host name, as in [Troubleshoot](https://tdslite.github.io/tdslite/latest/latest/how-to/troubleshooting/#a-tls-connection-fails).
+If `connect` returns `connection_failed` with no server message, the TLS connection didn't come up: check the CA certificates, the clock, and the host name, as in [Troubleshoot](https://tdslite.github.io/tdslite/latest/how-to/troubleshooting/#a-tls-connection-fails).
 
 ## Keep in mind
 
 - **Serverless databases pause** when unused, and the first connection after a pause fails while the database resumes. A device that logs every few minutes keeps it from pausing, which costs compute time; if that matters, log less often or use a provisioned database.
-- **Idle connections are closed** after a while by Azure's gateway. Expect `network_error` on the next request, and reconnect, as in [Log sensor readings](https://tdslite.github.io/tdslite/latest/latest/how-to/log-sensor-data/#reconnect-when-the-connection-drops).
-- **Transactions** must start and end within one request on a TLS connection; see [Connect with TLS](https://tdslite.github.io/tdslite/latest/latest/how-to/tls/#keep-transactions-inside-one-query).
+- **Idle connections are closed** after a while by Azure's gateway. Expect `network_error` on the next request, and reconnect, as in [Log sensor readings](https://tdslite.github.io/tdslite/latest/how-to/log-sensor-data/#reconnect-when-the-connection-drops).
+- **Transactions** must start and end within one request on a TLS connection; see [Connect with TLS](https://tdslite.github.io/tdslite/latest/how-to/tls/#keep-transactions-inside-one-query).
 
 ## Related
 
-- [Connect with TLS](https://tdslite.github.io/tdslite/latest/latest/how-to/tls/index.md)
-- [Direct connections and gateways](https://tdslite.github.io/tdslite/latest/latest/explanation/direct-vs-gateway/index.md): whether devices should connect to Azure SQL directly
-- [TDS versions and encryption](https://tdslite.github.io/tdslite/latest/latest/explanation/tds-and-tls/index.md)
+- [Connect with TLS](https://tdslite.github.io/tdslite/latest/how-to/tls/index.md)
+- [Direct connections and gateways](https://tdslite.github.io/tdslite/latest/explanation/direct-vs-gateway/index.md): whether devices should connect to Azure SQL directly
+- [TDS versions and encryption](https://tdslite.github.io/tdslite/latest/explanation/tds-and-tls/index.md)
 
 # Run parameterized queries
 
@@ -1820,7 +1820,7 @@ if (result) {
 }
 ```
 
-All the error codes are listed in [Results and error codes](https://tdslite.github.io/tdslite/latest/latest/reference/errors/#execute_rpc).
+All the error codes are listed in [Results and error codes](https://tdslite.github.io/tdslite/latest/reference/errors/#execute_rpc).
 
 ## Pass strings and bytes
 
@@ -1855,8 +1855,8 @@ void loop() {
 
 ## Related
 
-- [Data types](https://tdslite.github.io/tdslite/latest/latest/reference/data-types/#query-parameters): which parameter type goes with which SQL type, and which types can't be bound yet.
-- [Limits](https://tdslite.github.io/tdslite/latest/latest/reference/limits/index.md): the length limit of a query.
+- [Data types](https://tdslite.github.io/tdslite/latest/reference/data-types/#query-parameters): which parameter type goes with which SQL type, and which types can't be bound yet.
+- [Limits](https://tdslite.github.io/tdslite/latest/reference/limits/index.md): the length limit of a query.
 - Example sketch: [05 - Execute query with parameters](https://github.com/tdslite/tdslite/tree/main/examples/arduino/05-query-with-parameters)
 
 # Read column values
@@ -1879,7 +1879,7 @@ static void on_row(void *, const tdsl::tds_colmetadata_token &, const tdsl::tdsl
 
 > **Warning: The size must match**
 >
-> A type that is wider than the column reads as zero: `as<tdsl::int32_t>()` on a `smallint` column returns 0. If a number reads as zero, check the column type. The full mapping is in [Data types](https://tdslite.github.io/tdslite/latest/latest/reference/data-types/#reading-columns).
+> A type that is wider than the column reads as zero: `as<tdsl::int32_t>()` on a `smallint` column returns 0. If a number reads as zero, check the column type. The full mapping is in [Data types](https://tdslite.github.io/tdslite/latest/reference/data-types/#reading-columns).
 
 ## Read strings
 
@@ -1967,8 +1967,8 @@ driver.execute_query("SELECT stock FROM fruits", add_up, &t);
 
 ## Related
 
-- [Data types](https://tdslite.github.io/tdslite/latest/latest/reference/data-types/index.md): how each SQL type is read, and how SQL Server converts the newer types for tdslite.
-- [Limits](https://tdslite.github.io/tdslite/latest/latest/reference/limits/index.md): every row must fit into the network buffer.
+- [Data types](https://tdslite.github.io/tdslite/latest/reference/data-types/index.md): how each SQL type is read, and how SQL Server converts the newer types for tdslite.
+- [Limits](https://tdslite.github.io/tdslite/latest/reference/limits/index.md): every row must fit into the network buffer.
 
 # Call a stored procedure
 
@@ -1998,7 +1998,7 @@ When the arguments are part of your code, put the whole `EXEC` in a query:
 
 ## Pass values from your program
 
-For values that come from your program (sensor readings, user input), use parameters: `@p0`, `@p1`, ... in the order of the bindings, passed on to the procedure's parameters by name. Don't paste the values into the SQL text; see [Run parameterized queries](https://tdslite.github.io/tdslite/latest/latest/how-to/parameterized-queries/index.md) for why.
+For values that come from your program (sensor readings, user input), use parameters: `@p0`, `@p1`, ... in the order of the bindings, passed on to the procedure's parameters by name. Don't paste the values into the SQL text; see [Run parameterized queries](https://tdslite.github.io/tdslite/latest/how-to/parameterized-queries/index.md) for why.
 
 ```c++
     // Values from the program: parameters, passed on to the procedure
@@ -2108,14 +2108,14 @@ The procedure can still insert into its table: when a procedure and the tables i
 
 ## Related
 
-- [Run parameterized queries](https://tdslite.github.io/tdslite/latest/latest/how-to/parameterized-queries/index.md): parameter types and binding
-- [Read column values](https://tdslite.github.io/tdslite/latest/latest/how-to/read-columns/index.md)
-- [Handle errors and server messages](https://tdslite.github.io/tdslite/latest/latest/how-to/handle-errors/index.md)
-- [Log sensor readings](https://tdslite.github.io/tdslite/latest/latest/how-to/log-sensor-data/index.md)
+- [Run parameterized queries](https://tdslite.github.io/tdslite/latest/how-to/parameterized-queries/index.md): parameter types and binding
+- [Read column values](https://tdslite.github.io/tdslite/latest/how-to/read-columns/index.md)
+- [Handle errors and server messages](https://tdslite.github.io/tdslite/latest/how-to/handle-errors/index.md)
+- [Log sensor readings](https://tdslite.github.io/tdslite/latest/how-to/log-sensor-data/index.md)
 
 # Log sensor readings to SQL Server
 
-Send a reading to SQL Server every few seconds: the table, a login that may only insert, the insert itself, and reconnecting when the connection drops. The sketch is for an ESP32. For an ESP8266, include `ESP8266WiFi.h` in place of `WiFi.h`; for other boards, see [Install the library](https://tdslite.github.io/tdslite/latest/latest/how-to/install/index.md) and the [Arduino tutorial](https://tdslite.github.io/tdslite/latest/latest/tutorials/arduino/index.md).
+Send a reading to SQL Server every few seconds: the table, a login that may only insert, the insert itself, and reconnecting when the connection drops. The sketch is for an ESP32. For an ESP8266, include `ESP8266WiFi.h` in place of `WiFi.h`; for other boards, see [Install the library](https://tdslite.github.io/tdslite/latest/how-to/install/index.md) and the [Arduino tutorial](https://tdslite.github.io/tdslite/latest/tutorials/arduino/index.md).
 
 ## Create the table and a login
 
@@ -2142,7 +2142,7 @@ CREATE USER logger FOR LOGIN logger;
 GRANT INSERT ON dbo.readings TO logger;
 ```
 
-[Direct connections and gateways](https://tdslite.github.io/tdslite/latest/latest/explanation/direct-vs-gateway/index.md) explains what else to consider before putting a database login on a device.
+[Direct connections and gateways](https://tdslite.github.io/tdslite/latest/explanation/direct-vs-gateway/index.md) explains what else to consider before putting a database login on a device.
 
 ## Connect
 
@@ -2200,7 +2200,7 @@ static bool log_reading(const reading & r) {
 }
 ```
 
-`REAL` columns take `sql_parameter_float4`. For other column types, see the parameter types in [Data types](https://tdslite.github.io/tdslite/latest/latest/reference/data-types/index.md).
+`REAL` columns take `sql_parameter_float4`. For other column types, see the parameter types in [Data types](https://tdslite.github.io/tdslite/latest/reference/data-types/index.md).
 
 ## Reconnect when the connection drops
 
@@ -2353,23 +2353,23 @@ void loop() {
 
 - **Readings while offline:** if a reading can't be sent, keep it in a small array and send the backlog after reconnecting. Without a clock on the device, add the age of each reading to the insert, e.g. `DATEADD(SECOND, -@p3, SYSUTCDATETIME())`.
 - **Several readings at once:** one `INSERT ... VALUES (@p0, @p1, @p2), (@p3, @p4, @p5)` takes fewer round trips than one insert per reading.
-- **A stored procedure** keeps the SQL on the server, so you can change the table without updating the firmware. See [Call a stored procedure](https://tdslite.github.io/tdslite/latest/latest/how-to/stored-procedures/index.md).
-- **Encrypt the connection** when the network isn't yours: see [Connect with TLS](https://tdslite.github.io/tdslite/latest/latest/how-to/tls/index.md).
+- **A stored procedure** keeps the SQL on the server, so you can change the table without updating the firmware. See [Call a stored procedure](https://tdslite.github.io/tdslite/latest/how-to/stored-procedures/index.md).
+- **Encrypt the connection** when the network isn't yours: see [Connect with TLS](https://tdslite.github.io/tdslite/latest/how-to/tls/index.md).
 
 ## Related
 
-- [Run parameterized queries](https://tdslite.github.io/tdslite/latest/latest/how-to/parameterized-queries/index.md)
-- [Handle errors and server messages](https://tdslite.github.io/tdslite/latest/latest/how-to/handle-errors/index.md)
-- [Fit tdslite into a small RAM budget](https://tdslite.github.io/tdslite/latest/latest/how-to/memory/index.md), for boards smaller than the ESP32
+- [Run parameterized queries](https://tdslite.github.io/tdslite/latest/how-to/parameterized-queries/index.md)
+- [Handle errors and server messages](https://tdslite.github.io/tdslite/latest/how-to/handle-errors/index.md)
+- [Fit tdslite into a small RAM budget](https://tdslite.github.io/tdslite/latest/how-to/memory/index.md), for boards smaller than the ESP32
 
 # Projects
 
 Complete projects that store their data in SQL Server with tdslite. Many projects like these send their data through an MQTT broker, a PHP script or a cloud service to reach a database. These versions talk to SQL Server directly; the bridge keeps MQTT and adds SQL Server to it.
 
-- [MQTT to SQL Server bridge](https://tdslite.github.io/tdslite/latest/latest/how-to/projects/mqtt-sql-bridge/index.md): store every message of your MQTT devices (Tasmota, ESPHome, your own sketches), with an ESP32 instead of a PC running Node-RED or a script.
-- [Battery weather station](https://tdslite.github.io/tdslite/latest/latest/how-to/projects/weather-station/index.md): a BME280 that reports every 10 minutes and sleeps in between.
-- [RFID attendance](https://tdslite.github.io/tdslite/latest/latest/how-to/projects/rfid-attendance/index.md): an RC522 reader that checks cards against SQL Server and logs every scan.
-- [Energy monitor](https://tdslite.github.io/tdslite/latest/latest/how-to/projects/energy-monitor/index.md): a PZEM-004T power meter, with daily and monthly consumption from SQL queries.
+- [MQTT to SQL Server bridge](https://tdslite.github.io/tdslite/latest/how-to/projects/mqtt-sql-bridge/index.md): store every message of your MQTT devices (Tasmota, ESPHome, your own sketches), with an ESP32 instead of a PC running Node-RED or a script.
+- [Battery weather station](https://tdslite.github.io/tdslite/latest/how-to/projects/weather-station/index.md): a BME280 that reports every 10 minutes and sleeps in between.
+- [RFID attendance](https://tdslite.github.io/tdslite/latest/how-to/projects/rfid-attendance/index.md): an RC522 reader that checks cards against SQL Server and logs every scan.
+- [Energy monitor](https://tdslite.github.io/tdslite/latest/how-to/projects/energy-monitor/index.md): a PZEM-004T power meter, with daily and monthly consumption from SQL queries.
 
 Each project runs on the ESP32 and the ESP8266, and comes with:
 
@@ -2379,7 +2379,7 @@ Each project runs on the ESP32 and the ESP8266, and comes with:
 
 **What's tested:** CI builds every sketch for the ESP32 and the ESP8266. It also runs each `setup.sql` against SQL Server, makes the calls each sketch makes with the same parameter types and the device's own login, and checks the results of the reports. The sensors and readers themselves aren't part of the tests.
 
-Before you start, a [tutorial](https://tdslite.github.io/tdslite/latest/latest/tutorials/index.md) shows the basics, and [Direct connections and gateways](https://tdslite.github.io/tdslite/latest/latest/explanation/direct-vs-gateway/index.md) helps decide whether your devices should talk to SQL Server directly.
+Before you start, a [tutorial](https://tdslite.github.io/tdslite/latest/tutorials/index.md) shows the basics, and [Direct connections and gateways](https://tdslite.github.io/tdslite/latest/explanation/direct-vs-gateway/index.md) helps decide whether your devices should talk to SQL Server directly.
 
 # MQTT to SQL Server bridge
 
@@ -2746,13 +2746,13 @@ void loop() {
 
 - **Store only what you need:** subscribe to specific topics, or filter in `on_mqtt_message`, rather than storing everything.
 - **Parse on the device:** if your devices send plain numbers, add columns for them and a procedure that takes numbers, instead of storing text.
-- **Encrypt:** for a broker or a SQL Server outside your network, use TLS on both connections; see [Connect with TLS](https://tdslite.github.io/tdslite/latest/latest/how-to/tls/index.md).
+- **Encrypt:** for a broker or a SQL Server outside your network, use TLS on both connections; see [Connect with TLS](https://tdslite.github.io/tdslite/latest/how-to/tls/index.md).
 
 ## Related
 
-- [Log sensor readings](https://tdslite.github.io/tdslite/latest/latest/how-to/log-sensor-data/index.md): the same reconnect logic, without MQTT
-- [Call a stored procedure](https://tdslite.github.io/tdslite/latest/latest/how-to/stored-procedures/index.md)
-- [Direct connections and gateways](https://tdslite.github.io/tdslite/latest/latest/explanation/direct-vs-gateway/index.md)
+- [Log sensor readings](https://tdslite.github.io/tdslite/latest/how-to/log-sensor-data/index.md): the same reconnect logic, without MQTT
+- [Call a stored procedure](https://tdslite.github.io/tdslite/latest/how-to/stored-procedures/index.md)
+- [Direct connections and gateways](https://tdslite.github.io/tdslite/latest/explanation/direct-vs-gateway/index.md)
 
 # Battery weather station
 
@@ -3093,8 +3093,8 @@ void loop() {
 
 ## Related
 
-- [Log sensor readings](https://tdslite.github.io/tdslite/latest/latest/how-to/log-sensor-data/index.md): a station that stays connected
-- [Fit tdslite into a small RAM budget](https://tdslite.github.io/tdslite/latest/latest/how-to/memory/index.md)
+- [Log sensor readings](https://tdslite.github.io/tdslite/latest/how-to/log-sensor-data/index.md): a station that stays connected
+- [Fit tdslite into a small RAM budget](https://tdslite.github.io/tdslite/latest/how-to/memory/index.md)
 
 # RFID attendance
 
@@ -3490,8 +3490,8 @@ A card's UID is easy to copy: cheap cards and phones can pretend to have any UID
 
 ## Related
 
-- [Call a stored procedure](https://tdslite.github.io/tdslite/latest/latest/how-to/stored-procedures/index.md): result sets and errors
-- [Read column values](https://tdslite.github.io/tdslite/latest/latest/how-to/read-columns/index.md): `bit`, `nvarchar` and `NULL`
+- [Call a stored procedure](https://tdslite.github.io/tdslite/latest/how-to/stored-procedures/index.md): result sets and errors
+- [Read column values](https://tdslite.github.io/tdslite/latest/how-to/read-columns/index.md): `bit`, `nvarchar` and `NULL`
 
 # Energy monitor
 
@@ -3847,8 +3847,8 @@ void loop() {
 
 ## Related
 
-- [Log sensor readings](https://tdslite.github.io/tdslite/latest/latest/how-to/log-sensor-data/index.md)
-- [Run parameterized queries](https://tdslite.github.io/tdslite/latest/latest/how-to/parameterized-queries/index.md): the parameter types
+- [Log sensor readings](https://tdslite.github.io/tdslite/latest/how-to/log-sensor-data/index.md)
+- [Run parameterized queries](https://tdslite.github.io/tdslite/latest/how-to/parameterized-queries/index.md): the parameter types
 
 # Handle errors and server messages
 
@@ -3907,11 +3907,11 @@ if (not result) {
 }
 ```
 
-For `execute_rpc`, check `result.error()` instead; see [Run parameterized queries](https://tdslite.github.io/tdslite/latest/latest/how-to/parameterized-queries/#check-the-result).
+For `execute_rpc`, check `result.error()` instead; see [Run parameterized queries](https://tdslite.github.io/tdslite/latest/how-to/parameterized-queries/#check-the-result).
 
 > **Warning: Errors inside stored procedures**
 >
-> In a stored procedure with `SET NOCOUNT ON`, an error that doesn't end the procedure (e.g. `RAISERROR`, or a failed `INSERT`) reaches the info callback, but the result reports success. Count the errors in the info callback to catch them; see [Call a stored procedure](https://tdslite.github.io/tdslite/latest/latest/how-to/stored-procedures/#detect-errors-inside-the-procedure).
+> In a stored procedure with `SET NOCOUNT ON`, an error that doesn't end the procedure (e.g. `RAISERROR`, or a failed `INSERT`) reaches the info callback, but the result reports success. Count the errors in the info callback to catch them; see [Call a stored procedure](https://tdslite.github.io/tdslite/latest/how-to/stored-procedures/#detect-errors-inside-the-procedure).
 
 ## Recover
 
@@ -3942,8 +3942,8 @@ void loop() {
 
 ## Related
 
-- [Results and error codes](https://tdslite.github.io/tdslite/latest/latest/reference/errors/index.md): every value these calls return.
-- [Troubleshoot](https://tdslite.github.io/tdslite/latest/latest/how-to/troubleshooting/index.md): what common errors mean.
+- [Results and error codes](https://tdslite.github.io/tdslite/latest/reference/errors/index.md): every value these calls return.
+- [Troubleshoot](https://tdslite.github.io/tdslite/latest/how-to/troubleshooting/index.md): what common errors mean.
 - Example sketch: [04 - Read info/error messages](https://github.com/tdslite/tdslite/tree/main/examples/arduino/04-info-callback)
 
 # Connect with TLS
@@ -4088,16 +4088,16 @@ driver.execute_query(
     "BEGIN TRAN; UPDATE stock SET n = n - 1 WHERE id = 7; INSERT INTO log VALUES (7); COMMIT;");
 ```
 
-A `BEGIN TRAN` on its own makes every later request fail with error 3989, until the driver reconnects. [TDS versions and encryption](https://tdslite.github.io/tdslite/latest/latest/explanation/tds-and-tls/#transactions-over-tls) explains why.
+A `BEGIN TRAN` on its own makes every later request fail with error 3989, until the driver reconnects. [TDS versions and encryption](https://tdslite.github.io/tdslite/latest/explanation/tds-and-tls/#transactions-over-tls) explains why.
 
 ## If it doesn't connect
 
-A failed TLS connection makes `connect` return `connection_failed`. See [Troubleshoot](https://tdslite.github.io/tdslite/latest/latest/how-to/troubleshooting/#a-tls-connection-fails) and the TLS error codes in [Results and error codes](https://tdslite.github.io/tdslite/latest/latest/reference/errors/#tls-backends).
+A failed TLS connection makes `connect` return `connection_failed`. See [Troubleshoot](https://tdslite.github.io/tdslite/latest/how-to/troubleshooting/#a-tls-connection-fails) and the TLS error codes in [Results and error codes](https://tdslite.github.io/tdslite/latest/reference/errors/#tls-backends).
 
 ## Related
 
-- [TDS versions and encryption](https://tdslite.github.io/tdslite/latest/latest/explanation/tds-and-tls/index.md): what strict mode is, and why tdslite uses it.
-- [Network backends](https://tdslite.github.io/tdslite/latest/latest/reference/network-backends/index.md): the TLS options of each backend.
+- [TDS versions and encryption](https://tdslite.github.io/tdslite/latest/explanation/tds-and-tls/index.md): what strict mode is, and why tdslite uses it.
+- [Network backends](https://tdslite.github.io/tdslite/latest/reference/network-backends/index.md): the TLS options of each backend.
 
 # Fit tdslite into a small RAM budget
 
@@ -4154,13 +4154,13 @@ Column names aren't stored unless you turn them on with `driver.option_set_read_
 
 The Arduino IDE prints RAM use when it compiles ("Global variables use ... bytes"). That includes the network buffer, but not the heap allocations made while a query runs. For those, print the free memory at runtime, e.g. with the [MemoryFree](https://github.com/McNeight/MemoryFree) library, while a query is running (inside the row callback).
 
-For reference, the [tested numbers on an Uno](https://tdslite.github.io/tdslite/latest/latest/reference/limits/#memory-on-an-arduino-uno).
+For reference, the [tested numbers on an Uno](https://tdslite.github.io/tdslite/latest/reference/limits/#memory-on-an-arduino-uno).
 
 ## Related
 
-- [Memory model](https://tdslite.github.io/tdslite/latest/latest/explanation/memory-model/index.md): where tdslite keeps what, and why.
-- [Use your own memory allocator](https://tdslite.github.io/tdslite/latest/latest/how-to/custom-allocator/index.md)
-- [Limits](https://tdslite.github.io/tdslite/latest/latest/reference/limits/index.md)
+- [Memory model](https://tdslite.github.io/tdslite/latest/explanation/memory-model/index.md): where tdslite keeps what, and why.
+- [Use your own memory allocator](https://tdslite.github.io/tdslite/latest/how-to/custom-allocator/index.md)
+- [Limits](https://tdslite.github.io/tdslite/latest/reference/limits/index.md)
 
 # Use your own memory allocator
 
@@ -4209,12 +4209,12 @@ You must then call `tdsl::tdslite_malloc_free(...)` before using the driver.
 
 ## Related
 
-- [Memory model](https://tdslite.github.io/tdslite/latest/latest/explanation/memory-model/index.md): what tdslite allocates and when.
+- [Memory model](https://tdslite.github.io/tdslite/latest/explanation/memory-model/index.md): what tdslite allocates and when.
 - Example sketch: [06 - Custom memory allocator functions](https://github.com/tdslite/tdslite/tree/main/examples/arduino/06-custom-malloc)
 
 # Write a network backend
 
-tdslite doesn't open network connections itself. It talks through a *backend*, and you can plug in your own when none of the [built-in ones](https://tdslite.github.io/tdslite/latest/latest/reference/network-backends/index.md) fits your network stack.
+tdslite doesn't open network connections itself. It talks through a *backend*, and you can plug in your own when none of the [built-in ones](https://tdslite.github.io/tdslite/latest/reference/network-backends/index.md) fits your network stack.
 
 There are two ways, depending on what your stack looks like.
 
@@ -4391,12 +4391,12 @@ The [BSD sockets backend](https://github.com/tdslite/tdslite/blob/main/src/tdsli
 
 ## Related
 
-- [The network abstraction](https://tdslite.github.io/tdslite/latest/latest/explanation/network-abstraction/index.md): why tdslite is split this way.
-- [Network backends](https://tdslite.github.io/tdslite/latest/latest/reference/network-backends/index.md)
+- [The network abstraction](https://tdslite.github.io/tdslite/latest/explanation/network-abstraction/index.md): why tdslite is split this way.
+- [Network backends](https://tdslite.github.io/tdslite/latest/reference/network-backends/index.md)
 
 # Troubleshoot
 
-Start by registering an [info callback](https://tdslite.github.io/tdslite/latest/latest/how-to/handle-errors/#receive-sql-servers-messages): most failures come with a message from SQL Server that names the problem.
+Start by registering an [info callback](https://tdslite.github.io/tdslite/latest/how-to/handle-errors/#receive-sql-servers-messages): most failures come with a message from SQL Server that names the problem.
 
 ## Connecting
 
@@ -4414,7 +4414,7 @@ The TCP connection couldn't be established.
 The server was reached, but refused the login.
 
 - Error 18456 (`Login failed for user ...`) in the info callback: the user name or password is wrong, or the user can't use SQL Server authentication. Windows authentication isn't supported.
-- The user name and password are right: the server may require encryption, and it refuses unencrypted logins. Connect with [TLS](https://tdslite.github.io/tdslite/latest/latest/how-to/tls/index.md).
+- The user name and password are right: the server may require encryption, and it refuses unencrypted logins. Connect with [TLS](https://tdslite.github.io/tdslite/latest/how-to/tls/index.md).
 
 ### `connect` returns `connection_param_*`
 
@@ -4431,13 +4431,13 @@ TLS failures make `connect` return `connection_failed`.
 - Check the SQL Server error log. Error 17821 means the server has no certificate configured for strict connections.
 - Otherwise the certificate was probably rejected: the CA you gave the device must be the one that signed the server's certificate, and the host name (or IP address) you connect to must be in the certificate.
 - On boards, the clock must be set before connecting, or every certificate looks not yet valid.
-- The backend's `do_connect` result names the reason; see [TLS error codes](https://tdslite.github.io/tdslite/latest/latest/reference/errors/#tls-backends).
+- The backend's `do_connect` result names the reason; see [TLS error codes](https://tdslite.github.io/tdslite/latest/reference/errors/#tls-backends).
 
 ## Queries
 
 ### A number reads as zero
 
-The type given to `as<T>()` is wider than the column: a `smallint` column reads as zero with `as<tdsl::int32_t>()`. Use `as<tdsl::int16_t>()`. See [Data types](https://tdslite.github.io/tdslite/latest/latest/reference/data-types/#reading-columns).
+The type given to `as<T>()` is wider than the column: a `smallint` column reads as zero with `as<tdsl::int32_t>()`. Use `as<tdsl::int16_t>()`. See [Data types](https://tdslite.github.io/tdslite/latest/reference/data-types/#reading-columns).
 
 ### A string is garbled, or has a `\0` after every character
 
@@ -4445,11 +4445,11 @@ The column is `nchar` or `nvarchar`, which are UTF-16. Read it with `as<tdsl::u1
 
 ### A date reads as a string
 
-That's expected: SQL Server sends `date`, `time`, `datetime2` and `datetimeoffset` to tdslite as `nvarchar`. See [Data types](https://tdslite.github.io/tdslite/latest/latest/reference/data-types/#types-sql-server-converts).
+That's expected: SQL Server sends `date`, `time`, `datetime2` and `datetimeoffset` to tdslite as `nvarchar`. See [Data types](https://tdslite.github.io/tdslite/latest/reference/data-types/#types-sql-server-converts).
 
 ### The result reports `request_too_large`
 
-The query doesn't fit into the network buffer. Shorten it, or enlarge the buffer; see [Limits](https://tdslite.github.io/tdslite/latest/latest/reference/limits/index.md).
+The query doesn't fit into the network buffer. Shorten it, or enlarge the buffer; see [Limits](https://tdslite.github.io/tdslite/latest/reference/limits/index.md).
 
 ### The result reports `network_error` while reading rows
 
@@ -4461,7 +4461,7 @@ The response couldn't be processed: it has a column of an unsupported type (e.g.
 
 ### Error 3989 after `BEGIN TRAN` on a TLS connection
 
-On TLS connections, a transaction must start and end within one query. See [Connect with TLS](https://tdslite.github.io/tdslite/latest/latest/how-to/tls/#keep-transactions-inside-one-query).
+On TLS connections, a transaction must start and end within one query. See [Connect with TLS](https://tdslite.github.io/tdslite/latest/how-to/tls/#keep-transactions-inside-one-query).
 
 ## Hardware
 
@@ -4469,7 +4469,7 @@ On TLS connections, a transaction must start and end within one query. See [Conn
 
 Most Ethernet libraries implement the `EthernetClient` interface and work with `tdsl::arduino_driver` directly. If yours doesn't, you can:
 
-1. write a wrapper class for it, see [Write a network backend](https://tdslite.github.io/tdslite/latest/latest/how-to/custom-backend/index.md);
+1. write a wrapper class for it, see [Write a network backend](https://tdslite.github.io/tdslite/latest/how-to/custom-backend/index.md);
 1. ask the library's author to implement a compatible interface;
 1. [open an issue](https://github.com/tdslite/tdslite/issues) to suggest support in tdslite, if the library is widely used.
 
@@ -4482,14 +4482,14 @@ Most Ethernet libraries implement the `EthernetClient` interface and work with `
 
 Facts about tdslite, to look up while you work.
 
-- [Connection parameters](https://tdslite.github.io/tdslite/latest/latest/reference/connection-parameters/index.md): every field of `connection_parameters`, with its default
-- [Data types](https://tdslite.github.io/tdslite/latest/latest/reference/data-types/index.md): how SQL types are read and bound
-- [Results and error codes](https://tdslite.github.io/tdslite/latest/latest/reference/errors/index.md): what `connect`, `execute_query`, `execute_rpc` and the backends return
-- [Network backends](https://tdslite.github.io/tdslite/latest/latest/reference/network-backends/index.md): headers, driver types and options per platform
-- [Limits](https://tdslite.github.io/tdslite/latest/latest/reference/limits/index.md): query and row sizes, packet size, memory figures
-- [Examples](https://tdslite.github.io/tdslite/latest/latest/reference/examples/index.md): the example programs in the repository
-- [Tested hardware](https://tdslite.github.io/tdslite/latest/latest/reference/tested-hardware/index.md)
-- [C++ API](https://tdslite.github.io/tdslite/latest/latest/reference/api/index.md): the classes and functions, generated from the source
+- [Connection parameters](https://tdslite.github.io/tdslite/latest/reference/connection-parameters/index.md): every field of `connection_parameters`, with its default
+- [Data types](https://tdslite.github.io/tdslite/latest/reference/data-types/index.md): how SQL types are read and bound
+- [Results and error codes](https://tdslite.github.io/tdslite/latest/reference/errors/index.md): what `connect`, `execute_query`, `execute_rpc` and the backends return
+- [Network backends](https://tdslite.github.io/tdslite/latest/reference/network-backends/index.md): headers, driver types and options per platform
+- [Limits](https://tdslite.github.io/tdslite/latest/reference/limits/index.md): query and row sizes, packet size, memory figures
+- [Examples](https://tdslite.github.io/tdslite/latest/reference/examples/index.md): the example programs in the repository
+- [Tested hardware](https://tdslite.github.io/tdslite/latest/reference/tested-hardware/index.md)
+- [C++ API](https://tdslite.github.io/tdslite/latest/reference/api/index.md): the classes and functions, generated from the source
 
 ## For AI assistants
 
@@ -4521,16 +4521,16 @@ The whole documentation is also available as plain Markdown, in the [llms.txt](h
 | `conn_retry_count`    | `uint32_t` | `10`        | Connection attempts before `connect` gives up, at most 65535          |
 | `conn_retry_delay_ms` | `uint32_t` | `3000`      | Milliseconds between connection attempts, at most 65535               |
 
-`connect` checks the parameters before connecting, and returns an [error code](https://tdslite.github.io/tdslite/latest/latest/reference/errors/#connect) when one is out of range.
+`connect` checks the parameters before connecting, and returns an [error code](https://tdslite.github.io/tdslite/latest/reference/errors/#connect) when one is out of range.
 
-The login struct has more fields (`client_program_version`, `client_pid`, option flags, ...) that map directly to the TDS login packet. Leave them at their defaults unless you know the protocol; see the [C++ API](https://tdslite.github.io/tdslite/latest/latest/reference/api/index.md).
+The login struct has more fields (`client_program_version`, `client_pid`, option flags, ...) that map directly to the TDS login packet. Leave them at their defaults unless you know the protocol; see the [C++ API](https://tdslite.github.io/tdslite/latest/reference/api/index.md).
 
 ## Packet size
 
 The packet size is the size of the TDS packets that client and server exchange. The server may grant a different size than the one asked for. The login itself is sent in packets of at most 4096 bytes.
 
 - On small boards, use 512 with a network buffer somewhat larger than that.
-- On TLS connections, the packet size must not exceed what one TLS record can hold; see [Connect with TLS](https://tdslite.github.io/tdslite/latest/latest/how-to/tls/index.md).
+- On TLS connections, the packet size must not exceed what one TLS record can hold; see [Connect with TLS](https://tdslite.github.io/tdslite/latest/how-to/tls/index.md).
 
 # Data types
 
@@ -4618,14 +4618,14 @@ When the result is `false` and none of the three flags is set, SQL Server report
 
 `execute_rpc` returns a `tdsl::expected<tdsl::uint32_t, e_rpc_error_code>`. When it converts to `true`, `get()` is the number of rows affected or returned. Otherwise `error()` is a `tdsl::detail::e_rpc_error_code`:
 
-| Value               | Meaning                                                                                                                                                                                                                                                                 |
-| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `invalid_mode`      | The mode isn't supported. Only `tdsl::rpc_mode::executesql` is                                                                                                                                                                                                          |
-| `request_too_large` | The request doesn't fit into the network buffer. Nothing was sent                                                                                                                                                                                                       |
-| `invalid_response`  | The response couldn't be processed completely                                                                                                                                                                                                                           |
-| `server_error`      | SQL Server reported an error. Its message went to the info callback. Not reported for some errors inside stored procedures; see [Call a stored procedure](https://tdslite.github.io/tdslite/latest/latest/how-to/stored-procedures/#detect-errors-inside-the-procedure) |
-| `network_error`     | Sending or receiving failed. Reconnect                                                                                                                                                                                                                                  |
-| `invalid_parameter` | A parameter has an unsupported type or an invalid size. Nothing was sent                                                                                                                                                                                                |
+| Value               | Meaning                                                                                                                                                                                                                                                          |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `invalid_mode`      | The mode isn't supported. Only `tdsl::rpc_mode::executesql` is                                                                                                                                                                                                   |
+| `request_too_large` | The request doesn't fit into the network buffer. Nothing was sent                                                                                                                                                                                                |
+| `invalid_response`  | The response couldn't be processed completely                                                                                                                                                                                                                    |
+| `server_error`      | SQL Server reported an error. Its message went to the info callback. Not reported for some errors inside stored procedures; see [Call a stored procedure](https://tdslite.github.io/tdslite/latest/how-to/stored-procedures/#detect-errors-inside-the-procedure) |
+| `network_error`     | Sending or receiving failed. Reconnect                                                                                                                                                                                                                           |
+| `invalid_parameter` | A parameter has an unsupported type or an invalid size. Nothing was sent                                                                                                                                                                                         |
 
 ## Info callback
 
@@ -4724,7 +4724,7 @@ Backend options are set through `driver.network()`, before `connect`.
 
 ## Arduino
 
-`tdsl::arduino_driver<Client>` works with any client type that has the `EthernetClient` interface: `EthernetClient`, `WiFiClient`, `WiFiClientSecure`, or your own (see [Write a network backend](https://tdslite.github.io/tdslite/latest/latest/how-to/custom-backend/index.md)). The network interface (e.g. `Ethernet.begin()`) must be up before `connect`.
+`tdsl::arduino_driver<Client>` works with any client type that has the `EthernetClient` interface: `EthernetClient`, `WiFiClient`, `WiFiClientSecure`, or your own (see [Write a network backend](https://tdslite.github.io/tdslite/latest/how-to/custom-backend/index.md)). The network interface (e.g. `Ethernet.begin()`) must be up before `connect`.
 
 | Function                                                              | Description                                                                                                                                                             |
 | --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -4776,8 +4776,8 @@ Compiled libraries, built by tdslite's CMake project: link with `tdslite.net.asi
 
 ## Related
 
-- [Results and error codes](https://tdslite.github.io/tdslite/latest/latest/reference/errors/#backends): each backend's error codes
-- [The network abstraction](https://tdslite.github.io/tdslite/latest/latest/explanation/network-abstraction/index.md)
+- [Results and error codes](https://tdslite.github.io/tdslite/latest/reference/errors/#backends): each backend's error codes
+- [The network abstraction](https://tdslite.github.io/tdslite/latest/explanation/network-abstraction/index.md)
 
 # Limits
 
@@ -4866,7 +4866,7 @@ In the Arduino IDE, they're under **File → Examples → tdslite** once the lib
 
 ## Projects
 
-Complete projects for the ESP32 and the ESP8266, each with a sketch, `setup.sql` and `queries.sql`. Their guides are under [Projects](https://tdslite.github.io/tdslite/latest/latest/how-to/projects/index.md).
+Complete projects for the ESP32 and the ESP8266, each with a sketch, `setup.sql` and `queries.sql`. Their guides are under [Projects](https://tdslite.github.io/tdslite/latest/how-to/projects/index.md).
 
 | Example                                                                                           | Libraries       | Shows                                                                |
 | ------------------------------------------------------------------------------------------------- | --------------- | -------------------------------------------------------------------- |
@@ -4928,7 +4928,7 @@ You can donate hardware, or a few bucks, to get more boards tested. See [the con
 
 The classes and functions of tdslite, generated from the comments in the headers with Doxygen.
 
-[Open the C++ API reference](https://tdslite.github.io/tdslite/latest/latest/reference/cpp-api/index.md)
+[Open the C++ API reference](https://tdslite.github.io/tdslite/latest/reference/cpp-api/index.md)
 
 It covers the user-facing headers:
 
@@ -5049,11 +5049,11 @@ Several public types are declared in the `tdsl::detail` namespace and re-exporte
 
 Background reading: why tdslite works the way it does. None of this is needed to use the library, but it helps you make good choices with it.
 
-- [Design goals](https://tdslite.github.io/tdslite/latest/latest/explanation/design/index.md): what tdslite is for, and what it leaves out
-- [The network abstraction](https://tdslite.github.io/tdslite/latest/latest/explanation/network-abstraction/index.md): why the library doesn't do its own networking
-- [Memory model](https://tdslite.github.io/tdslite/latest/latest/explanation/memory-model/index.md): where the bytes go, and why rows arrive through a callback
-- [TDS versions and encryption](https://tdslite.github.io/tdslite/latest/latest/explanation/tds-and-tls/index.md): what TDS 7.1 and TDS 8.0 strict mode mean for you
-- [Direct connections and gateways](https://tdslite.github.io/tdslite/latest/latest/explanation/direct-vs-gateway/index.md): when a device should talk to SQL Server itself, and when through an API
+- [Design goals](https://tdslite.github.io/tdslite/latest/explanation/design/index.md): what tdslite is for, and what it leaves out
+- [The network abstraction](https://tdslite.github.io/tdslite/latest/explanation/network-abstraction/index.md): why the library doesn't do its own networking
+- [Memory model](https://tdslite.github.io/tdslite/latest/explanation/memory-model/index.md): where the bytes go, and why rows arrive through a callback
+- [TDS versions and encryption](https://tdslite.github.io/tdslite/latest/explanation/tds-and-tls/index.md): what TDS 7.1 and TDS 8.0 strict mode mean for you
+- [Direct connections and gateways](https://tdslite.github.io/tdslite/latest/explanation/direct-vs-gateway/index.md): when a device should talk to SQL Server itself, and when through an API
 
 # Design goals
 
@@ -5066,7 +5066,7 @@ Most SQL Server clients assume a computer with megabytes of memory, threads and 
 That shapes the API:
 
 - **You own the big allocations.** The network buffer is yours, sized by you, often a global array. tdslite never grows it.
-- **Rows aren't collected.** They go to a callback, one at a time, and are gone when it returns. See the [memory model](https://tdslite.github.io/tdslite/latest/latest/explanation/memory-model/index.md).
+- **Rows aren't collected.** They go to a callback, one at a time, and are gone when it returns. See the [memory model](https://tdslite.github.io/tdslite/latest/explanation/memory-model/index.md).
 - **Optional work is opt-in.** Column names, for example, aren't stored unless you ask for them.
 - **No exceptions, no RTTI.** Errors are return values, so tdslite builds with `-fno-exceptions -fno-rtti`, the default on many embedded toolchains.
 
@@ -5080,7 +5080,7 @@ It's also header-only: there is no library to build and link, and the compiler r
 
 The protocol tdslite speaks, MS-TDS, is decades old and carries many features that small devices never need. tdslite doesn't aim to implement the specification to the letter. It implements what typical embedded use needs (logging in, running queries and parameterized queries, reading result sets, encryption) and adds the rest as it's needed, rather than up front.
 
-That's why, for example, it logs in as a TDS 7.1 client: it's enough for the common data types, and SQL Server converts the newer ones to types a 7.1 client understands. [TDS versions and encryption](https://tdslite.github.io/tdslite/latest/latest/explanation/tds-and-tls/index.md) has the details.
+That's why, for example, it logs in as a TDS 7.1 client: it's enough for the common data types, and SQL Server converts the newer ones to types a 7.1 client understands. [TDS versions and encryption](https://tdslite.github.io/tdslite/latest/explanation/tds-and-tls/index.md) has the details.
 
 ## Two parts
 
@@ -5089,7 +5089,7 @@ tdslite is made of two parts, in two folders of the repository:
 - [`src/tdslite`](https://github.com/tdslite/tdslite/tree/main/src/tdslite): the protocol. It builds TDS packets and parses responses, and knows nothing about networks.
 - [`src/tdslite-net`](https://github.com/tdslite/tdslite/tree/main/src/tdslite-net): the network backends that carry the packets: Arduino clients, BSD sockets, ESP-IDF's esp-tls, Boost.ASIO.
 
-The main class, `tdsl::driver<NetImpl>`, joins the two: `NetImpl` is the backend. [The network abstraction](https://tdslite.github.io/tdslite/latest/latest/explanation/network-abstraction/index.md) explains why they are kept apart.
+The main class, `tdsl::driver<NetImpl>`, joins the two: `NetImpl` is the backend. [The network abstraction](https://tdslite.github.io/tdslite/latest/explanation/network-abstraction/index.md) explains why they are kept apart.
 
 # The network abstraction
 
@@ -5127,8 +5127,8 @@ The driver lays each packet out in the network buffer with its 8-byte header dir
 
 ## Related
 
-- [Write a network backend](https://tdslite.github.io/tdslite/latest/latest/how-to/custom-backend/index.md)
-- [Network backends](https://tdslite.github.io/tdslite/latest/latest/reference/network-backends/index.md)
+- [Write a network backend](https://tdslite.github.io/tdslite/latest/how-to/custom-backend/index.md)
+- [Network backends](https://tdslite.github.io/tdslite/latest/reference/network-backends/index.md)
 
 # Memory model
 
@@ -5145,7 +5145,7 @@ tdsl::arduino_driver<EthernetClient> driver{net_buf};
 
 tdslite uses it both ways: it builds outgoing packets in it, and receives responses into it. It never reallocates it. This makes the biggest piece of tdslite's memory use visible and fixed at compile time: the IDE's "global variables use ... bytes" includes it, and nothing grows behind your back.
 
-The cost of a fixed buffer is that two things have to fit into it: the longest query you send, and the largest row you receive. The [how-to guide](https://tdslite.github.io/tdslite/latest/latest/how-to/memory/index.md) shows how to size it.
+The cost of a fixed buffer is that two things have to fit into it: the longest query you send, and the largest row you receive. The [how-to guide](https://tdslite.github.io/tdslite/latest/how-to/memory/index.md) shows how to size it.
 
 ## Rows stream through
 
@@ -5167,7 +5167,7 @@ While a query runs, tdslite allocates a few small descriptors from the heap:
 
 Between queries, tdslite holds no heap memory of its own.
 
-By default this uses `malloc` and `free`. You can [supply your own functions](https://tdslite.github.io/tdslite/latest/latest/how-to/custom-allocator/index.md), e.g. to serve them from a static pool on a system without a heap, or to trace them. If an allocation fails, the query fails with `response_error`, and the connection remains usable.
+By default this uses `malloc` and `free`. You can [supply your own functions](https://tdslite.github.io/tdslite/latest/how-to/custom-allocator/index.md), e.g. to serve them from a static pool on a system without a heap, or to trace them. If an allocation fails, the query fails with `response_error`, and the connection remains usable.
 
 ## Strings in flash
 
@@ -5175,8 +5175,8 @@ On AVR boards (Uno, Mega, Nano), string literals are copied into RAM at startup,
 
 ## Related
 
-- [Fit tdslite into a small RAM budget](https://tdslite.github.io/tdslite/latest/latest/how-to/memory/index.md)
-- [Limits](https://tdslite.github.io/tdslite/latest/latest/reference/limits/index.md)
+- [Fit tdslite into a small RAM budget](https://tdslite.github.io/tdslite/latest/how-to/memory/index.md)
+- [Limits](https://tdslite.github.io/tdslite/latest/reference/limits/index.md)
 
 # TDS versions and encryption
 
@@ -5186,7 +5186,7 @@ SQL Server speaks TDS, the *Tabular Data Stream* protocol, described in Microsof
 
 A client tells SQL Server which TDS version it speaks when it logs in, and the server shapes its answers to fit. tdslite logs in as TDS 7.1, the version of SQL Server 2000.
 
-That's a deliberate trade. TDS 7.1 covers the classic data types, and its messages are simple to parse, which keeps the library small. For the types that came later, SQL Server does the work: it converts them into types a 7.1 client understands before sending them. A `datetime2` arrives as a string, a `varchar(max)` as `text`. The [data types reference](https://tdslite.github.io/tdslite/latest/latest/reference/data-types/#types-sql-server-converts) lists the conversions.
+That's a deliberate trade. TDS 7.1 covers the classic data types, and its messages are simple to parse, which keeps the library small. For the types that came later, SQL Server does the work: it converts them into types a 7.1 client understands before sending them. A `datetime2` arrives as a string, a `varchar(max)` as `text`. The [data types reference](https://tdslite.github.io/tdslite/latest/reference/data-types/#types-sql-server-converts) lists the conversions.
 
 What a 7.1 client can't have is the newer protocol features. One of them shows up with encryption; see [transactions over TLS](#transactions-over-tls) below.
 
@@ -5212,7 +5212,7 @@ Inside the encrypted channel, tdslite still logs in as TDS 7.1.
 
 ## One packet per record
 
-Under strict mode, SQL Server expects each TDS packet to arrive in a single TLS record, and drops the connection when one is split. That's why the packet size and the TLS client's record size have to agree, and why tdslite's TLS support refuses a packet larger than a record instead of sending it in pieces. See [Connect with TLS](https://tdslite.github.io/tdslite/latest/latest/how-to/tls/index.md).
+Under strict mode, SQL Server expects each TDS packet to arrive in a single TLS record, and drops the connection when one is split. That's why the packet size and the TLS client's record size have to agree, and why tdslite's TLS support refuses a packet larger than a record instead of sending it in pieces. See [Connect with TLS](https://tdslite.github.io/tdslite/latest/how-to/tls/index.md).
 
 ## Transactions over TLS
 
@@ -5237,7 +5237,7 @@ A device can store its data in SQL Server in two ways: connect to the server its
 
 - **The device holds a database login.** Anyone with the device can read the password from its flash. The login can do whatever its permissions allow, from anywhere that can reach the server, until you change the password. With a gateway, the device holds a token that only works on the gateway, and that you can revoke on its own.
 - **The server must be reachable from the device.** On the same network that's a given. Over the internet, it means opening SQL Server's port, which exposes it to password guessing and to any flaw in the server. Don't do that for an on-premises server; use a VPN, or a gateway. Azure SQL is made to be reached over the internet, behind its firewall rules.
-- **Without TLS, the traffic can be read.** TDS sends the password obfuscated, not encrypted, and the data in plain text. On a network you don't control, use [TLS](https://tdslite.github.io/tdslite/latest/latest/how-to/tls/index.md), which needs a board that can do it and a server that accepts TDS 8.0 strict connections.
+- **Without TLS, the traffic can be read.** TDS sends the password obfuscated, not encrypted, and the data in plain text. On a network you don't control, use [TLS](https://tdslite.github.io/tdslite/latest/how-to/tls/index.md), which needs a board that can do it and a server that accepts TDS 8.0 strict connections.
 - **The firmware knows the schema.** An `INSERT` in the firmware has to change when the table does. A stored procedure moves that SQL to the server, so you can change the table without updating the devices.
 - **Each device holds a connection.** SQL Server handles hundreds of connections without trouble. For thousands of devices, or devices that connect and disconnect all the time, a gateway that collects the data and writes it in batches is easier on the server.
 
@@ -5249,13 +5249,13 @@ A gateway is the better choice when devices are spread over networks you don't c
 
 ## If you connect directly
 
-- Give the devices a login of their own, with only the permissions they need: `INSERT` on one table, or `EXECUTE` on one stored procedure. See [Log sensor readings](https://tdslite.github.io/tdslite/latest/latest/how-to/log-sensor-data/#create-the-table-and-a-login) and [Call a stored procedure](https://tdslite.github.io/tdslite/latest/latest/how-to/stored-procedures/#let-a-device-run-only-the-procedure).
+- Give the devices a login of their own, with only the permissions they need: `INSERT` on one table, or `EXECUTE` on one stored procedure. See [Log sensor readings](https://tdslite.github.io/tdslite/latest/how-to/log-sensor-data/#create-the-table-and-a-login) and [Call a stored procedure](https://tdslite.github.io/tdslite/latest/how-to/stored-procedures/#let-a-device-run-only-the-procedure).
 - Use TLS whenever the network isn't fully yours.
 - Don't expose an on-premises SQL Server's port to the internet.
 - Plan to change the password: keep it in one place in the firmware, or in a configuration the device reads at startup, so a new one is easy to deploy.
 
 ## Related
 
-- [Design goals](https://tdslite.github.io/tdslite/latest/latest/explanation/design/index.md): what tdslite is for
-- [TDS versions and encryption](https://tdslite.github.io/tdslite/latest/latest/explanation/tds-and-tls/index.md)
-- [Connect to Azure SQL Database](https://tdslite.github.io/tdslite/latest/latest/how-to/azure-sql/index.md)
+- [Design goals](https://tdslite.github.io/tdslite/latest/explanation/design/index.md): what tdslite is for
+- [TDS versions and encryption](https://tdslite.github.io/tdslite/latest/explanation/tds-and-tls/index.md)
+- [Connect to Azure SQL Database](https://tdslite.github.io/tdslite/latest/how-to/azure-sql/index.md)

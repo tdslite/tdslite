@@ -3,7 +3,7 @@
 A lightweight, header-only SQL Server client in pure C++11.\
 Query a database from an Arduino Uno with 2 kB of RAM, or from anything bigger.
 
-[Get started](https://tdslite.github.io/tdslite/latest/latest/tutorials/index.md) [Install](https://tdslite.github.io/tdslite/latest/latest/how-to/install/index.md) [View on GitHub](https://github.com/tdslite/tdslite)
+[Get started](https://tdslite.github.io/tdslite/latest/tutorials/index.md) [Install](https://tdslite.github.io/tdslite/latest/how-to/install/index.md) [View on GitHub](https://github.com/tdslite/tdslite)
 
 - Header-only
 
@@ -64,33 +64,33 @@ void setup() {
 
 ## Where to go next
 
-- **[Tutorials](https://tdslite.github.io/tdslite/latest/latest/tutorials/index.md)**
+- **[Tutorials](https://tdslite.github.io/tdslite/latest/tutorials/index.md)**
 
   New to tdslite? Run your first query on Arduino, PlatformIO, ESP-IDF or a desktop computer, step by step.
 
-- **[How-to guides](https://tdslite.github.io/tdslite/latest/latest/how-to/index.md)**
+- **[How-to guides](https://tdslite.github.io/tdslite/latest/how-to/index.md)**
 
   Recipes for a specific job: parameterized queries, TLS, error handling, squeezing into a small RAM budget.
 
-- **[Reference](https://tdslite.github.io/tdslite/latest/latest/reference/index.md)**
+- **[Reference](https://tdslite.github.io/tdslite/latest/reference/index.md)**
 
   Connection parameters, type mappings, error codes, limits and the C++ API.
 
-- **[Explanation](https://tdslite.github.io/tdslite/latest/latest/explanation/index.md)**
+- **[Explanation](https://tdslite.github.io/tdslite/latest/explanation/index.md)**
 
   Why tdslite is built the way it is: the design goals, the network abstraction, the memory model and TDS encryption.
 
 ## Frequently asked questions
 
-**Can an Arduino connect to SQL Server directly?** : Yes. tdslite speaks SQL Server's own protocol (TDS), so an Arduino with an Ethernet shield or Wi-Fi logs in and runs queries without a web service or gateway in between. It runs on an Arduino Uno, with 2 kB of RAM. See the [Arduino tutorial](https://tdslite.github.io/tdslite/latest/latest/tutorials/arduino/index.md).
+**Can an Arduino connect to SQL Server directly?** : Yes. tdslite speaks SQL Server's own protocol (TDS), so an Arduino with an Ethernet shield or Wi-Fi logs in and runs queries without a web service or gateway in between. It runs on an Arduino Uno, with 2 kB of RAM. See the [Arduino tutorial](https://tdslite.github.io/tdslite/latest/tutorials/arduino/index.md).
 
-**Does it work with ESP32 and ESP8266?** : Yes, with the Arduino core (`WiFiClient`, or `WiFiClientSecure` for TLS), PlatformIO, or ESP-IDF. See the [PlatformIO](https://tdslite.github.io/tdslite/latest/latest/tutorials/platformio/index.md) and [ESP-IDF](https://tdslite.github.io/tdslite/latest/latest/tutorials/esp-idf/index.md) tutorials, and [Connect an ESP8266](https://tdslite.github.io/tdslite/latest/latest/how-to/esp8266/index.md).
+**Does it work with ESP32 and ESP8266?** : Yes, with the Arduino core (`WiFiClient`, or `WiFiClientSecure` for TLS), PlatformIO, or ESP-IDF. See the [PlatformIO](https://tdslite.github.io/tdslite/latest/tutorials/platformio/index.md) and [ESP-IDF](https://tdslite.github.io/tdslite/latest/tutorials/esp-idf/index.md) tutorials, and [Connect an ESP8266](https://tdslite.github.io/tdslite/latest/how-to/esp8266/index.md).
 
-**Which SQL Server versions are supported?** : CI tests SQL Server 2017, 2019, 2022 and 2025 on every pull request. Encrypted connections need SQL Server 2025, SQL Server 2022 on Windows, or Azure SQL. See [Limits](https://tdslite.github.io/tdslite/latest/latest/reference/limits/#platform), and [Connect to Azure SQL Database](https://tdslite.github.io/tdslite/latest/latest/how-to/azure-sql/index.md) (not tested in CI).
+**Which SQL Server versions are supported?** : CI tests SQL Server 2017, 2019, 2022 and 2025 on every pull request. Encrypted connections need SQL Server 2025, SQL Server 2022 on Windows, or Azure SQL. See [Limits](https://tdslite.github.io/tdslite/latest/reference/limits/#platform), and [Connect to Azure SQL Database](https://tdslite.github.io/tdslite/latest/how-to/azure-sql/index.md) (not tested in CI).
 
-**Is the connection encrypted?** : It can be: tdslite supports TLS in TDS 8.0 strict mode on ESP32, ESP8266, ESP-IDF and desktop. The plaintext backends send everything unencrypted. See [Connect with TLS](https://tdslite.github.io/tdslite/latest/latest/how-to/tls/index.md).
+**Is the connection encrypted?** : It can be: tdslite supports TLS in TDS 8.0 strict mode on ESP32, ESP8266, ESP-IDF and desktop. The plaintext backends send everything unencrypted. See [Connect with TLS](https://tdslite.github.io/tdslite/latest/how-to/tls/index.md).
 
-**Does it support parameterized queries?** : Yes, with `execute_rpc`, which sends the values separately from the SQL text. See [Run parameterized queries](https://tdslite.github.io/tdslite/latest/latest/how-to/parameterized-queries/index.md).
+**Does it support parameterized queries?** : Yes, with `execute_rpc`, which sends the values separately from the SQL text. See [Run parameterized queries](https://tdslite.github.io/tdslite/latest/how-to/parameterized-queries/index.md).
 
 **Does it support Windows authentication?** : No, only SQL Server authentication (user name and password).
 

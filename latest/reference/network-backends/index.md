@@ -21,7 +21,7 @@ Backend options are set through `driver.network()`, before `connect`.
 
 ## Arduino
 
-`tdsl::arduino_driver<Client>` works with any client type that has the `EthernetClient` interface: `EthernetClient`, `WiFiClient`, `WiFiClientSecure`, or your own (see [Write a network backend](https://tdslite.github.io/tdslite/latest/latest/how-to/custom-backend/index.md)). The network interface (e.g. `Ethernet.begin()`) must be up before `connect`.
+`tdsl::arduino_driver<Client>` works with any client type that has the `EthernetClient` interface: `EthernetClient`, `WiFiClient`, `WiFiClientSecure`, or your own (see [Write a network backend](https://tdslite.github.io/tdslite/latest/how-to/custom-backend/index.md)). The network interface (e.g. `Ethernet.begin()`) must be up before `connect`.
 
 | Function                                                              | Description                                                                                                                                                             |
 | --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -73,5 +73,5 @@ Compiled libraries, built by tdslite's CMake project: link with `tdslite.net.asi
 
 ## Related
 
-- [Results and error codes](https://tdslite.github.io/tdslite/latest/latest/reference/errors/#backends): each backend's error codes
-- [The network abstraction](https://tdslite.github.io/tdslite/latest/latest/explanation/network-abstraction/index.md)
+- [Results and error codes](https://tdslite.github.io/tdslite/latest/reference/errors/#backends): each backend's error codes
+- [The network abstraction](https://tdslite.github.io/tdslite/latest/explanation/network-abstraction/index.md)
