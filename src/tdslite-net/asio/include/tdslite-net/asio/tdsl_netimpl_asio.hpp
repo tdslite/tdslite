@@ -56,6 +56,11 @@ namespace tdsl { namespace net {
          */
         TDSL_SYMBOL_VISIBLE ~tdsl_netimpl_asio();
 
+        // Not copyable: a copy would share the connection, and its network
+        // buffer would point into the other object's storage
+        tdsl_netimpl_asio(const tdsl_netimpl_asio &)             = delete;
+        tdsl_netimpl_asio & operator=(const tdsl_netimpl_asio &) = delete;
+
         // --------------------------------------------------------------------------------
 
         /**

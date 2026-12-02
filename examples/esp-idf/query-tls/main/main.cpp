@@ -9,7 +9,8 @@
  * Needs SQL Server 2025 (or SQL Server 2022 on Windows, or Azure
  * SQL) with a TLS certificate configured. The server's certificate
  * is checked against the CA in main/ca.pem, or against ESP-IDF's
- * certificate bundle (menuconfig).
+ * certificate bundle (menuconfig), including its validity dates: the
+ * clock is set via SNTP first. Needs ESP-IDF 5.1 or newer.
  *
  * SPDX-License-Identifier:    MIT
  * ____________________________________________________
@@ -20,6 +21,7 @@
 #include <esp_event.h>
 #include <esp_log.h>
 #include <esp_netif.h>
+#include <esp_netif_sntp.h>
 #include <esp_system.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
@@ -27,6 +29,7 @@
 #include <protocol_examples_common.h>
 
 #include <cstring>
+#include <ctime>
 
 static const char * TAG = "tdslite-example";
 
@@ -67,11 +70,36 @@ static void print_encrypted(void *, const tdsl::tds_colmetadata_token &,
              row [0].as<tdsl::int32_t>() == 1 ? "encrypted" : "NOT encrypted");
 }
 
+// Checking the certificate's validity dates needs the current time
+static bool set_clock() {
+    if (std::strlen(CONFIG_TDSLITE_EXAMPLE_NTP_SERVER) == 0) {
+        return true;
+    }
+    ESP_LOGI(TAG, "setting the clock from %s", CONFIG_TDSLITE_EXAMPLE_NTP_SERVER);
+    esp_sntp_config_t cfg = ESP_NETIF_SNTP_DEFAULT_CONFIG(CONFIG_TDSLITE_EXAMPLE_NTP_SERVER);
+    esp_netif_sntp_init(&cfg);
+    const bool ok = esp_netif_sntp_sync_wait(pdMS_TO_TICKS(30000)) == ESP_OK;
+    esp_netif_sntp_deinit();
+    if (not ok) {
+        ESP_LOGE(TAG, "no answer from the NTP server");
+        return false;
+    }
+    const std::time_t now = std::time(nullptr);
+    char text [32];
+    std::strftime(text, sizeof(text), "%Y-%m-%d %H:%M:%S", std::gmtime(&now));
+    ESP_LOGI(TAG, "the time is %s UTC", text);
+    return true;
+}
+
 extern "C" void app_main(void) {
     ESP_ERROR_CHECK(nvs_flash_init());
     ESP_ERROR_CHECK(esp_netif_init());
     ESP_ERROR_CHECK(esp_event_loop_create_default());
     ESP_ERROR_CHECK(example_connect());
+
+    if (not set_clock()) {
+        return;
+    }
 
     // How the server's certificate is checked
     tdsl::net::tdsl_esp_tls_options tls;
