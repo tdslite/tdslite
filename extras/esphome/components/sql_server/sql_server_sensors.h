@@ -51,6 +51,11 @@ public:
         pending_ = true;
         sql_request request;
         request.query = query_;
+        // A query of a sensor only reads, so it can safely run again. It
+        // shouldn't wait for the server, though: the sensor would keep
+        // showing an old value.
+        request.resend_if_lost      = true;
+        request.wait_for_connection = false;
         parent_->submit(std::move(request), [this](const SQLResult & result) {
             pending_ = false;
             if (not result.ok) {

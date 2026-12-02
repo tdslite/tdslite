@@ -68,6 +68,9 @@ rc522_spi:
         parameters:
           - !lambda "return x;"
           - "front-door"
+        # Someone is waiting at the door: if the server is unreachable,
+        # say so at once (on_error) rather than open the door later
+        wait_for_connection: false
         on_result:
           - if:
               condition:

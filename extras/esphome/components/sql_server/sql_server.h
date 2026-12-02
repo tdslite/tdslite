@@ -48,7 +48,7 @@ inline sql_value to_sql_value(float v) {
     return sql_value::real(v);
 }
 inline sql_value to_sql_value(double v) {
-    return sql_value::real(static_cast<float>(v));
+    return sql_value::real8(v);
 }
 inline sql_value to_sql_value(const std::string & v) {
     return sql_value::text(v);
@@ -89,6 +89,12 @@ public:
 
     void set_max_text_size(size_t v) {
         settings_.max_text_size = v;
+    }
+    void set_connect_timeout(uint32_t ms) {
+        settings_.connect_timeout_ms = ms;
+    }
+    void set_response_timeout(uint32_t ms) {
+        settings_.io_timeout_ms = ms;
     }
     /// TLS (TDS 8.0 strict mode): trust these CA certificates (PEM)
     void set_tls_ca_certificate(const std::string & v) {
@@ -169,10 +175,18 @@ public:
     void set_wants_result(bool v) {
         wants_result_ = v;
     }
+    void set_retry(bool v) {
+        retry_ = v;
+    }
+    void set_wait_for_connection(bool v) {
+        wait_for_connection_ = v;
+    }
 
     void play(const Ts &... x) override {
         sql_request request;
-        request.query = this->query_.value(x...);
+        request.query               = this->query_.value(x...);
+        request.resend_if_lost      = retry_;
+        request.wait_for_connection = wait_for_connection_;
         request.params.reserve(params_.size());
         for (const auto & p : params_) {
             request.params.push_back(p(x...));
@@ -196,6 +210,8 @@ protected:
     SQLServerComponent * parent_;
     std::vector<std::function<sql_value(const Ts &...)>> params_;
     bool wants_result_{false};
+    bool retry_{false};
+    bool wait_for_connection_{true};
     Trigger<const SQLResult &, Ts...> result_trigger_;
     Trigger<const SQLResult &, Ts...> error_trigger_;
 };

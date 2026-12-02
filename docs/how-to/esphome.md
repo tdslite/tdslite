@@ -91,6 +91,8 @@ firmware doesn't change when the repository does.
 | `app_name`   | `esphome` | Shown as the program name in SQL Server's session list |
 | `queue_size` | `16`      | Requests that may wait for the server; beyond this, the oldest are dropped |
 | `max_text_size` | `255`  | Text values of a result are cut to this many bytes |
+| `connect_timeout` | `5s` | How long a connection attempt may take |
+| `response_timeout` | `10s` | How long each wait for the server may take: set it above the time your slowest query takes |
 | `tls`        |           | Encrypt the connection; see [below](#encrypt-the-connection) |
 
 The component connects when the first request comes, stays connected,
@@ -111,17 +113,28 @@ type:
 
 | Value                        | Sent as   |
 |------------------------------|-----------|
-| `float`, `double`            | `REAL`    |
+| `float` (a sensor's state)   | `REAL`    |
+| `double`, a constant number with a decimal point | `FLOAT` |
 | integers (`int`, `uint32_t`, ...) | `BIGINT` |
 | `bool`                       | `BIT`     |
-| `std::string`, text          | `VARCHAR` |
+| `std::string`, text          | `NVARCHAR`, from UTF-8 |
 
 SQL Server converts them to the procedure's or the column's types, so a
-`BIGINT` parameter can go into an `INT` column, for example.
+`BIGINT` parameter can go into an `INT` column, for example. Comparing a
+text parameter with an indexed `VARCHAR` column, `CAST` the parameter, so
+that the index is used: `WHERE code = CAST(@p0 AS VARCHAR(20))`.
 
 A sensor that has no reading yet has the state `NaN`. SQL Server can't
-store it, so a request with a `NaN` or infinite `REAL` parameter is
-skipped, with a warning in the log.
+store it, so a request with a `NaN` or infinite parameter is skipped, with
+a warning in the log.
+
+Two more options of `sql_server.execute` say what happens when the server
+can't be reached; see [When a request fails](#when-a-request-fails):
+
+| Option                | Default | Meaning |
+|-----------------------|---------|---------|
+| `wait_for_connection` | `true`  | While the server is unreachable, wait in the queue (`true`), or fail at once (`false`) |
+| `retry`               | `false` | If the connection is lost after sending, send it again (up to 3 times in all) |
 
 ## Act on the result
 
@@ -144,9 +157,11 @@ The whole config is in
 [`extras/esphome/rfid-access.yaml`](https://github.com/tdslite/tdslite/blob/main/extras/esphome/rfid-access.yaml).
 
 `on_error` runs instead of `on_result` when the request failed: a server
-error, a request the component gave up after losing the connection, a
-request dropped from a full queue, or a `NaN` parameter. While the server
-is unreachable, requests wait in the queue, and neither runs yet.
+error, a lost connection, a request dropped from a full queue, or a `NaN`
+parameter. While the server is unreachable, a request with
+`wait_for_connection: true` waits in the queue, and neither runs yet. The
+door reader sets it to `false`, so that someone at the door hears at once
+that the server can't be reached.
 
 ### Read the values
 
@@ -165,7 +180,11 @@ Columns are numbered from 0, in the order of the `SELECT` list:
 | `result.ok`              | `true` in `on_result`, `false` in `on_error` |
 | `result.error`, `result.error_code` | In `on_error`: the message, and SQL Server's error number (0 for other errors) |
 
-`nvarchar` text arrives as UTF-8. Text longer than `max_text_size` is cut.
+`nchar`, `nvarchar` and `ntext` arrive as UTF-8. `char`, `varchar` and
+`text` arrive as stored, which is UTF-8 only under a UTF-8 collation: for
+other text than ASCII, `CAST(x AS NVARCHAR(100))` in the query. Text longer
+than `max_text_size` is cut, at a character boundary. A `uniqueidentifier`
+arrives in its usual text form; binary values as hex.
 Most column types read as you'd expect; a few need a `CAST` in the query:
 
 - `decimal` and `numeric`: `CAST(x AS FLOAT)`, or read them as text with
@@ -200,8 +219,11 @@ Plus the usual options of [sensors](https://esphome.io/components/sensor/),
 | `text_sensor`   | `get_string(column)` | keeps the last state |
 | `binary_sensor` | `get_bool(column)` | unknown |
 
-Errors are also logged, and set the component's warning status. If a query
-is still waiting for the server at its next interval, that run is skipped.
+Errors are also logged, and set the component's warning status. While the
+server is unreachable, a sensor's query fails at once, so the sensor
+doesn't keep showing an old value. A query that runs into a lost connection
+is sent again: it only reads. If a query is still running at the next
+interval, that run is skipped.
 
 ## Encrypt the connection
 
@@ -291,14 +313,21 @@ interval:
 - **Server errors** (a `THROW` in the procedure, a missing permission, a
   wrong column) are logged and counted as failed. The request isn't sent
   again: it would fail the same way.
-- **A lost connection:** the component reconnects and sends the request
-  again. If the server had already run it before the connection dropped,
-  it runs twice. If a duplicate matters, have the procedure ignore
-  repeats, for example by a unique key on the device and the reading's
-  time. After 3 lost connections in a row while sending the same request,
-  the request is given up, in case it's what breaks the connection.
-- **An unreachable server:** requests wait in the queue, and the
-  component keeps trying to connect.
+- **A lost connection after sending:** the request fails, and the
+  component reconnects for the next one. The server may or may not have
+  run it, so it isn't sent again unless the action has `retry: true`. Use
+  that only where running twice does no harm, or have the procedure
+  ignore repeats, for example by a unique key on the device and the
+  reading's time. With `retry: true`, a request that loses the connection
+  3 times in a row is given up, in case it's what breaks the connection.
+- **A slow query:** one that takes longer than `response_timeout` counts as
+  a lost connection. The server may still finish it.
+- **An unreachable server:** the component keeps trying to connect,
+  waiting longer after each failure. Requests with
+  `wait_for_connection: true` (the default for `sql_server.execute`) wait
+  in the queue; others, and the sensors' queries, fail at once.
+- **A restart or an OTA update:** requests still waiting fail; `on_error`
+  may not run before the restart.
 
 ## How it works
 

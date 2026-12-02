@@ -4,8 +4,8 @@
  *
  * Runs the worker (the part of the component that talks
  * to SQL Server) against a real server: typed parameters,
- * NaN readings, server errors, the queue limit and an
- * unreachable server.
+ * NaN readings, server errors, the queue limit, an
+ * unreachable server, lost connections and timeouts.
  *
  * Usage: sql_worker_test [sa password]
  * Needs SQL Server on 127.0.0.1:1433.
@@ -16,9 +16,11 @@
 
 #include "../components/sql_server/sql_worker.h"
 
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <thread>
 
 using namespace tdsl_esphome;
 
@@ -111,23 +113,97 @@ int main(int argc, char ** argv) {
         // Stops promptly while waiting to reconnect
     }
 
-    std::printf("Connection killed by the server: reconnect, and send again\n");
+    std::printf("Unreachable server: requests that don't wait fail at once\n");
+    {
+        sql_settings bad       = s;
+        bad.port               = 1;
+        bad.connect_timeout_ms = 500;
+        bad.reconnect_min_ms   = 5000; // no second attempt during the test
+        sql_worker w{bad, print_log};
+        w.start();
+        std::vector<std::string> results;
+        std::mutex m;
+        auto record = [&](sql_result && r) {
+            std::lock_guard<std::mutex> lock{m};
+            results.push_back(r.ok ? "ok" : r.error);
+        };
+        sql_request waits = query("SELECT 1");
+        waits.on_done     = record;
+        w.submit(std::move(waits));
+        for (int i = 0; i < 2; i++) {
+            sql_request q           = query("SELECT 2");
+            q.wait_for_connection   = false;
+            q.on_done               = record;
+            w.submit(std::move(q));
+        }
+        // Both fail after the first attempt, the one that waits doesn't
+        std::this_thread::sleep_for(std::chrono::milliseconds{2000});
+        {
+            std::lock_guard<std::mutex> lock{m};
+            CHECK(results.size() == 2);
+            for (const auto & r : results) {
+                CHECK(r.find("Not connected: could not connect") == 0);
+            }
+        }
+        // One that comes during the backoff fails without a new attempt
+        sql_request late         = query("SELECT 3");
+        late.wait_for_connection = false;
+        late.on_done             = record;
+        const auto t0            = std::chrono::steady_clock::now();
+        w.submit(std::move(late));
+        for (int i = 0; i < 100; i++) {
+            {
+                std::lock_guard<std::mutex> lock{m};
+                if (results.size() == 3) {
+                    break;
+                }
+            }
+            std::this_thread::sleep_for(std::chrono::milliseconds{10});
+        }
+        CHECK(std::chrono::steady_clock::now() - t0 < std::chrono::milliseconds{400});
+        // Stopping completes the one still waiting
+        CHECK(w.stop(1000));
+        std::lock_guard<std::mutex> lock{m};
+        CHECK(results.size() == 4 && results.back() == "Stopped");
+        CHECK(w.stats().failed == 3);
+    }
+
+    std::printf("Connection killed by the server: not sent again, unless asked\n");
     {
         sql_worker w{s, print_log};
         sql_worker killer{s, print_log};
         w.start();
         killer.start();
+        sql_result r;
+        auto keep = [&r](sql_result && res) { r = std::move(res); };
+        auto kill = [&] {
+            killer.submit(query("DECLARE @k NVARCHAR(32) = N'KILL ' + "
+                                "(SELECT CAST(spid AS NVARCHAR(10)) FROM dbo.esphome_spid); "
+                                "EXEC(@k)"));
+            CHECK(killer.wait_idle(10000));
+        };
         w.submit(query("IF OBJECT_ID('dbo.esphome_spid') IS NOT NULL DROP TABLE dbo.esphome_spid; "
                        "CREATE TABLE dbo.esphome_spid (spid INT, n INT); "
                        "INSERT INTO dbo.esphome_spid VALUES (@@SPID, 0)"));
         CHECK(w.wait_idle(10000));
-        killer.submit(query("DECLARE @k NVARCHAR(32) = N'KILL ' + "
-                            "(SELECT CAST(spid AS NVARCHAR(10)) FROM dbo.esphome_spid); "
-                            "EXEC(@k)"));
-        CHECK(killer.wait_idle(10000));
-        // The first attempt finds the connection gone
-        w.submit(query("UPDATE dbo.esphome_spid SET n = n + 1"));
+        kill();
+        // The connection is gone: this one fails, and isn't sent again
+        sql_request q = query("UPDATE dbo.esphome_spid SET n = n + 1");
+        q.on_done     = keep;
+        w.submit(std::move(q));
         CHECK(w.wait_idle(30000));
+        CHECK(not r.ok && r.error.find("Connection lost: the server may or may not") == 0);
+        // The next one reconnects
+        w.submit(query("UPDATE dbo.esphome_spid SET spid = @@SPID"));
+        CHECK(w.wait_idle(30000));
+        kill();
+        // This one may be sent again
+        q                = query("UPDATE dbo.esphome_spid SET n = n + 1");
+        q.resend_if_lost = true;
+        q.on_done        = keep;
+        w.submit(std::move(q));
+        CHECK(w.wait_idle(30000));
+        CHECK(r.ok);
         killer.submit(query("IF (SELECT n FROM dbo.esphome_spid) <> 1 "
                             "THROW 50003, 'the update ran other than once', 1; "
                             "DROP TABLE dbo.esphome_spid"));
@@ -136,11 +212,28 @@ int main(int argc, char ** argv) {
         const auto ks = killer.stats();
         std::printf("  succeeded %u, failed %u, reconnects %u\n", st.succeeded, st.failed,
                     st.reconnects);
-        CHECK(st.succeeded == 2);
-        CHECK(st.failed == 0);
-        CHECK(st.reconnects == 1);
-        CHECK(ks.succeeded == 2);
+        CHECK(st.succeeded == 3);
+        CHECK(st.failed == 1);
+        CHECK(st.reconnects == 2);
+        CHECK(ks.succeeded == 3);
         CHECK(ks.failed == 0);
+    }
+
+    std::printf("A query slower than the response timeout: fails once\n");
+    {
+        sql_settings quick  = s;
+        quick.io_timeout_ms = 1000;
+        sql_worker w{quick, print_log};
+        w.start();
+        sql_result r;
+        sql_request q = query("WAITFOR DELAY '00:00:03'");
+        q.on_done     = [&r](sql_result && res) { r = std::move(res); };
+        const auto t0 = std::chrono::steady_clock::now();
+        w.submit(std::move(q));
+        CHECK(w.wait_idle(10000));
+        CHECK(std::chrono::steady_clock::now() - t0 < std::chrono::milliseconds{2500});
+        CHECK(not r.ok && r.error.find("Connection lost") == 0);
+        CHECK(w.stats().reconnects == 1);
     }
 
     std::printf("Results: the first row, of each column type\n");
@@ -201,6 +294,40 @@ int main(int argc, char ** argv) {
         w.submit(std::move(q));
         CHECK(w.wait_idle(10000));
         CHECK(r.ok && r.get_int(0) == 42 && r.get_string(1) == "hi");
+
+        // Text parameters are NVARCHAR: any text arrives as it was.
+        // Doubles are FLOAT. Invalid UTF-8 becomes U+FFFD.
+        q = query("SELECT @p0, CAST(SQL_VARIANT_PROPERTY(@p0, 'BaseType') AS VARCHAR(20)), "
+                  "@p1, CAST(SQL_VARIANT_PROPERTY(@p1, 'BaseType') AS VARCHAR(20)), @p2",
+                  {sql_value::text("M\xC3\xBCller \xF0\x9F\x98\x80"), sql_value::real8(1e300),
+                   sql_value::text("a\xFF" "b\xC3")});
+        q.on_done = keep;
+        w.submit(std::move(q));
+        CHECK(w.wait_idle(10000));
+        CHECK(r.ok && r.get_string(0) == "M\xC3\xBCller \xF0\x9F\x98\x80");
+        CHECK(r.get_string(1) == "nvarchar");
+        CHECK(r.get_double(2) == 1e300 && r.get_string(3) == "float");
+        CHECK(r.get_string(4) == "a\xEF\xBF\xBD" "b\xEF\xBF\xBD");
+
+        // GUIDs in their usual text form
+        q         = query("SELECT CAST('A1B2C3D4-E5F6-0718-293A-4B5C6D7E8F90' AS UNIQUEIDENTIFIER)");
+        q.on_done = keep;
+        w.submit(std::move(q));
+        CHECK(w.wait_idle(10000));
+        CHECK(r.ok && r.get_string(0) == "A1B2C3D4-E5F6-0718-293A-4B5C6D7E8F90");
+
+        // Non-ASCII in the query text, with and without parameters
+        q         = query("SELECT N'M\xC3\xBCller \xF0\x9F\x98\x80'");
+        q.on_done = keep;
+        w.submit(std::move(q));
+        CHECK(w.wait_idle(10000));
+        CHECK(r.ok && r.get_string(0) == "M\xC3\xBCller \xF0\x9F\x98\x80");
+        q = query("SELECT CASE WHEN @p0 = N'M\xC3\xBCller' THEN 1 ELSE 0 END",
+                  {sql_value::text("M\xC3\xBCller")});
+        q.on_done = keep;
+        w.submit(std::move(q));
+        CHECK(w.wait_idle(10000));
+        CHECK(r.ok && r.get_int(0) == 1);
         q         = query("SELECT 1 WHERE 1 = 0");
         q.on_done = keep;
         w.submit(std::move(q));
@@ -217,6 +344,23 @@ int main(int argc, char ** argv) {
         q.on_done = keep;
         w.submit(std::move(q));
         CHECK(not r.ok && r.error.find("not a number") != std::string::npos);
+    }
+
+    std::printf("Long text is cut, not in the middle of a UTF-8 character\n");
+    {
+        sql_settings small  = s;
+        small.max_text_size = 2;
+        sql_worker w{small, print_log};
+        w.start();
+        sql_result r;
+        sql_request q = query(
+            "SELECT CAST(N'a' + NCHAR(233) COLLATE Latin1_General_100_CI_AS_SC_UTF8 AS VARCHAR(10)), "
+            "CAST('abc' AS VARCHAR(10)), N'x' + NCHAR(233)");
+        q.on_done = [&r](sql_result && res) { r = std::move(res); };
+        w.submit(std::move(q));
+        CHECK(w.wait_idle(10000));
+        CHECK(r.ok && r.get_string(0) == "a" && r.get_string(1) == "ab");
+        CHECK(r.get_string(2) == "x");
     }
 
     std::printf("Dropped requests complete too\n");
@@ -237,6 +381,25 @@ int main(int argc, char ** argv) {
             w.submit(std::move(q));
         }
         CHECK(dropped == 2);
+    }
+
+    std::printf("Stopping doesn't wait out a blocking read\n");
+    {
+        // Not deleted: the detached thread still uses it
+        auto * w = new sql_worker{s, print_log};
+        w->start();
+        sql_result r;
+        sql_request q = query("WAITFOR DELAY '00:00:03'");
+        q.on_done     = [&r](sql_result && res) { r = std::move(res); };
+        w->submit(std::move(q));
+        std::this_thread::sleep_for(std::chrono::milliseconds{800}); // connected, waiting
+        w->submit(query("SELECT 1"));
+        const auto t0 = std::chrono::steady_clock::now();
+        CHECK(not w->stop(200));
+        CHECK(std::chrono::steady_clock::now() - t0 < std::chrono::milliseconds{1000});
+        CHECK(w->queued() == 0);
+        // Let the thread finish before the program ends
+        std::this_thread::sleep_for(std::chrono::milliseconds{3500});
     }
 
     if (failures != 0) {

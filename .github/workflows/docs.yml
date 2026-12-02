@@ -106,7 +106,7 @@ jobs:
           timeout 60 test/.esphome/build/sqltest/.pioenvs/sqltest/program 2>&1 \
             | sed 's/\x1b\[[0-9;]*m//g' | tee out.txt
           # Each check logs "OK: <name>" or "FAIL: <name>"
-          test "$(grep -c 'OK: ' out.txt)" -eq 9
+          test "$(grep -c 'OK: ' out.txt)" -eq 10
           ! grep -q "FAIL: " out.txt
 
       - name: Install the tools
