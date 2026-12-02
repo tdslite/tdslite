@@ -450,19 +450,21 @@ jobs:
         # Builds the Arduino backend with the boards' real TLS clients
         # (WiFiClientSecure of the ESP32 and the ESP8266 cores)
         run: pio ci --project-option="lib_ignore=WiFiNINA" --board nodemcu-32s --board nodemcuv2 examples/boards/esp_wifi_tls/esp_wifi_tls.ino
-      # The tutorials' programs (docs/tutorials/), built against this
-      # checkout of the library. The ESP-IDF tutorial uses
-      # examples/esp-idf/query, and docs.yml builds the desktop one.
+      # The sketches of the tutorials and how-to guides (docs/), built
+      # against this checkout of the library. Sketches are kept in
+      # examples/tutorials and examples/how-to: Arduino lint allows them
+      # only under examples/ and extras/. The ESP-IDF tutorial uses
+      # examples/esp-idf/query, and docs.yml builds the desktop programs.
       - name: docs-tutorial-arduino
-        run: pio ci --project-option="lib_ignore=WiFiNINA" --board uno --board megaatmega2560 docs/tutorials/code/arduino/first-query/first-query.ino
+        run: pio ci --project-option="lib_ignore=WiFiNINA" --board uno --board megaatmega2560 examples/tutorials/first-query/first-query.ino
       - name: docs-tutorial-platformio
         run: pio ci --project-option="lib_ignore=WiFiNINA" --board esp32dev docs/tutorials/code/platformio/src/main.cpp
       - name: docs-howto-esp8266
-        run: pio ci --project-option="lib_ignore=WiFiNINA" --board nodemcuv2 docs/how-to/code/esp8266/esp8266.ino
+        run: pio ci --project-option="lib_ignore=WiFiNINA" --board nodemcuv2 examples/how-to/esp8266/esp8266.ino
       - name: docs-howto-esp8266-tls
-        run: pio ci --project-option="lib_ignore=WiFiNINA" --project-option="build_flags=-DSKETCH_USE_TLS=1" --board nodemcuv2 docs/how-to/code/esp8266/esp8266.ino
+        run: pio ci --project-option="lib_ignore=WiFiNINA" --project-option="build_flags=-DSKETCH_USE_TLS=1" --board nodemcuv2 examples/how-to/esp8266/esp8266.ino
       - name: docs-howto-sensor-logging
-        run: pio ci --project-option="lib_ignore=WiFiNINA" --board esp32dev docs/how-to/code/sensor-logging/sensor-logging.ino
+        run: pio ci --project-option="lib_ignore=WiFiNINA" --board esp32dev examples/how-to/sensor-logging/sensor-logging.ino
       # The projects (examples/projects/), with the libraries they use.
       # docs.yml tests their SQL against a real server.
       - name: project-mqtt-sql-bridge

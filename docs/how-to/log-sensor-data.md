@@ -49,7 +49,7 @@ on the login's default database. `app_name` names the device in
 `sys.dm_exec_sessions`, which helps when several devices log to one server:
 
 ```c++
---8<-- "docs/how-to/code/sensor-logging/sensor-logging.ino:connect"
+--8<-- "examples/how-to/sensor-logging/sensor-logging.ino:connect"
 ```
 
 ## Insert a reading
@@ -58,7 +58,7 @@ Use a parameterized `INSERT`. Bind the parameters once; `execute_rpc` reads
 their current values each time, so set them and send again:
 
 ```c++
---8<-- "docs/how-to/code/sensor-logging/sensor-logging.ino:insert"
+--8<-- "examples/how-to/sensor-logging/sensor-logging.ino:insert"
 ```
 
 `REAL` columns take `sql_parameter_float4`. For other column types, see the
@@ -83,13 +83,13 @@ make it unique in the table.
 Use `millis()` rather than `delay()`, so the loop is free for other work:
 
 ```c++
---8<-- "docs/how-to/code/sensor-logging/sensor-logging.ino:loop"
+--8<-- "examples/how-to/sensor-logging/sensor-logging.ino:loop"
 ```
 
 `read_sensor()` is a stand-in; replace it with your sensor library's code:
 
 ```c++
---8<-- "docs/how-to/code/sensor-logging/sensor-logging.ino:sensor"
+--8<-- "examples/how-to/sensor-logging/sensor-logging.ino:sensor"
 ```
 
 ## The complete sketch
@@ -99,7 +99,7 @@ CI builds it for `esp32dev`.
 ??? example "sensor-logging.ino"
 
     ```c++
-    --8<-- "docs/how-to/code/sensor-logging/sensor-logging.ino:full"
+    --8<-- "examples/how-to/sensor-logging/sensor-logging.ino:full"
     ```
 
 ## Going further
