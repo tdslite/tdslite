@@ -1,15 +1,21 @@
 ---
-title: "Send ESPHome sensor data to SQL Server"
-description: "Store ESPHome sensor readings in Microsoft SQL Server straight from an ESP32, with the tdslite sql_server external component: YAML only, no MQTT broker, Node-RED or gateway in between."
+title: "Send ESPHome sensor data to SQL Server, and read it back"
+description: "Store ESPHome sensor readings in Microsoft SQL Server straight from an ESP32, act on query results, and show database values as sensors, with the tdslite sql_server external component: YAML only, no MQTT broker, Node-RED or gateway in between."
 ---
 
 # Send ESPHome sensor data to SQL Server
 
 [ESPHome](https://esphome.io) builds firmware for ESP32 boards from a YAML
-file. tdslite's `sql_server` component adds an action, `sql_server.execute`,
-that sends a query or a stored procedure call to SQL Server: for example,
-each time a sensor has a new reading. There's no code to write, and nothing
-runs between the board and the server.
+file. tdslite's `sql_server` component connects it to SQL Server:
+
+- the action `sql_server.execute` sends a query or a stored procedure
+  call, for example each time a sensor has a new reading, and can act on
+  the result;
+- the `sql_server` sensor, text sensor and binary sensor platforms show a
+  query's result as a sensor's state, in Home Assistant too.
+
+There's no code to write, and nothing runs between the board and the
+server.
 
 !!! warning "Experimental"
     The component is new. It's built in CI with the current ESPHome, and
@@ -23,8 +29,8 @@ What it does and doesn't do:
   ESPHome's frameworks (ESP-IDF, the default, or Arduino). Not the
   ESP8266 or RP2040: the queries run on a thread of their own, which these
   don't have.
-- **Writes only:** the action sends data. Query results aren't returned
-  to ESPHome.
+- **The first row:** of a query's result, ESPHome sees the first row,
+  and how many rows there were.
 - **No TLS yet:** the connection isn't encrypted. Use it on a network you
   trust, and give the device a login that may do one thing only (below).
 - **Not durable:** requests wait in RAM while the server is unreachable,
@@ -82,6 +88,7 @@ firmware doesn't change when the repository does.
 | `password`   | required  | Its password; keep it in `secrets.yaml` |
 | `app_name`   | `esphome` | Shown as the program name in SQL Server's session list |
 | `queue_size` | `16`      | Requests that may wait for the server; beyond this, the oldest are dropped |
+| `max_text_size` | `255`  | Text values of a result are cut to this many bytes |
 
 The component connects when the first request comes, stays connected,
 and reconnects when the connection drops, waiting longer after each
@@ -112,6 +119,86 @@ SQL Server converts them to the procedure's or the column's types, so a
 A sensor that has no reading yet has the state `NaN`. SQL Server can't
 store it, so a request with a `NaN` or infinite `REAL` parameter is
 skipped, with a warning in the log.
+
+## Act on the result
+
+Give `sql_server.execute` an `on_result`, an `on_error`, or both. They run
+when the server has answered, in ESPHome's loop as any other automation.
+In them, `result` is the outcome and the first row of the result, and the
+trigger's own variables (such as `x`) still have the values they had when
+the action ran.
+
+This door reader asks SQL Server about each card. It uses the
+[RFID attendance](projects/rfid-attendance.md) project's database, whose
+`dbo.scan_card` logs the scan and returns one row: `accepted` and
+`holder`. The reader's login may only call that procedure:
+
+```yaml
+--8<-- "extras/esphome/rfid-access.yaml:scan"
+```
+
+The whole config is in
+[`extras/esphome/rfid-access.yaml`](https://github.com/tdslite/tdslite/blob/main/extras/esphome/rfid-access.yaml).
+
+`on_error` runs instead of `on_result` when the request failed: a server
+error, a request the component gave up after losing the connection, a
+request dropped from a full queue, or a `NaN` parameter. While the server
+is unreachable, requests wait in the queue, and neither runs yet.
+
+### Read the values
+
+Columns are numbered from 0, in the order of the `SELECT` list:
+
+| In a lambda              | Gives |
+|--------------------------|-------|
+| `result.get_float(i)`    | The value as a number; `NAN` for `NULL`, text that isn't a number, or no such column |
+| `result.get_double(i)`   | The same, with a `float` column's full precision |
+| `result.get_int(i)`      | A whole number, exact also for `BIGINT`; 0 for `NULL` |
+| `result.get_bool(i)`     | `true` for non-zero numbers and the text `1` or `true` |
+| `result.get_string(i)`   | Text, or a number written out; `""` for `NULL` |
+| `result.is_null(i)`      | `true` for `NULL`, or if there's no such column |
+| `result.has_row()`       | `false` if the query returned no rows |
+| `result.row_count`       | How many rows the query returned (all result sets) |
+| `result.ok`              | `true` in `on_result`, `false` in `on_error` |
+| `result.error`, `result.error_code` | In `on_error`: the message, and SQL Server's error number (0 for other errors) |
+
+`nvarchar` text arrives as UTF-8. Text longer than `max_text_size` is cut.
+Most column types read as you'd expect; a few need a `CAST` in the query:
+
+- `decimal` and `numeric`: `CAST(x AS FLOAT)`, or read them as text with
+  `CAST(x AS VARCHAR(40))`.
+- `datetime` and `smalldatetime`: `CAST(x AS VARCHAR(30))`, or compute what
+  you need on the server, for example `DATEDIFF(MINUTE, x, SYSUTCDATETIME())`.
+- `datetime2`, `date` and `time` arrive as text.
+
+## Show database values as sensors
+
+The `sql_server` platforms run a query on an interval, and publish a
+column of its first row:
+
+```yaml
+--8<-- "extras/esphome/rfid-access.yaml:sensors"
+```
+
+| Option            | Default | Meaning |
+|-------------------|---------|---------|
+| `query`           | required | The query; use `SELECT` or a stored procedure that returns a row |
+| `column`          | `0`     | The column to publish |
+| `update_interval` | `60s`   | How often to run the query |
+
+Plus the usual options of [sensors](https://esphome.io/components/sensor/),
+[text sensors](https://esphome.io/components/text_sensor/) and
+[binary sensors](https://esphome.io/components/binary_sensor/) (`name`,
+`unit_of_measurement`, `filters`, ...).
+
+| Platform        | Publishes | For `NULL`, no rows, or an error |
+|-----------------|-----------|----------------------------------|
+| `sensor`        | `get_float(column)` | unknown (`NaN`) |
+| `text_sensor`   | `get_string(column)` | keeps the last state |
+| `binary_sensor` | `get_bool(column)` | unknown |
+
+Errors are also logged, and set the component's warning status. If a query
+is still waiting for the server at its next interval, that run is skipped.
 
 ## Check that it works
 
@@ -166,6 +253,8 @@ the API connection and every other sensor. tdslite waits for each
 response. So the component runs tdslite on a thread of its own, with a
 queue between the two: `sql_server.execute` puts the request in the queue
 and returns at once, and the thread sends the requests one at a time.
+Results go back the same way: the thread queues them and wakes ESPHome's
+loop, which runs `on_result`, `on_error` and the sensor updates.
 
 The component builds against the tdslite headers in the same repository
 (`src/`), so the component and the library are always the same version.

@@ -19,8 +19,11 @@
 
 #include "sql_worker.h"
 
+#include <atomic>
 #include <functional>
 #include <memory>
+#include <mutex>
+#include <tuple>
 #include <string>
 #include <type_traits>
 #include <vector>
@@ -30,6 +33,9 @@ namespace sql_server {
 
 using tdsl_esphome::sql_request;
 using tdsl_esphome::sql_value;
+/// What `on_result`, `on_error` and the lambdas see as `result`
+using SQLResult       = tdsl_esphome::sql_result;
+using result_callback = std::function<void(const SQLResult &)>;
 
 /// Picks the SQL type from the C++ type of a parameter
 inline sql_value to_sql_value(bool v) {
@@ -78,23 +84,40 @@ public:
         settings_.queue_size = v;
     }
 
+    void set_max_text_size(size_t v) {
+        settings_.max_text_size = v;
+    }
+
     void setup() override;
+    void loop() override;
     void dump_config() override;
     void on_shutdown() override;
     float get_setup_priority() const override {
         return setup_priority::AFTER_WIFI;
     }
 
-    /// Queues a request for the worker thread; returns at once
-    void submit(sql_request request);
+    /// Queues a request for the worker thread; returns at once. `done`,
+    /// if given, runs later in ESPHome's loop, with the result.
+    void submit(sql_request request, result_callback done = nullptr);
 
     bool is_connected() const {
         return worker_ != nullptr && worker_->is_connected();
     }
 
 protected:
+    /// From any thread: hands a result to loop()
+    void complete(result_callback done, SQLResult && result);
+
     tdsl_esphome::sql_settings settings_;
     std::unique_ptr<tdsl_esphome::sql_worker> worker_;
+
+    struct completion {
+        result_callback done;
+        SQLResult result;
+    };
+    std::mutex completions_mutex_;
+    std::vector<completion> completions_;
+    std::atomic<bool> has_completions_{false};
 };
 
 template <typename... Ts>
@@ -115,6 +138,17 @@ public:
         params_.push_back([v](const Ts &...) { return v; });
     }
 
+    Trigger<const SQLResult &, Ts...> * get_result_trigger() {
+        return &result_trigger_;
+    }
+    Trigger<const SQLResult &, Ts...> * get_error_trigger() {
+        return &error_trigger_;
+    }
+    /// Set when the action has on_result or on_error
+    void set_wants_result(bool v) {
+        wants_result_ = v;
+    }
+
     void play(const Ts &... x) override {
         sql_request request;
         request.query = this->query_.value(x...);
@@ -122,12 +156,27 @@ public:
         for (const auto & p : params_) {
             request.params.push_back(p(x...));
         }
-        parent_->submit(std::move(request));
+        if (not wants_result_) {
+            parent_->submit(std::move(request));
+            return;
+        }
+        // The triggers run later: keep copies of the action's arguments
+        std::tuple<Ts...> args{x...};
+        parent_->submit(std::move(request), [this, args](const SQLResult & result) {
+            std::apply(
+                [this, &result](const Ts &... a) {
+                    (result.ok ? result_trigger_ : error_trigger_).trigger(result, a...);
+                },
+                args);
+        });
     }
 
 protected:
     SQLServerComponent * parent_;
     std::vector<std::function<sql_value(const Ts &...)>> params_;
+    bool wants_result_{false};
+    Trigger<const SQLResult &, Ts...> result_trigger_;
+    Trigger<const SQLResult &, Ts...> error_trigger_;
 };
 
 template <typename... Ts>

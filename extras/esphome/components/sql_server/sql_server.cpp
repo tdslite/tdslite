@@ -8,6 +8,7 @@
 
 #include "sql_server.h"
 
+#include "esphome/core/application.h"
 #include "esphome/core/log.h"
 
 #ifdef USE_ESP32
@@ -56,12 +57,47 @@ void SQLServerComponent::setup() {
 #endif
 }
 
-void SQLServerComponent::submit(sql_request request) {
+void SQLServerComponent::submit(sql_request request, result_callback done) {
     if (worker_ == nullptr) {
         ESP_LOGW(TAG, "Not set up yet; request skipped");
+        if (done) {
+            SQLResult r;
+            r.error = "Not set up yet";
+            complete(std::move(done), std::move(r));
+        }
         return;
     }
+    if (done) {
+        // Runs on the worker thread (or here, for a skipped request):
+        // never call ESPHome from it, hand the result to loop() instead
+        request.on_done = [this, done](SQLResult && result) {
+            complete(done, std::move(result));
+        };
+    }
     worker_->submit(std::move(request));
+}
+
+void SQLServerComponent::complete(result_callback done, SQLResult && result) {
+    {
+        std::lock_guard<std::mutex> lock{completions_mutex_};
+        completions_.push_back(completion{std::move(done), std::move(result)});
+    }
+    has_completions_.store(true, std::memory_order_release);
+    App.wake_loop_threadsafe();
+}
+
+void SQLServerComponent::loop() {
+    if (not has_completions_.exchange(false, std::memory_order_acquire)) {
+        return;
+    }
+    std::vector<completion> ready;
+    {
+        std::lock_guard<std::mutex> lock{completions_mutex_};
+        ready.swap(completions_);
+    }
+    for (auto & c : ready) {
+        c.done(c.result);
+    }
 }
 
 void SQLServerComponent::on_shutdown() {

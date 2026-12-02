@@ -487,9 +487,11 @@ jobs:
           python-version: "3.12"
       - name: Install ESPHome
         run: pip install esphome && esphome version
-      - name: Compile the example (ESP32, ESP-IDF)
+      - name: Compile the examples (ESP32, ESP-IDF)
         working-directory: extras/esphome
-        run: esphome compile example.yaml
+        run: |
+          esphome compile example.yaml
+          esphome compile rfid-access.yaml
   Arduino-Library-Lint:
     runs-on: ubuntu-latest
     steps:

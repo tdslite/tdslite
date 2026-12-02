@@ -1,0 +1,111 @@
+# ____________________________________________________
+# ESPHome: an RFID door reader that asks SQL Server
+#
+# Each card is checked against the database: a known,
+# active card opens the door for 3 seconds. Every scan is
+# logged, unknown cards too.
+#
+# The database side is the RFID attendance project's
+# setup.sql (examples/projects/rfid_attendance/), which
+# creates dbo.scan_card and a login that may only call it.
+#
+# Guide: https://tdslite.github.io/tdslite/latest/how-to/esphome/
+#
+# SPDX-License-Identifier:    MIT
+# ____________________________________________________
+
+esphome:
+  name: front-door
+
+esp32:
+  board: esp32dev
+
+wifi:
+  ssid: "<your Wi-Fi name>"
+  password: "<your Wi-Fi password>"
+
+logger:
+
+external_components:
+  - source:
+      type: local
+      path: components
+    components: [sql_server]
+
+sql_server:
+  host: 192.168.1.10
+  database: home
+  username: door_reader
+  password: "<password>"
+
+spi:
+  clk_pin: GPIO18
+  miso_pin: GPIO19
+  mosi_pin: GPIO23
+
+switch:
+  - platform: gpio
+    id: door_lock
+    pin: GPIO26
+    name: "Door lock"
+
+text_sensor:
+  - platform: template
+    id: last_holder
+    name: "Last card holder"
+
+# --8<-- [start:scan]
+rc522_spi:
+  cs_pin: GPIO5
+  reset_pin: GPIO27
+  on_tag:
+    # x is the card's UID, e.g. "04-A2-3B-1C". dbo.scan_card returns one
+    # row: accepted (bit) and holder (NULL for unknown cards).
+    - sql_server.execute:
+        query: >-
+          DECLARE @uid VARCHAR(20) = REPLACE(@p0, '-', '');
+          EXEC dbo.scan_card @uid = @uid, @reader = @p1
+        parameters:
+          - !lambda "return x;"
+          - "front-door"
+        on_result:
+          - if:
+              condition:
+                lambda: "return result.get_bool(0);"
+              then:
+                - text_sensor.template.publish:
+                    id: last_holder
+                    state: !lambda "return result.get_string(1);"
+                - switch.turn_on: door_lock
+                - delay: 3s
+                - switch.turn_off: door_lock
+              else:
+                - logger.log:
+                    format: "Card %s refused"
+                    args: ["x.c_str()"]
+        on_error:
+          # The server is unreachable or reported an error: the door
+          # stays shut
+          - logger.log:
+              format: "Card %s not checked: %s"
+              args: ["x.c_str()", "result.error.c_str()"]
+# --8<-- [end:scan]
+
+# --8<-- [start:sensors]
+# Needs: GRANT SELECT ON dbo.scans TO door_reader;
+sensor:
+  - platform: sql_server
+    name: "Scans today"
+    query: >-
+      SELECT COUNT(*) FROM dbo.scans
+      WHERE scanned_at >= CAST(SYSUTCDATETIME() AS DATE)
+    update_interval: 5min
+
+binary_sensor:
+  - platform: sql_server
+    name: "Refused card in the last hour"
+    query: >-
+      SELECT CASE WHEN EXISTS (SELECT 1 FROM dbo.scans WHERE accepted = 0
+        AND scanned_at > DATEADD(HOUR, -1, SYSUTCDATETIME())) THEN 1 ELSE 0 END
+    update_interval: 1min
+# --8<-- [end:sensors]
