@@ -95,7 +95,8 @@ protected:
         return this->get_log_name();
     }
     void publish(const SQLResult & result) override {
-        this->publish_state(result.get_float(column_));
+        // A failed request can still have a row, e.g. SELECT 42; THROW ...
+        this->publish_state(result.ok ? result.get_float(column_) : NAN);
     }
 };
 #endif

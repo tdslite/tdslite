@@ -7,7 +7,7 @@
 # strict connections (SQL Server 2025) with a certificate
 # from the given CA. QEMU's user-mode network reaches the
 # host as 10.0.2.2. Each check logs "OK: <name>" or
-# "FAIL: <name>", then "@@DONE"; all 4 must be OK:
+# "FAIL: <name>", then "@@DONE"; all 6 must be OK:
 #
 #   cd extras/esphome
 #   esphome -s sa_password '<password>' -s ca_pem "$(cat ca.pem)" \
@@ -55,6 +55,30 @@ esphome:
                   ESP_LOGI("test", "OK: server error");
                 else
                   ESP_LOGE("test", "FAIL: server error (%s)", result.error.c_str());
+      # A BEGIN TRAN on its own breaks a strict TLS session: the next
+      # request fails with error 3989, and the component reconnects
+      - sql_server.execute:
+          query: "BEGIN TRAN"
+      - sql_server.execute:
+          query: "SELECT 1"
+          on_result:
+            - logger.log: "FAIL: error 3989 (no error)"
+          on_error:
+            - lambda: |-
+                if (result.error_code == 3989)
+                  ESP_LOGI("test", "OK: error 3989");
+                else
+                  ESP_LOGE("test", "FAIL: error 3989 (%s)", result.error.c_str());
+      - sql_server.execute:
+          query: "SELECT 2"
+          on_result:
+            - lambda: |-
+                if (result.get_int(0) == 2)
+                  ESP_LOGI("test", "OK: reconnected after 3989");
+                else
+                  ESP_LOGE("test", "FAIL: reconnected after 3989");
+          on_error:
+            - lambda: 'ESP_LOGE("test", "FAIL: reconnected after 3989 (%s)", result.error.c_str());'
       - delay: 5s
       - if:
           condition: sql_server.is_connected

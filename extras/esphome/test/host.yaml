@@ -4,7 +4,7 @@
 # Builds the component for ESPHome's host platform (a
 # Linux program), runs it against SQL Server on
 # 127.0.0.1:1433, and exits. Each check logs "OK: <name>"
-# or "FAIL: <name>"; all 10 must be OK:
+# or "FAIL: <name>"; all 13 must be OK:
 #
 #   cd extras/esphome
 #   esphome -s sa_password '<password>' compile test/host.yaml
@@ -52,6 +52,35 @@ esphome:
                   ESP_LOGI("test", "OK: nan skipped");
                 else
                   ESP_LOGE("test", "FAIL: nan skipped (%s)", result.error.c_str());
+      # Skipped too: an unsigned value beyond BIGINT's range
+      - sql_server.execute:
+          query: "SELECT @p0"
+          parameters: [!lambda "return UINT64_MAX;"]
+          on_result:
+            - logger.log: "FAIL: uint64 skipped"
+          on_error:
+            - lambda: |-
+                if (result.error.find("beyond BIGINT") != std::string::npos)
+                  ESP_LOGI("test", "OK: uint64 skipped");
+                else
+                  ESP_LOGE("test", "FAIL: uint64 skipped (%s)", result.error.c_str());
+      # A nested sql_server.execute: its result, and the enclosing one's
+      # as outer_result, also after a delay
+      - sql_server.execute:
+          query: "SELECT 1"
+          on_result:
+            - sql_server.execute:
+                query: "SELECT @p0 + 1"
+                parameters: [!lambda "return result.get_int(0);"]
+                on_result:
+                  - delay: 100ms
+                  - lambda: |-
+                      if (result.get_int(0) == 2 && outer_result.get_int(0) == 1)
+                        ESP_LOGI("test", "OK: nested");
+                      else
+                        ESP_LOGE("test", "FAIL: nested");
+                on_error:
+                  - logger.log: "FAIL: nested (on_error)"
       # A result, with a parameter
       - sql_server.execute:
           query: "SELECT @p0 * 2, NCHAR(233), CAST(NULL AS INT)"
@@ -138,6 +167,11 @@ esphome:
             ESP_LOGI("test", "OK: sensor with an error");
           else
             ESP_LOGE("test", "FAIL: sensor with an error");
+          // A row, then an error: the row isn't published
+          if (std::isnan(id(sql_partial).state))
+            ESP_LOGI("test", "OK: sensor with a row and an error");
+          else
+            ESP_LOGE("test", "FAIL: sensor with a row and an error (%f)", id(sql_partial).state);
       - lambda: "exit(0);"
 
 host:
@@ -182,6 +216,11 @@ sensor:
     id: sql_broken
     name: "Broken"
     query: "SELECT x FROM dbo.no_such_table"
+    update_interval: 1s
+  - platform: sql_server
+    id: sql_partial
+    name: "Partial"
+    query: "SELECT 42; THROW 50007, 'after the row', 1"
     update_interval: 1s
 
 text_sensor:

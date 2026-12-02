@@ -2,7 +2,7 @@
 # _________________________________________________
 # Run an ESPHome firmware (test/qemu-tls.yaml) in Espressif's QEMU, with the
 # emulated OpenCores Ethernet MAC and QEMU's user-mode network, and check
-# its log: "@@DONE", 4 "OK:" lines and no "FAIL:".
+# its log: "@@DONE", 6 "OK:" lines and no "FAIL:".
 #
 # Usage: run-qemu.sh <ESPHome build dir, e.g. test/.esphome/build/tlstest>
 # Requires: Espressif's QEMU fork (qemu-system-xtensa with the esp32
@@ -10,7 +10,7 @@
 # Environment:
 #   SIM_TIMEOUT     Timeout in seconds (default: 180)
 #   SIM_QEMU        QEMU executable (default: qemu-system-xtensa)
-#   SIM_EXPECT_OK   How many "OK:" lines to expect (default: 4)
+#   SIM_EXPECT_OK   How many "OK:" lines to expect (default: 6)
 #
 # SPDX-License-Identifier:    MIT
 # _________________________________________________
@@ -20,7 +20,7 @@ set -euo pipefail
 build="${1:?usage: $0 <ESPHome build dir>}"
 timeout_s="${SIM_TIMEOUT:-180}"
 qemu="${SIM_QEMU:-qemu-system-xtensa}"
-expect_ok="${SIM_EXPECT_OK:-4}"
+expect_ok="${SIM_EXPECT_OK:-6}"
 
 image="$(find "$build" -name firmware.factory.bin | head -n 1)"
 if [ -z "$image" ]; then

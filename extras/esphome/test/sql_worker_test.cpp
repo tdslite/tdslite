@@ -363,6 +363,37 @@ int main(int argc, char ** argv) {
         CHECK(r.get_string(2) == "x");
     }
 
+    std::printf("A login with a non-ASCII password\n");
+    {
+        // P, a-umlaut, ssw, o-umlaut, rd-, the euro sign, -1!; as UTF-8
+        const std::string password = "P\xC3\xA4ssw\xC3\xB6rd-\xE2\x82\xAC-1!";
+        sql_worker admin{s, print_log};
+        admin.start();
+        admin.submit(query("IF SUSER_ID('esphome_unicode') IS NOT NULL DROP LOGIN esphome_unicode; "
+                           "CREATE LOGIN esphome_unicode WITH PASSWORD = N'" + password +
+                           "', CHECK_POLICY = OFF"));
+        CHECK(admin.wait_idle(10000) && admin.stats().failed == 0);
+        {
+            sql_settings u = s;
+            u.username     = "esphome_unicode";
+            u.password     = password;
+            u.database     = "";
+            sql_worker w{u, print_log};
+            w.start();
+            sql_result r;
+            sql_request q = query("SELECT SUSER_SNAME()");
+            q.on_done     = [&r](sql_result && res) { r = std::move(res); };
+            w.submit(std::move(q));
+            CHECK(w.wait_idle(15000));
+            CHECK(r.ok && r.get_string(0) == "esphome_unicode");
+        }
+        admin.submit(query("DECLARE @k NVARCHAR(400) = N''; "
+                           "SELECT @k += N'KILL ' + CAST(session_id AS NVARCHAR(10)) + N'; ' "
+                           "FROM sys.dm_exec_sessions WHERE login_name = N'esphome_unicode'; "
+                           "EXEC(@k); DROP LOGIN esphome_unicode"));
+        CHECK(admin.wait_idle(10000) && admin.stats().failed == 0);
+    }
+
     std::printf("Dropped requests complete too\n");
     {
         sql_settings bad       = s;

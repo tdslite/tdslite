@@ -23,6 +23,7 @@
 #endif
 
 #include <atomic>
+#include <cstdint>
 #include <functional>
 #include <memory>
 #include <mutex>
@@ -60,6 +61,11 @@ template <typename T,
           typename std::enable_if<std::is_integral<T>::value && !std::is_same<T, bool>::value,
                                   int>::type = 0>
 inline sql_value to_sql_value(T v) {
+    // Only an unsigned 64-bit value can be beyond BIGINT's range
+    if (std::is_unsigned<T>::value && sizeof(T) >= sizeof(int64_t) &&
+        static_cast<uint64_t>(v) > static_cast<uint64_t>(INT64_MAX)) {
+        return sql_value::invalid("is beyond BIGINT's range");
+    }
     return sql_value::integer(static_cast<int64_t>(v));
 }
 
@@ -165,10 +171,12 @@ public:
         params_.push_back([v](const Ts &...) { return v; });
     }
 
-    Trigger<const SQLResult &, Ts...> * get_result_trigger() {
+    // The result is passed by value: the actions of on_result may keep it
+    // (e.g. after a delay), and so may a nested sql_server.execute
+    Trigger<SQLResult, Ts...> * get_result_trigger() {
         return &result_trigger_;
     }
-    Trigger<const SQLResult &, Ts...> * get_error_trigger() {
+    Trigger<SQLResult, Ts...> * get_error_trigger() {
         return &error_trigger_;
     }
     /// Set when the action has on_result or on_error
@@ -195,8 +203,10 @@ public:
             parent_->submit(std::move(request));
             return;
         }
-        // The triggers run later: keep copies of the action's arguments
-        std::tuple<Ts...> args{x...};
+        // The triggers run later: keep copies of the action's arguments.
+        // Copies, also of those passed by reference, which may be gone by
+        // then (e.g. the result of an enclosing sql_server.execute).
+        std::tuple<typename std::decay<Ts>::type...> args{x...};
         parent_->submit(std::move(request), [this, args](const SQLResult & result) {
             std::apply(
                 [this, &result](const Ts &... a) {
@@ -212,8 +222,8 @@ protected:
     bool wants_result_{false};
     bool retry_{false};
     bool wait_for_connection_{true};
-    Trigger<const SQLResult &, Ts...> result_trigger_;
-    Trigger<const SQLResult &, Ts...> error_trigger_;
+    Trigger<SQLResult, Ts...> result_trigger_;
+    Trigger<SQLResult, Ts...> error_trigger_;
 };
 
 template <typename... Ts>

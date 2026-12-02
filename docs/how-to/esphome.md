@@ -126,7 +126,8 @@ that the index is used: `WHERE code = CAST(@p0 AS VARCHAR(20))`.
 
 A sensor that has no reading yet has the state `NaN`. SQL Server can't
 store it, so a request with a `NaN` or infinite parameter is skipped, with
-a warning in the log.
+a warning in the log, and so is one with an unsigned value beyond
+`BIGINT`'s range. `on_error` runs for them.
 
 Two more options of `sql_server.execute` say what happens when the server
 can't be reached; see [When a request fails](#when-a-request-fails):
@@ -144,24 +145,36 @@ In them, `result` is the outcome and the first row of the result, and the
 trigger's own variables (such as `x`) still have the values they had when
 the action ran.
 
-This door reader asks SQL Server about each card. It uses the
+This check-in reader asks SQL Server about each card, and lights a
+"welcome" LED for a known one. It uses the
 [RFID attendance](projects/rfid-attendance.md) project's database, whose
 `dbo.scan_card` logs the scan and returns one row: `accepted` and
-`holder`. The reader's login may only call that procedure:
+`holder`. The reader's login may only call that procedure, and the
+connection uses [TLS](#encrypt-the-connection), so that nobody on the
+network can answer in the server's place:
 
 ```yaml
---8<-- "extras/esphome/rfid-access.yaml:scan"
+--8<-- "extras/esphome/rfid-checkin.yaml:scan"
 ```
 
 The whole config is in
-[`extras/esphome/rfid-access.yaml`](https://github.com/tdslite/tdslite/blob/main/extras/esphome/rfid-access.yaml).
+[`extras/esphome/rfid-checkin.yaml`](https://github.com/tdslite/tdslite/blob/main/extras/esphome/rfid-checkin.yaml).
+
+!!! warning "Not for a door lock"
+    The reader knows a card by its UID, which is easy to copy. For a door,
+    use cards with cryptographic authentication; see
+    [Before you use it for a door](projects/rfid-attendance.md#before-you-use-it-for-a-door).
 
 `on_error` runs instead of `on_result` when the request failed: a server
 error, a lost connection, a request dropped from a full queue, or a `NaN`
 parameter. While the server is unreachable, a request with
 `wait_for_connection: true` waits in the queue, and neither runs yet. The
-door reader sets it to `false`, so that someone at the door hears at once
-that the server can't be reached.
+check-in reader sets it to `false`, so that someone at the reader hears at
+once that the server can't be reached.
+
+An action in `on_result` or `on_error` can be another `sql_server.execute`.
+In its own `on_result` and `on_error`, `result` is its result, and
+`outer_result` the enclosing one's.
 
 ### Read the values
 
@@ -199,7 +212,7 @@ The `sql_server` platforms run a query on an interval, and publish a
 column of its first row:
 
 ```yaml
---8<-- "extras/esphome/rfid-access.yaml:sensors"
+--8<-- "extras/esphome/rfid-checkin.yaml:sensors"
 ```
 
 | Option            | Default | Meaning |
@@ -326,6 +339,11 @@ interval:
   waiting longer after each failure. Requests with
   `wait_for_connection: true` (the default for `sql_server.execute`) wait
   in the queue; others, and the sensors' queries, fail at once.
+- **A transaction left open over TLS:** after a `BEGIN TRAN` sent on its
+  own, every later request of a strict TLS session fails with error 3989
+  (see [Transactions over TLS](../explanation/tds-and-tls.md#transactions-over-tls)).
+  The component then reconnects. Begin and end each transaction in one
+  request, or in a stored procedure.
 - **A restart or an OTA update:** requests still waiting fail; `on_error`
   may not run before the restart.
 

@@ -38,6 +38,33 @@ namespace tdsl {
         // --------------------------------------------------------------------------------
 
         /**
+         * The default client and library names of the login parameters, as
+         * literals of the parameters' string type: a narrow literal can't
+         * make a wstring_view.
+         */
+        template <typename StringViewType>
+        struct login_default_names {
+            static StringViewType client_name() noexcept {
+                return StringViewType{""};
+            }
+            static StringViewType library_name() noexcept {
+                return StringViewType{"tdslite"};
+            }
+        };
+
+        template <>
+        struct login_default_names<wstring_view> {
+            static wstring_view client_name() noexcept {
+                return wstring_view{u""};
+            }
+            static wstring_view library_name() noexcept {
+                return wstring_view{u"tdslite"};
+            }
+        };
+
+        // --------------------------------------------------------------------------------
+
+        /**
          * @ref login_context login helper class
          *
          * This class prepares a login packet and performs login operation
@@ -69,8 +96,10 @@ namespace tdsl {
                 StringViewType user_name;               // Database user name
                 StringViewType password;                // Database user password
                 StringViewType app_name;                // Client application name
-                StringViewType client_name{""};         // The client machine name
-                StringViewType library_name{"tdslite"}; // The library name
+                // The client machine name
+                StringViewType client_name{login_default_names<StringViewType>::client_name()};
+                // The library name
+                StringViewType library_name{login_default_names<StringViewType>::library_name()};
                 tdsl::uint32_t packet_size{4096};       // Desired packet size (default = 4096)
                 tdsl::uint32_t client_program_version{
                     native_to_be(/*v=*/0x0BADC0DE_tdsu32)}; // Client program version

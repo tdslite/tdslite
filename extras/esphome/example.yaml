@@ -55,13 +55,14 @@ sensor:
     temperature:
       id: temperature
       name: "Temperature"
-    humidity:
-      id: humidity
-      name: "Humidity"
     pressure:
       id: pressure
       name: "Pressure"
-      # The pressure arrives last: store all three readings then
+    humidity:
+      id: humidity
+      name: "Humidity"
+      # The BME280 publishes temperature, pressure, then humidity: store
+      # all three readings once the humidity arrives
       on_value:
         - sql_server.execute:
             query: >-
@@ -70,6 +71,6 @@ sensor:
             parameters:
               - "greenhouse"
               - !lambda "return id(temperature).state;"
-              - !lambda "return id(humidity).state;"
               - !lambda "return x;"
+              - !lambda "return id(pressure).state;"
 # --8<-- [end:sensors]

@@ -1,9 +1,13 @@
 # ____________________________________________________
-# ESPHome: an RFID door reader that asks SQL Server
+# ESPHome: an RFID check-in reader that asks SQL Server
 #
 # Each card is checked against the database: a known,
-# active card opens the door for 3 seconds. Every scan is
-# logged, unknown cards too.
+# active card lights the "welcome" LED for 3 seconds.
+# Every scan is logged, unknown cards too.
+#
+# Not for a door lock: the reader identifies a card by its
+# UID, which is easy to copy. A lock needs cards with
+# cryptographic authentication (e.g. MIFARE DESFire).
 #
 # The database side is the RFID attendance project's
 # setup.sql (examples/projects/rfid_attendance/), which
@@ -15,7 +19,7 @@
 # ____________________________________________________
 
 esphome:
-  name: front-door
+  name: front-desk
 
 esp32:
   board: esp32dev
@@ -33,10 +37,19 @@ external_components:
     components: [sql_server]
 
 sql_server:
-  host: 192.168.1.10
+  host: sql.office.lan
   database: home
   username: door_reader
   password: "<password>"
+  # Verified TLS, so that nobody on the network can read the password, or
+  # answer in the server's place. Needs a server that supports TDS 8.0
+  # strict mode: SQL Server 2025, SQL Server 2022 on Windows, or Azure SQL.
+  tls:
+    # The certificate of the CA that issued the server's certificate
+    ca_certificate: |
+      -----BEGIN CERTIFICATE-----
+      <your CA certificate>
+      -----END CERTIFICATE-----
 
 spi:
   clk_pin: GPIO18
@@ -45,9 +58,9 @@ spi:
 
 switch:
   - platform: gpio
-    id: door_lock
+    id: welcome_light
     pin: GPIO26
-    name: "Door lock"
+    name: "Welcome light"
 
 text_sensor:
   - platform: template
@@ -59,17 +72,17 @@ rc522_spi:
   cs_pin: GPIO5
   reset_pin: GPIO27
   on_tag:
-    # x is the card's UID, e.g. "04-A2-3B-1C". dbo.scan_card returns one
-    # row: accepted (bit) and holder (NULL for unknown cards).
+    # x is the card's UID, e.g. "04-A2-3B-1C". dbo.scan_card logs the scan,
+    # and returns one row: accepted (bit) and holder (NULL for unknown cards).
     - sql_server.execute:
         query: >-
           DECLARE @uid VARCHAR(20) = REPLACE(@p0, '-', '');
           EXEC dbo.scan_card @uid = @uid, @reader = @p1
         parameters:
           - !lambda "return x;"
-          - "front-door"
-        # Someone is waiting at the door: if the server is unreachable,
-        # say so at once (on_error) rather than open the door later
+          - "front-desk"
+        # Someone is waiting at the reader: if the server is unreachable,
+        # say so at once (on_error), rather than answer minutes later
         wait_for_connection: false
         on_result:
           - if:
@@ -79,16 +92,15 @@ rc522_spi:
                 - text_sensor.template.publish:
                     id: last_holder
                     state: !lambda "return result.get_string(1);"
-                - switch.turn_on: door_lock
+                - switch.turn_on: welcome_light
                 - delay: 3s
-                - switch.turn_off: door_lock
+                - switch.turn_off: welcome_light
               else:
                 - logger.log:
                     format: "Card %s refused"
                     args: ["x.c_str()"]
         on_error:
-          # The server is unreachable or reported an error: the door
-          # stays shut
+          # The server is unreachable, or reported an error
           - logger.log:
               format: "Card %s not checked: %s"
               args: ["x.c_str()", "result.error.c_str()"]

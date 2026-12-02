@@ -67,7 +67,9 @@ void SQLServerComponent::setup() {
     // a login and the log calls
     esp_pthread_cfg_t cfg = esp_pthread_get_default_config();
     cfg.stack_size        = 8192;
-    cfg.prio              = 5;
+    // The loop task's priority: a higher one would let a TLS handshake
+    // hold up the loop on a single-core chip
+    cfg.prio              = 1;
     cfg.thread_name       = "sql_server";
     esp_pthread_set_cfg(&cfg);
 #endif
