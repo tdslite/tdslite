@@ -20,6 +20,8 @@ here="$(cd "$(dirname "$0")" && pwd)"
 root="$here/../.."
 out="${1:-${OUT:-build-fuzz}}"
 mkdir -p "$out"
+# Absolute: the seed corpora are zipped from inside their directories
+out="$(cd "$out" && pwd)"
 
 cxx="${CXX:-clang++}"
 if [ -n "${LIB_FUZZING_ENGINE:-}" ]; then
