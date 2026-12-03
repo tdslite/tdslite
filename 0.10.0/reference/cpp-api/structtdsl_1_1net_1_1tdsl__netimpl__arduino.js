@@ -1,0 +1,37 @@
+var structtdsl_1_1net_1_1tdsl__netimpl__arduino =
+[
+    [ "network_io_result", "structtdsl_1_1net_1_1tdsl__netimpl__arduino.html#a72d8b361c25d4d04b1928f236aa3c074", null ],
+    [ "tds_msg_handler_result", "structtdsl_1_1net_1_1tdsl__netimpl__arduino.html#afd3474ce6d53d134e8eb3d60f3631610", null ],
+    [ "tds_packet_data_callback", "structtdsl_1_1net_1_1tdsl__netimpl__arduino.html#aad36f548f5a18424b84c43537c0d7b2f", null ],
+    [ "connection_state_callback_ctx", "structtdsl_1_1net_1_1tdsl__netimpl__arduino.html#ab1fc74bbeb82a6fd6a9c54589b5fab49", null ],
+    [ "e_send_error", "structtdsl_1_1net_1_1tdsl__netimpl__arduino.html#a7bdb1acbe245325dec86a0c80e6dbc08", [
+      [ "write_failed", "structtdsl_1_1net_1_1tdsl__netimpl__arduino.html#a7bdb1acbe245325dec86a0c80e6dbc08a89922ce290596a9fef9152bcb5e0083a", null ],
+      [ "packet_too_large", "structtdsl_1_1net_1_1tdsl__netimpl__arduino.html#a7bdb1acbe245325dec86a0c80e6dbc08a662058f4c9f2819221762dcaa90693a6", null ],
+      [ "not_contiguous", "structtdsl_1_1net_1_1tdsl__netimpl__arduino.html#a7bdb1acbe245325dec86a0c80e6dbc08ae9f6222546e8634b3d0ecde6ae6b6657", null ]
+    ] ],
+    [ "e_conection_state", "structtdsl_1_1net_1_1tdsl__netimpl__arduino.html#afc0acefa8ac09a2d341c79d20acacec7", null ],
+    [ "tdsl_netimpl_arduino", "structtdsl_1_1net_1_1tdsl__netimpl__arduino.html#a6f0b5809d6c210658401d29781acb73f", null ],
+    [ "tdsl_netimpl_arduino", "structtdsl_1_1net_1_1tdsl__netimpl__arduino.html#aa6aa10c0dad93fbed8d2353eecbe91f3", null ],
+    [ "client", "structtdsl_1_1net_1_1tdsl__netimpl__arduino.html#a76e443728169ed4a9587a394c7d4bac6", null ],
+    [ "set_tls_client", "structtdsl_1_1net_1_1tdsl__netimpl__arduino.html#a4bd8f76d1496788615f0dd0f5db62706", null ],
+    [ "do_connect", "structtdsl_1_1net_1_1tdsl__netimpl__arduino.html#af49d31f004fbe6221ced44a0baf48515", null ],
+    [ "do_disconnect", "structtdsl_1_1net_1_1tdsl__netimpl__arduino.html#a2bc5750dfe0224ce2477879fe0dcac50", null ],
+    [ "do_send", "structtdsl_1_1net_1_1tdsl__netimpl__arduino.html#a24727016b5cb0580b80b0b8c5cfc28f3", null ],
+    [ "do_recv", "structtdsl_1_1net_1_1tdsl__netimpl__arduino.html#a975815bb0d52a214bc75f9f370a36eb0", null ],
+    [ "do_recv", "structtdsl_1_1net_1_1tdsl__netimpl__arduino.html#acd382548f022bed66d7e2be12732ba08", null ],
+    [ "connect", "structtdsl_1_1net_1_1tdsl__netimpl__arduino.html#a0e52cf969b36e5312624290401ca19b6", null ],
+    [ "do_receive_tds_pdu", "structtdsl_1_1net_1_1tdsl__netimpl__arduino.html#add19e1a6f8c3610d3e9f9653a18d15da", null ],
+    [ "do_send_tds_pdu", "structtdsl_1_1net_1_1tdsl__netimpl__arduino.html#ad8089006af8f9408d864a62e6fb6d6cd", null ],
+    [ "discard_tx", "structtdsl_1_1net_1_1tdsl__netimpl__arduino.html#a066b4a66c443c91415e4938dc829e0ae", null ],
+    [ "do_write", "structtdsl_1_1net_1_1tdsl__netimpl__arduino.html#a55c99e4cef98e7af6e6b0a181b157b63", null ],
+    [ "do_write", "structtdsl_1_1net_1_1tdsl__netimpl__arduino.html#a5b676047202e05a779011558e8748a64", null ],
+    [ "do_get_write_offset", "structtdsl_1_1net_1_1tdsl__netimpl__arduino.html#afd7511c81ddcb58616981a1858dddf2d", null ],
+    [ "register_packet_data_callback", "structtdsl_1_1net_1_1tdsl__netimpl__arduino.html#ac1a297c9dffd651ca02b1114eb93fb53", null ],
+    [ "set_tds_packet_size", "structtdsl_1_1net_1_1tdsl__netimpl__arduino.html#a34a386c1b581b6dbd969e49bf417ea67", null ],
+    [ "set_connection_timeout_params", "structtdsl_1_1net_1_1tdsl__netimpl__arduino.html#a2263cd14ae80d13d4bb1685a54f071ba", null ],
+    [ "is_strict_encryption", "structtdsl_1_1net_1_1tdsl__netimpl__arduino.html#a801be8b51d462b32f3ff60695daa8152", null ],
+    [ "strict_encryption", "structtdsl_1_1net_1_1tdsl__netimpl__arduino.html#ab094aff0556c95e26522be3522e66539", null ],
+    [ "conn_retry_count", "structtdsl_1_1net_1_1tdsl__netimpl__arduino.html#a2a6bcc5a04cf48568c4d1d9d0d75619b", null ],
+    [ "conn_retry_delay_ms", "structtdsl_1_1net_1_1tdsl__netimpl__arduino.html#ae7c87809bdeaf1ef174fa8a25f7f0b33", null ],
+    [ "network_buffer", "structtdsl_1_1net_1_1tdsl__netimpl__arduino.html#aef1f7eaebfcbc22f3d0f4ba76c4cc3c6", null ]
+];

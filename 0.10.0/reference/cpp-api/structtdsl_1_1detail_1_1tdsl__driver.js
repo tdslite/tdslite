@@ -1,0 +1,36 @@
+var structtdsl_1_1detail_1_1tdsl__driver =
+[
+    [ "connection_parameters_base", "structtdsl_1_1detail_1_1tdsl__driver_1_1connection__parameters__base.html", "structtdsl_1_1detail_1_1tdsl__driver_1_1connection__parameters__base" ],
+    [ "tds_context_type", "structtdsl_1_1detail_1_1tdsl__driver.html#a50920c4624f7c5cddf04e5a95f703bf6", null ],
+    [ "info_callback_type", "structtdsl_1_1detail_1_1tdsl__driver.html#a5c517d4d3b7068d29a5517f8d89f8178", null ],
+    [ "login_context_type", "structtdsl_1_1detail_1_1tdsl__driver.html#ad40ce9a6ecb716dd8fc900dc5913c653", null ],
+    [ "login_parameters_type", "structtdsl_1_1detail_1_1tdsl__driver.html#a1f70a52450cebf80ff52cece8406f152", null ],
+    [ "pmem_login_parameters_type", "structtdsl_1_1detail_1_1tdsl__driver.html#a64f6623d6a669102378d2f0c9f93653e", null ],
+    [ "wlogin_parameters_type", "structtdsl_1_1detail_1_1tdsl__driver.html#a36e41b60879a60cd6bbeccf01892c1b4", null ],
+    [ "sql_command_type", "structtdsl_1_1detail_1_1tdsl__driver.html#a5b04a7cdd3d0f8348456020489a68f7a", null ],
+    [ "sql_command_options_type", "structtdsl_1_1detail_1_1tdsl__driver.html#a78d280e8c5698e123d34404c30a222b0", null ],
+    [ "sql_command_rpc_mode", "structtdsl_1_1detail_1_1tdsl__driver.html#a448f66b12fbc4aa94e81c60942cf7033", null ],
+    [ "sql_command_rpc_result", "structtdsl_1_1detail_1_1tdsl__driver.html#a230e1b4be37e8cefd63b1246907db715", null ],
+    [ "sql_command_row_callback", "structtdsl_1_1detail_1_1tdsl__driver.html#ad4603c3b219faf721244ed699bbaa0bd", null ],
+    [ "sql_command_query_result", "structtdsl_1_1detail_1_1tdsl__driver.html#a03a5f51f88e301ed5ce747c0e2e685c4", null ],
+    [ "connection_parameters", "structtdsl_1_1detail_1_1tdsl__driver.html#a1b16cb003a42b6a7e6b5ace710993c2e", null ],
+    [ "wconnection_parameters", "structtdsl_1_1detail_1_1tdsl__driver.html#a880635942ed773ac5a3c166fd1907257", null ],
+    [ "progmem_connection_parameters", "structtdsl_1_1detail_1_1tdsl__driver.html#a6dd090d9ece8dfb364a0535fbc112e5f", null ],
+    [ "e_driver_error_code", "structtdsl_1_1detail_1_1tdsl__driver.html#a0a3069bb6c618ba0f420bcc07d40a429", [
+      [ "success", "structtdsl_1_1detail_1_1tdsl__driver.html#a0a3069bb6c618ba0f420bcc07d40a429a260ca9dd8a4577fc00b7bd5810298076", null ],
+      [ "connection_failed", "structtdsl_1_1detail_1_1tdsl__driver.html#a0a3069bb6c618ba0f420bcc07d40a429a9661706013b26de248ffe386759a7fce", null ],
+      [ "login_failed", "structtdsl_1_1detail_1_1tdsl__driver.html#a0a3069bb6c618ba0f420bcc07d40a429ad5016e1fdbf1838ada1521e9d985820e", null ],
+      [ "connection_param_server_name_empty", "structtdsl_1_1detail_1_1tdsl__driver.html#a0a3069bb6c618ba0f420bcc07d40a429aaff68b1e705355205c31c638e38ee104", null ],
+      [ "connection_param_packet_size_invalid", "structtdsl_1_1detail_1_1tdsl__driver.html#a0a3069bb6c618ba0f420bcc07d40a429aa5e6a31d01f4f0cbc908d6a53561ea62", null ],
+      [ "connection_param_retry_invalid", "structtdsl_1_1detail_1_1tdsl__driver.html#a0a3069bb6c618ba0f420bcc07d40a429a2d67ba9510249ad8f8402f475484c30f", null ]
+    ] ],
+    [ "tdsl_driver", "structtdsl_1_1detail_1_1tdsl__driver.html#affe34a6c306413af3243702fa2e94b74", null ],
+    [ "connect", "structtdsl_1_1detail_1_1tdsl__driver.html#a86e53082fe877f410d78070c26da699b", null ],
+    [ "set_info_callback", "structtdsl_1_1detail_1_1tdsl__driver.html#a1dfc11327944721c0d1294094a6e73a5", null ],
+    [ "execute_query", "structtdsl_1_1detail_1_1tdsl__driver.html#a6673a981ec8b2fd6a179bebbe9baf1f5", null ],
+    [ "execute_query", "structtdsl_1_1detail_1_1tdsl__driver.html#a099c1884873cc744366db964fbd7c084", null ],
+    [ "execute_query", "structtdsl_1_1detail_1_1tdsl__driver.html#a020eeed8b1c47bd17e1ac122b22908e4", null ],
+    [ "execute_rpc", "structtdsl_1_1detail_1_1tdsl__driver.html#a70268ca7fa2885fab1ed97a720bd7ad5", null ],
+    [ "option_set_read_column_names", "structtdsl_1_1detail_1_1tdsl__driver.html#aa890487b46dfbe7ac96bb18a204742df", null ],
+    [ "network", "structtdsl_1_1detail_1_1tdsl__driver.html#a85debbbf9153149ed2758745f65d9963", null ]
+];

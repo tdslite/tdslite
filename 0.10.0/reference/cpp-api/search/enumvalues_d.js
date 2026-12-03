@@ -1,0 +1,21 @@
+var searchData=
+[
+  ['server_5ferror_0',['server_error',['../namespacetdsl_1_1detail.html#a39cbaaf982f2b4b91feac47c743207c0a0317120d5eccfe09a241439b7dc3af2c',1,'tdsl::detail']]],
+  ['server_5fname_1',['server_name',['../structtdsl_1_1detail_1_1login__context.html#a11a800a4ea6fe614ba52a2faec1340c6a57de2b93c9808fe30455f2e215f70de4',1,'tdsl::detail::login_context']]],
+  ['sp_5fcursor_2',['sp_cursor',['../namespacetdsl_1_1detail.html#a29f4bd0850fdf04d7a45d3df417eb3c8a9f4444dc4c6f1de2dfe6bb0762cbe170',1,'tdsl::detail']]],
+  ['sp_5fcursorclose_3',['sp_cursorclose',['../namespacetdsl_1_1detail.html#a29f4bd0850fdf04d7a45d3df417eb3c8ac1f7ec02870d1a9ec1b8386dd22fc3fe',1,'tdsl::detail']]],
+  ['sp_5fcursorexecute_4',['sp_cursorexecute',['../namespacetdsl_1_1detail.html#a29f4bd0850fdf04d7a45d3df417eb3c8a21b6e5eb678b2d659b6fbfb9b00dcdd4',1,'tdsl::detail']]],
+  ['sp_5fcursorfetch_5',['sp_cursorfetch',['../namespacetdsl_1_1detail.html#a29f4bd0850fdf04d7a45d3df417eb3c8aa7b016cacbc7323e64738d24d08a6793',1,'tdsl::detail']]],
+  ['sp_5fcursoropen_6',['sp_cursoropen',['../namespacetdsl_1_1detail.html#a29f4bd0850fdf04d7a45d3df417eb3c8ae96ba25f3e29c3bb578c59ea4a3c0f25',1,'tdsl::detail']]],
+  ['sp_5fcursoroption_7',['sp_cursoroption',['../namespacetdsl_1_1detail.html#a29f4bd0850fdf04d7a45d3df417eb3c8a96f83ed0171f1b9841e8ae624048d57d',1,'tdsl::detail']]],
+  ['sp_5fcursorprepare_8',['sp_cursorprepare',['../namespacetdsl_1_1detail.html#a29f4bd0850fdf04d7a45d3df417eb3c8af6bb9ecc1739c981883c0f7dbccd6e48',1,'tdsl::detail']]],
+  ['sp_5fcursorprepexec_9',['sp_cursorprepexec',['../namespacetdsl_1_1detail.html#a29f4bd0850fdf04d7a45d3df417eb3c8a67b4f14691a2767427d971705dbb57f2',1,'tdsl::detail']]],
+  ['sp_5fexecute_10',['sp_execute',['../namespacetdsl_1_1detail.html#a29f4bd0850fdf04d7a45d3df417eb3c8ae36a9cb80e4a43e28652b5dbd04bac1e',1,'tdsl::detail']]],
+  ['sp_5fexecutesql_11',['sp_executesql',['../namespacetdsl_1_1detail.html#a29f4bd0850fdf04d7a45d3df417eb3c8aec6d6ffcb2c32c54bab0b4b347db2c07',1,'tdsl::detail']]],
+  ['sp_5fprepare_12',['sp_prepare',['../namespacetdsl_1_1detail.html#a29f4bd0850fdf04d7a45d3df417eb3c8a73481b9a5f1a169db49a0de3c390e152',1,'tdsl::detail']]],
+  ['sp_5fprepexec_13',['sp_prepexec',['../namespacetdsl_1_1detail.html#a29f4bd0850fdf04d7a45d3df417eb3c8a717d7672435ac5297b7ab321ae4eb67a',1,'tdsl::detail']]],
+  ['sp_5fprepexecrpc_14',['sp_prepexecrpc',['../namespacetdsl_1_1detail.html#a29f4bd0850fdf04d7a45d3df417eb3c8aee3010326e2a16c35208e05762f21291',1,'tdsl::detail']]],
+  ['sp_5funprepare_15',['sp_unprepare',['../namespacetdsl_1_1detail.html#a29f4bd0850fdf04d7a45d3df417eb3c8a32a05edb8a87a71f731adfc9b4be26fe',1,'tdsl::detail']]],
+  ['sspi_16',['sspi',['../structtdsl_1_1detail_1_1login__context.html#a11a800a4ea6fe614ba52a2faec1340c6aa55a56456693cd8ec2207b6c1e77d8c0',1,'tdsl::detail::login_context']]],
+  ['success_17',['success',['../structtdsl_1_1detail_1_1login__context.html#a0b650596e6d4aa89a0c4c42faf77874fa260ca9dd8a4577fc00b7bd5810298076',1,'tdsl::detail::login_context::success'],['../structtdsl_1_1detail_1_1tdsl__driver.html#a0a3069bb6c618ba0f420bcc07d40a429a260ca9dd8a4577fc00b7bd5810298076',1,'tdsl::detail::tdsl_driver::success']]]
+];

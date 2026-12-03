@@ -1,0 +1,36 @@
+var structtdsl_1_1net_1_1tdsl__netimpl__asio =
+[
+    [ "network_io_result", "structtdsl_1_1net_1_1tdsl__netimpl__asio.html#a53a993bf11bd2fe6b8e52d072e22a777", null ],
+    [ "tds_msg_handler_result", "structtdsl_1_1net_1_1tdsl__netimpl__asio.html#afd3474ce6d53d134e8eb3d60f3631610", null ],
+    [ "tds_packet_data_callback", "structtdsl_1_1net_1_1tdsl__netimpl__asio.html#aad36f548f5a18424b84c43537c0d7b2f", null ],
+    [ "connection_state_callback_ctx", "structtdsl_1_1net_1_1tdsl__netimpl__asio.html#ab1fc74bbeb82a6fd6a9c54589b5fab49", null ],
+    [ "e_connect_error", "structtdsl_1_1net_1_1tdsl__netimpl__asio.html#a5dd76dbfba69b61c2a4b26f5b7ce6936", [
+      [ "resolve_failed", "structtdsl_1_1net_1_1tdsl__netimpl__asio.html#a5dd76dbfba69b61c2a4b26f5b7ce6936aa25f6054665cba4f315deeeace1f4bf1", null ],
+      [ "connection_failed", "structtdsl_1_1net_1_1tdsl__netimpl__asio.html#a5dd76dbfba69b61c2a4b26f5b7ce6936ae0314e536aa9aa9176c6aa4b6e3536ae", null ]
+    ] ],
+    [ "e_conection_state", "structtdsl_1_1net_1_1tdsl__netimpl__asio.html#afc0acefa8ac09a2d341c79d20acacec7", null ],
+    [ "tdsl_netimpl_asio", "structtdsl_1_1net_1_1tdsl__netimpl__asio.html#af4f1e70e87b61068d01855546de6d38e", null ],
+    [ "~tdsl_netimpl_asio", "structtdsl_1_1net_1_1tdsl__netimpl__asio.html#a2c227db15cc75d037215b049e1f4a9b2", null ],
+    [ "tdsl_netimpl_asio", "structtdsl_1_1net_1_1tdsl__netimpl__asio.html#abb8f524d3e3acfc0e925b96183fb378a", null ],
+    [ "operator=", "structtdsl_1_1net_1_1tdsl__netimpl__asio.html#a793f28acc745effe5a3aefb782f0eaff", null ],
+    [ "do_connect", "structtdsl_1_1net_1_1tdsl__netimpl__asio.html#a130a0701f2c3395e3b4727de4cedb84f", null ],
+    [ "do_disconnect", "structtdsl_1_1net_1_1tdsl__netimpl__asio.html#abae2466bfab6071b920472824ac1a218", null ],
+    [ "do_send", "structtdsl_1_1net_1_1tdsl__netimpl__asio.html#a200c6a05a3f87aac9c9186a33283378b", null ],
+    [ "do_recv", "structtdsl_1_1net_1_1tdsl__netimpl__asio.html#ace4efae1f992ad926ede44700a26d97e", null ],
+    [ "do_recv", "structtdsl_1_1net_1_1tdsl__netimpl__asio.html#ac0f869dd5cb40840d4f222b1530da7bd", null ],
+    [ "connect", "structtdsl_1_1net_1_1tdsl__netimpl__asio.html#a0e52cf969b36e5312624290401ca19b6", null ],
+    [ "do_receive_tds_pdu", "structtdsl_1_1net_1_1tdsl__netimpl__asio.html#add19e1a6f8c3610d3e9f9653a18d15da", null ],
+    [ "do_send_tds_pdu", "structtdsl_1_1net_1_1tdsl__netimpl__asio.html#ad8089006af8f9408d864a62e6fb6d6cd", null ],
+    [ "discard_tx", "structtdsl_1_1net_1_1tdsl__netimpl__asio.html#a066b4a66c443c91415e4938dc829e0ae", null ],
+    [ "do_write", "structtdsl_1_1net_1_1tdsl__netimpl__asio.html#a55c99e4cef98e7af6e6b0a181b157b63", null ],
+    [ "do_write", "structtdsl_1_1net_1_1tdsl__netimpl__asio.html#a5b676047202e05a779011558e8748a64", null ],
+    [ "do_get_write_offset", "structtdsl_1_1net_1_1tdsl__netimpl__asio.html#afd7511c81ddcb58616981a1858dddf2d", null ],
+    [ "register_packet_data_callback", "structtdsl_1_1net_1_1tdsl__netimpl__asio.html#ac1a297c9dffd651ca02b1114eb93fb53", null ],
+    [ "set_tds_packet_size", "structtdsl_1_1net_1_1tdsl__netimpl__asio.html#a34a386c1b581b6dbd969e49bf417ea67", null ],
+    [ "set_connection_timeout_params", "structtdsl_1_1net_1_1tdsl__netimpl__asio.html#a2263cd14ae80d13d4bb1685a54f071ba", null ],
+    [ "is_strict_encryption", "structtdsl_1_1net_1_1tdsl__netimpl__asio.html#a801be8b51d462b32f3ff60695daa8152", null ],
+    [ "strict_encryption", "structtdsl_1_1net_1_1tdsl__netimpl__asio.html#ab094aff0556c95e26522be3522e66539", null ],
+    [ "conn_retry_count", "structtdsl_1_1net_1_1tdsl__netimpl__asio.html#a2a6bcc5a04cf48568c4d1d9d0d75619b", null ],
+    [ "conn_retry_delay_ms", "structtdsl_1_1net_1_1tdsl__netimpl__asio.html#ae7c87809bdeaf1ef174fa8a25f7f0b33", null ],
+    [ "network_buffer", "structtdsl_1_1net_1_1tdsl__netimpl__asio.html#aef1f7eaebfcbc22f3d0f4ba76c4cc3c6", null ]
+];
