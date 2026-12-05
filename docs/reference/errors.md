@@ -27,11 +27,12 @@ succeeded.
 |---|---|---|
 | `affected_rows` | `uint32_t` | Rows affected or returned by the last statement that reports a count |
 | `request_too_large` | `bool` | The query doesn't fit into the network buffer. Nothing was sent |
-| `network_error` | `bool` | Sending or receiving failed. The query may or may not have run. Reconnect |
+| `network_error` | `bool` | Sending or receiving failed, and the connection is closed. The query may or may not have run. Also set when the driver isn't logged in (e.g. `connect` failed). Reconnect |
+| `response_too_large` | `bool` | A row, the column list or a message of the response is larger than the network buffer. The query ran. The connection is closed, so `network_error` is set too. Reconnect |
 | `response_error` | `bool` | The response couldn't be processed (unsupported column type, out of memory). The result set may be incomplete. The connection stays usable |
 | `status` | `tds_done_token::status_type` | The status of SQL Server's last DONE token |
 
-When the result is `false` and none of the three flags is set, SQL Server
+When the result is `false` and none of the flags is set, SQL Server
 reported an error; its message went to the info callback. The connection stays
 usable.
 
@@ -47,7 +48,8 @@ returned. Otherwise `error()` is a `tdsl::detail::e_rpc_error_code`:
 | `request_too_large` | The request doesn't fit into the network buffer. Nothing was sent |
 | `invalid_response` | The response couldn't be processed completely |
 | `server_error` | SQL Server reported an error. Its message went to the info callback. Not reported for some errors inside stored procedures; see [Call a stored procedure](../how-to/stored-procedures.md#detect-errors-inside-the-procedure) |
-| `network_error` | Sending or receiving failed. Reconnect |
+| `network_error` | Sending or receiving failed, and the connection is closed; or the driver isn't logged in. Reconnect |
+| `response_too_large` | A row, the column list or a message of the response is larger than the network buffer. The request ran. The connection is closed. Reconnect |
 | `invalid_parameter` | A parameter has an unsupported type or an invalid size. Nothing was sent |
 
 ## Info callback

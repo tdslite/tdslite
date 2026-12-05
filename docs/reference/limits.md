@@ -22,7 +22,7 @@ buffer are kept for the packet header.
 |---|---|
 | Rows per result set | No limit: rows go to the callback one at a time |
 | Size of one row | Must fit into the network buffer |
-| Row that doesn't fit | The query ends with `network_error`; reconnect |
+| Row, column list or message that doesn't fit | The query ends with `response_too_large` and `network_error`; the connection is closed; reconnect |
 
 For example, a row with a single `varchar` of 760 characters can be read with a
 768-byte buffer, one of 800 characters can't. A 500-row result set reads

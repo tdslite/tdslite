@@ -824,6 +824,9 @@ private:
         succeeded,
         failed,
         connection_lost,
+        /// A response item larger than the network buffer: the server ran
+        /// the request, and tdslite closed the connection
+        response_too_large,
     };
 
     /// UTF-8 to UTF-16, for NVARCHAR parameters. Invalid bytes become
@@ -892,6 +895,9 @@ private:
         const std::u16string command = to_utf16(request.query);
         if (request.params.empty()) {
             const auto r = driver_.execute_query(wview(command), &on_row, this);
+            if (r.response_too_large) {
+                return outcome::response_too_large;
+            }
             if (r.network_error) {
                 return outcome::connection_lost;
             }
@@ -983,6 +989,8 @@ private:
         switch (r.error()) {
             case rpc_error::network_error:
                 return outcome::connection_lost;
+            case rpc_error::response_too_large:
+                return outcome::response_too_large;
             case rpc_error::server_error:
                 set_error(no_message); // unless the server sent one
                 break;
@@ -1167,6 +1175,22 @@ private:
                 driver_.network().do_disconnect();
                 set_connected(false);
                 next_connect = clock::now();
+            }
+            if (result == outcome::response_too_large) {
+                // tdslite closed the connection. Not sent again: the server
+                // ran the request, and running it again would end the same way.
+                set_connected(false);
+                {
+                    std::lock_guard<std::mutex> lock{mutex_};
+                    stats_.reconnects++;
+                }
+                next_connect  = clock::now(); // reconnect at once
+                result_       = sql_result{};
+                result_.error = "Response too large for the network buffer: a row of the "
+                                "result, the column list or a message is longer than the "
+                                "buffer (the server ran the request). Select shorter values, "
+                                "e.g. LEFT(x, 1000), or fewer columns";
+                log(log_level::error, result_.error);
             }
             if (result == outcome::connection_lost) {
                 // A failed read closes the socket. One that's still open

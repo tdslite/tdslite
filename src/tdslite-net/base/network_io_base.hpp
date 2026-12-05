@@ -100,12 +100,44 @@ namespace tdsl {
             }
 
             /**
+             * Give up on the response currently being received.
+             *
+             * The rest of the response (if any) is still on its way, and
+             * nothing tells where it ends: the next request would read it
+             * as its own response (e.g. the previous query's result, as a
+             * success). The only way to keep the stream in step is to close
+             * the connection, so that the next request fails instead and
+             * the application reconnects.
+             *
+             * @param [in] processed Number of complete TDS messages so far
+             *
+             * @return @p processed
+             */
+            inline tdsl::uint32_t abandon_response(tdsl::uint32_t processed) noexcept {
+                network_buffer.get_writer()->reset();
+                impl().do_disconnect();
+                return processed;
+            }
+
+            /**
+             * Whether the last response had an item (e.g. a row, the column
+             * metadata or a message) larger than the network buffer. Such a
+             * response is given up on, and the connection closed (see
+             * abandon_response()).
+             */
+            inline bool is_response_too_large() const noexcept {
+                return response_too_large;
+            }
+
+            /**
              * Receive one, complete TDS PDU.
              */
             tdsl::uint32_t do_receive_tds_pdu() noexcept {
                 TDSL_ASSERT_MSG(not(network_buffer.get_underlying_view().data() == nullptr),
                                 "The network implementation MUST initialize network_buffer prior "
                                 "any network I/O!");
+
+                response_too_large = false;
 
                 /**
                  * TDS packet data can span multiple TDS messages.
@@ -162,8 +194,7 @@ namespace tdsl {
                             static_cast<int>(hdr_recv_result.error()));
                         // Whatever remains in the buffer belongs to a message
                         // that we can no longer complete, so discard it.
-                        network_buffer.get_writer()->reset();
-                        return processed_tds_message_count;
+                        return abandon_response(processed_tds_message_count);
                     }
                     auto thdr_rdr = binary_reader<tdsl::endian::big>{tds_hbuf};
 
@@ -190,7 +221,7 @@ namespace tdsl {
                         // Invalid length. It comes from the server: an error,
                         // not an assertion, as for any other malformed data.
                         TDSL_DEBUG_PRINTLN("invalid tds message length %u", length);
-                        return processed_tds_message_count;
+                        return abandon_response(processed_tds_message_count);
                     }
 
                     // Length field includes the header length too, so subtract it
@@ -220,9 +251,8 @@ namespace tdsl {
                                 "pull " TDSL_SIZET_FORMAT_SPECIFIER
                                 " byte(s) of data from network, network buffer exhausted!",
                                 packet_data_size);
-                            // There's no point keeping the data around, so reset the buffer
-                            network_buffer.get_writer()->reset();
-                            return processed_tds_message_count;
+                            response_too_large = true;
+                            return abandon_response(processed_tds_message_count);
                         }
 
                         const tdsl::size_t chunk_size =
@@ -236,9 +266,7 @@ namespace tdsl {
                                 "receive " TDSL_SIZET_FORMAT_SPECIFIER
                                 " byte(s) of data from network, receive error %d",
                                 chunk_size, static_cast<int>(recv_result.error()));
-                            // There's no point keeping the data around, so reset the buffer
-                            network_buffer.get_writer()->reset();
-                            return processed_tds_message_count;
+                            return abandon_response(processed_tds_message_count);
                         }
 
                         packet_data_size -= chunk_size;
@@ -557,6 +585,9 @@ namespace tdsl {
             // Set by the network implementation for strict (TDS 8.0)
             // connections, cleared on disconnect
             bool strict_encryption = {false};
+
+            // See is_response_too_large()
+            bool response_too_large = {false};
 
             // How many attempts the driver should make to establish a connection
             tdsl::uint16_t conn_retry_count{10};

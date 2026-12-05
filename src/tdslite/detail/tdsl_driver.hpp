@@ -203,7 +203,9 @@ namespace tdsl { namespace detail {
          *         not fit into the network buffer, nothing is sent and
          *         `request_too_large` is set.
          *         The command must leave 8 bytes of the buffer free, for
-         *         the packet header.
+         *         the packet header. If the driver is not logged in (e.g.
+         *         connect() failed), nothing is sent and `network_error`
+         *         is set.
          */
         template <typename T>
         inline auto execute_query(
@@ -211,7 +213,12 @@ namespace tdsl { namespace detail {
             sql_command_row_callback row_callback = +[](void *, const tds_colmetadata_token &,
                                                         const tdsl_row &) -> void {},
             void * uptr                           = nullptr) noexcept -> sql_command_query_result {
-            TDSL_ASSERT(tds_ctx.is_authenticated());
+            if (not tds_ctx.is_authenticated()) {
+                // Not logged in (e.g. connect() failed): nothing to send to
+                sql_command_query_result r{};
+                r.network_error = true;
+                return r;
+            }
             return sql_command_type{tds_ctx, command_options}.execute_query(command, row_callback,
                                                                             uptr);
         }
@@ -232,7 +239,9 @@ namespace tdsl { namespace detail {
          *         not fit into the network buffer, nothing is sent and
          *         `request_too_large` is set.
          *         The command must leave 8 bytes of the buffer free, for
-         *         the packet header.
+         *         the packet header. If the driver is not logged in (e.g.
+         *         connect() failed), nothing is sent and `network_error`
+         *         is set.
          */
         template <tdsl::uint32_t N>
         inline auto execute_query(
@@ -240,7 +249,6 @@ namespace tdsl { namespace detail {
             sql_command_row_callback row_callback = +[](void *, const tds_colmetadata_token &,
                                                         const tdsl_row &) -> void {},
             void * uptr                           = nullptr) noexcept -> sql_command_query_result {
-            TDSL_ASSERT(tds_ctx.is_authenticated());
             return execute_query(tdsl::string_view{command}, row_callback, uptr);
         }
 
@@ -260,7 +268,9 @@ namespace tdsl { namespace detail {
          *         not fit into the network buffer, nothing is sent and
          *         `request_too_large` is set.
          *         The command must leave 8 bytes of the buffer free, for
-         *         the packet header.
+         *         the packet header. If the driver is not logged in (e.g.
+         *         connect() failed), nothing is sent and `network_error`
+         *         is set.
          */
         template <tdsl::uint32_t N>
         inline auto execute_query(
@@ -268,7 +278,6 @@ namespace tdsl { namespace detail {
             sql_command_row_callback row_callback = +[](void *, const tds_colmetadata_token &,
                                                         const tdsl_row &) -> void {},
             void * uptr                           = nullptr) noexcept -> sql_command_query_result {
-            TDSL_ASSERT(tds_ctx.is_authenticated());
             return execute_query(tdsl::wstring_view{command}, row_callback, uptr);
         }
 
@@ -299,7 +308,13 @@ namespace tdsl { namespace detail {
          * @returns execute_rpc_result::unexpected(e_rpc_error_code::server_error) if the
          *          server reported an error while executing the request
          * @returns execute_rpc_result::unexpected(e_rpc_error_code::network_error) if
-         *          sending the request or receiving the response failed
+         *          sending the request or receiving the response failed (the
+         *          connection is then closed: reconnect), or if the driver
+         *          is not logged in (e.g. connect() failed)
+         * @returns execute_rpc_result::unexpected(e_rpc_error_code::response_too_large) if
+         *          the response has an item (e.g. a row) larger than the network
+         *          buffer. The server ran the request. The connection is closed:
+         *          reconnect.
          * @returns execute_rpc_result::unexpected(e_rpc_error_code::invalid_parameter) if a
          *          parameter has an unsupported type or an invalid size (not executed)
          * @returns rows_affected if successful
@@ -313,7 +328,10 @@ namespace tdsl { namespace detail {
             sql_command_row_callback row_callback = +[](void *, const tds_colmetadata_token &,
                                                         const tdsl_row &) -> void {},
             void * rcb_uptr                       = nullptr) noexcept {
-            TDSL_ASSERT(tds_ctx.is_authenticated());
+            if (not tds_ctx.is_authenticated()) {
+                // Not logged in (e.g. connect() failed): nothing to send to
+                return tdsl::unexpected(e_rpc_error_code::network_error);
+            }
             return sql_command_type{tds_ctx, command_options}.execute_rpc(command, params, mode,
                                                                           row_callback, rcb_uptr);
         }

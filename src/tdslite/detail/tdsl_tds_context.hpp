@@ -97,6 +97,17 @@ namespace tdsl { namespace detail {
         } callbacks;
 
     private:
+        template <typename T>
+        static inline auto response_too_large_of(const T & n, int) noexcept
+            -> decltype(n.is_response_too_large()) {
+            return n.is_response_too_large();
+        }
+
+        template <typename T>
+        static inline bool response_too_large_of(const T &, long) noexcept {
+            return false;
+        }
+
         struct {
             // Indicates that the tds_context is authenticated against
             // the connected server.
@@ -189,6 +200,17 @@ namespace tdsl { namespace detail {
          */
         inline bool is_response_complete() const noexcept {
             return flags.response_complete;
+        }
+
+        // --------------------------------------------------------------------------------
+
+        /**
+         * Whether the last response had an item (e.g. a row) larger than the
+         * network buffer (see network_io_base::is_response_too_large()).
+         * False for a network implementation that doesn't tell.
+         */
+        inline bool is_response_too_large() const noexcept {
+            return response_too_large_of(static_cast<const NetworkImplementation &>(*this), 0);
         }
 
         // --------------------------------------------------------------------------------

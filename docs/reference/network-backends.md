@@ -36,7 +36,7 @@ network interface (e.g. `Ethernet.begin()`) must be up before `connect`.
 | `driver.network().client()` | The client object, e.g. to configure a TLS client |
 | `driver.network().set_tls_client(enabled, max_record_payload = 4096)` | Tell tdslite that the client encrypts the connection, and the most data the client puts into one TLS record. A larger TDS packet is refused instead of being sent split |
 
-A receive gives up after 30 seconds without data.
+| `driver.network().set_receive_timeout(ms)` | How long a receive waits for data (default 30000 ms). A receive that times out closes the connection |
 
 ## BSD sockets
 

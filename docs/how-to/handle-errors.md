@@ -45,8 +45,13 @@ auto result = driver.execute_query("SELECT * FROM fruits", print_row);
 if (not result) {
     if (result.request_too_large) {
         // The query doesn't fit into the network buffer. Nothing was sent.
+    } else if (result.response_too_large) {
+        // A row, the column list or a message is larger than the network
+        // buffer. The query ran. tdslite closed the connection: call
+        // driver.connect(...) again, and select less.
     } else if (result.network_error) {
-        // The connection is lost. Call driver.connect(...) again.
+        // The connection is lost (or timed out), and closed. Call
+        // driver.connect(...) again.
     } else if (result.response_error) {
         // The response could not be processed (e.g. unsupported column
         // type, out of memory). The result set might be incomplete.
@@ -75,7 +80,8 @@ For `execute_rpc`, check `result.error()` instead; see
 | SQL Server reported an error | still usable | Fix the query and carry on. |
 | `request_too_large` | still usable | Shorten the query, or enlarge the network buffer. |
 | `response_error` | still usable | Avoid the column type, or free some memory. |
-| `network_error` | lost | Call `driver.connect(params)` again. |
+| `network_error` | closed | Call `driver.connect(params)` again. |
+| `response_too_large` (with `network_error`) | closed | Reconnect. Select less per row, or enlarge the network buffer: the same query fails the same way. |
 
 A reconnect starts a new session: temporary (`#`) tables of the old session
 are gone, and an open transaction of the old session isn't carried over.

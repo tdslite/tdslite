@@ -80,9 +80,15 @@ buffer; see [Limits](../reference/limits.md).
 
 ### The result reports `network_error` while reading rows
 
-Either the connection was lost, or a row is larger than the network buffer.
-Reconnect with `driver.connect(...)`, and if it happens with the same query
-again, enlarge the buffer or select fewer columns.
+The connection was lost, the response took longer than the receive timeout,
+or, with `response_too_large` set too, a row, the column list or a message
+(e.g. from `PRINT`) is larger than the network buffer. In each case tdslite
+closes the connection, so that the rest of the response is never read as the
+next query's result. Reconnect with `driver.connect(...)`. For
+`response_too_large`, enlarge the buffer, select shorter values or fewer
+columns, or shorten the message: running the query again ends the same way.
+For a slow query on an Arduino-core board, raise the timeout with
+`driver.network().set_receive_timeout(ms)`.
 
 ### The result reports `response_error`
 
