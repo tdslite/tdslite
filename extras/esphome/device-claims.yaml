@@ -1,0 +1,464 @@
+# ____________________________________________________
+# On-device check of the claims in docs/how-to/esphome.md
+#
+# ESP32 board with the OLED of device/common.yaml, against
+# SQL Server on the LAN (tempdb, as sa). Each check logs
+# "OK: <name>" or "FAIL: <name>", then "DONE: ...".
+#
+#   esphome run device-claims.yaml --device <ip or port>
+#   esphome -s framework arduino run device-claims.yaml ...
+#
+# SPDX-License-Identifier:    MIT
+# ____________________________________________________
+
+substitutions:
+  title: "claims ${framework}"
+
+packages:
+  common: !include device/common.yaml
+
+esphome:
+  name: ${device_name}
+  on_boot:
+    priority: -100
+    then:
+      - wait_until: wifi.connected
+      - delay: 1s
+      - lambda: 'dt::set_phase("setup");'
+      - sql_server.execute:
+          id: db
+          query: >-
+            IF OBJECT_ID('dbo.dv_once') IS NOT NULL DROP TABLE dbo.dv_once;
+            CREATE TABLE dbo.dv_once (i INT);
+            IF OBJECT_ID('dbo.dv_flag') IS NOT NULL DROP TABLE dbo.dv_flag;
+            CREATE TABLE dbo.dv_flag (txt NVARCHAR(20), num FLOAT, b BIT);
+            INSERT INTO dbo.dv_flag VALUES (N'kept', 7, 1);
+            IF OBJECT_ID('dbo.dv_kill') IS NULL CREATE TABLE dbo.dv_kill (spid INT, done BIT DEFAULT 0);
+          on_error:
+            - lambda: 'dt::failed("setup: " + result.error);'
+
+      # ---- "Its C++ type picks the SQL type" ----
+      - lambda: 'dt::set_phase("parameter types");'
+      - sql_server.execute:
+          id: db
+          query: >-
+            SELECT CAST(SQL_VARIANT_PROPERTY(@p0, 'BaseType') AS VARCHAR(20)),
+            CAST(SQL_VARIANT_PROPERTY(@p1, 'BaseType') AS VARCHAR(20)),
+            CAST(SQL_VARIANT_PROPERTY(@p2, 'BaseType') AS VARCHAR(20)),
+            CAST(SQL_VARIANT_PROPERTY(@p3, 'BaseType') AS VARCHAR(20)),
+            CAST(SQL_VARIANT_PROPERTY(@p4, 'BaseType') AS VARCHAR(20)),
+            CAST(SQL_VARIANT_PROPERTY(@p5, 'BaseType') AS VARCHAR(20)),
+            CAST(SQL_VARIANT_PROPERTY(@p6, 'BaseType') AS VARCHAR(20)),
+            CAST(SQL_VARIANT_PROPERTY(@p7, 'BaseType') AS VARCHAR(20)),
+            CAST(SQL_VARIANT_PROPERTY(@p8, 'BaseType') AS VARCHAR(20)),
+            CAST(SQL_VARIANT_PROPERTY(@p9, 'BaseType') AS VARCHAR(20)),
+            CAST(SQL_VARIANT_PROPERTY(@p10, 'BaseType') AS VARCHAR(20)),
+            CAST(SQL_VARIANT_PROPERTY(@p11, 'BaseType') AS VARCHAR(20))
+          parameters:
+            - !lambda "return 1.5f;"
+            - !lambda "return 1.5;"
+            - 1.5
+            - !lambda "return int(3);"
+            - !lambda "return uint32_t{3};"
+            - 3
+            - !lambda "return true;"
+            - false
+            - !lambda 'return std::string("x");'
+            - "x"
+            - !lambda "return id(answer).state;"
+            - !lambda "return int64_t{-5000000000};"
+          on_result:
+            - lambda: |-
+                const char * want[] = {"real", "float", "float", "bigint", "bigint", "bigint",
+                                       "bit", "bit", "nvarchar", "nvarchar", "real", "bigint"};
+                const char * what[] = {"float lambda", "double lambda", "decimal constant",
+                                       "int lambda", "uint32_t lambda", "integer constant",
+                                       "bool lambda", "bool constant", "std::string lambda",
+                                       "text constant", "sensor state", "int64_t lambda"};
+                for (int i = 0; i < 12; i++)
+                  dt::check(result.get_string(i) == want[i],
+                            std::string("type: ") + what[i] + " -> " + want[i], result.get_string(i));
+          on_error:
+            - lambda: 'dt::failed("types: " + result.error);'
+      # "a BIGINT parameter can go into an INT column"
+      - sql_server.execute:
+          id: db
+          query: "DECLARE @t TABLE (i INT); INSERT INTO @t VALUES (@p0); SELECT i FROM @t"
+          parameters: [123]
+          on_result:
+            - lambda: 'dt::check(result.get_int(0) == 123, "BIGINT parameter into INT column");'
+          on_error:
+            - lambda: 'dt::failed("BIGINT into INT: " + result.error);'
+
+      # ---- NaN, infinity, beyond BIGINT: skipped, warning, on_error ----
+      - lambda: 'dt::set_phase("skipped parameters");'
+      - sql_server.execute:
+          id: db
+          query: "SELECT @p0"
+          parameters: [!lambda "return NAN;"]
+          on_result:
+            - lambda: 'dt::failed("NaN skipped (ran)");'
+          on_error:
+            - lambda: |-
+                dt::check(!result.ok && result.error_code == 0 &&
+                          result.error.find("not a number") != std::string::npos,
+                          "NaN parameter: skipped, on_error, error_code 0", result.error);
+      - sql_server.execute:
+          id: db
+          query: "SELECT @p0"
+          parameters: [!lambda "return INFINITY;"]
+          on_result:
+            - lambda: 'dt::failed("infinity skipped (ran)");'
+          on_error:
+            - lambda: 'dt::check(result.error.find("infinity") != std::string::npos, "+infinity parameter skipped", result.error);'
+      - sql_server.execute:
+          id: db
+          query: "SELECT @p0"
+          parameters: [!lambda "return -INFINITY;"]
+          on_result:
+            - lambda: 'dt::failed("-infinity skipped (ran)");'
+          on_error:
+            - lambda: 'dt::pass("-infinity parameter skipped");'
+      - sql_server.execute:
+          id: db
+          query: "SELECT @p0"
+          parameters: [!lambda "return uint64_t{UINT64_MAX};"]
+          on_result:
+            - lambda: 'dt::failed("uint64 beyond BIGINT skipped (ran)");'
+          on_error:
+            - lambda: 'dt::check(result.error.find("BIGINT") != std::string::npos, "uint64 beyond BIGINT skipped", result.error);'
+      - sql_server.execute:
+          id: db
+          query: "SELECT @p0"
+          parameters: [!lambda "return uint64_t{INT64_MAX};"]
+          on_result:
+            - lambda: 'dt::check(result.get_int(0) == INT64_MAX, "uint64 at INT64_MAX is sent");'
+          on_error:
+            - lambda: 'dt::failed("uint64 at INT64_MAX: " + result.error);'
+
+      # ---- "ESPHome sees the first row, and how many rows there were" ----
+      - lambda: 'dt::set_phase("rows");'
+      - sql_server.execute:
+          id: db
+          query: "SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3; SELECT 4 UNION ALL SELECT 5"
+          on_result:
+            - lambda: |-
+                dt::check(result.get_int(0) == 1 && result.columns() == 1, "first row kept");
+                dt::check(result.row_count == 5, "row_count over all result sets", std::to_string(result.row_count));
+          on_error:
+            - lambda: 'dt::failed("rows: " + result.error);'
+      - sql_server.execute:
+          id: db
+          query: "SELECT 1 AS a WHERE 1 = 0"
+          on_result:
+            - lambda: |-
+                dt::check(result.ok && !result.has_row() && result.row_count == 0, "no rows: has_row() false");
+                dt::check(result.is_null(0) && std::isnan(result.get_float(0)) && result.get_int(0) == 0 &&
+                          result.get_string(0).empty() && !result.get_bool(0), "no rows: getters give defaults");
+          on_error:
+            - lambda: 'dt::failed("no rows: " + result.error);'
+
+      # ---- "Read the values" table ----
+      - lambda: 'dt::set_phase("getters");'
+      - sql_server.execute:
+          id: db
+          query: >-
+            SELECT CAST(NULL AS INT), N'abc', N'2.5', CAST(0.1 AS FLOAT),
+            CAST(9007199254740993 AS BIGINT), -3, CAST(0.5 AS FLOAT), 0, N'1', N'true', N'yes',
+            42, CAST(2.5 AS FLOAT), CAST(12.3456 AS MONEY), CAST(1.5 AS REAL), CAST(-7 AS SMALLINT),
+            CAST(200 AS TINYINT), CAST(1 AS BIT)
+          on_result:
+            - lambda: |-
+                dt::check(std::isnan(result.get_float(0)), "get_float: NaN for NULL");
+                dt::check(std::isnan(result.get_float(1)), "get_float: NaN for text that isn't a number");
+                dt::check(result.get_float(2) == 2.5f, "get_float: reads number text");
+                dt::check(std::isnan(result.get_float(99)), "get_float: NaN for no such column");
+                dt::check(result.get_double(3) == 0.1, "get_double: full precision");
+                dt::check(result.get_int(4) == 9007199254740993LL, "get_int: exact for BIGINT beyond 2^53");
+                dt::check(result.get_int(0) == 0, "get_int: 0 for NULL");
+                dt::check(result.get_bool(5) && result.get_bool(6) && !result.get_bool(7),
+                          "get_bool: non-zero numbers true, 0 false");
+                dt::check(result.get_bool(8) && result.get_bool(9) && !result.get_bool(10),
+                          "get_bool: text 1/true true, other text false");
+                dt::check(result.get_string(11) == "42" && result.get_string(12) == "2.5",
+                          "get_string: numbers written out", result.get_string(11) + "/" + result.get_string(12));
+                dt::check(result.get_string(0).empty(), "get_string: empty for NULL");
+                dt::check(result.is_null(0) && result.is_null(99) && !result.is_null(1),
+                          "is_null: NULL and no such column");
+                dt::check(std::fabs(result.get_double(13) - 12.3456) < 1e-9, "money reads as a number",
+                          result.get_string(13));
+                dt::check(result.get_float(14) == 1.5f, "real reads as a number");
+                dt::check(result.get_int(15) == -7 && result.get_int(16) == 200 && result.get_bool(17),
+                          "smallint, tinyint, bit read", result.get_string(15) + "/" + result.get_string(16));
+                dt::check(result.ok, "result.ok true in on_result");
+          on_error:
+            - lambda: 'dt::failed("getters: " + result.error);'
+
+      # ---- Text ----
+      - lambda: 'dt::set_phase("text types");'
+      - sql_server.execute:
+          id: db
+          query: >-
+            SELECT NCHAR(233), CAST('abc' AS VARCHAR(10)), CAST(N'é' AS VARCHAR(10)),
+            CAST(N'é' COLLATE Latin1_General_100_CI_AS_SC_UTF8 AS VARCHAR(10)),
+            CAST(N'é' AS NVARCHAR(10)), NCHAR(55357) + NCHAR(56832), CAST(N'x' AS NTEXT), CAST('y' AS TEXT),
+            CAST(N'z' AS NCHAR(3)), CAST('w' AS CHAR(3))
+          on_result:
+            - lambda: |-
+                dt::check(result.get_string(0) == "\xC3\xA9" && result.get_string(4) == "\xC3\xA9", "nchar/nvarchar arrive as UTF-8");
+                dt::check(result.get_string(1) == "abc", "varchar ASCII");
+                dt::check(result.get_string(2) == "\xE9", "varchar arrives as stored (code page 1252 byte)");
+                dt::check(result.get_string(3) == "\xC3\xA9", "varchar under a UTF-8 collation is UTF-8");
+                dt::check(result.get_string(5) == "\xF0\x9F\x98\x80", "surrogate pair to 4-byte UTF-8");
+                dt::check(result.get_string(6) == "x" && result.get_string(7) == "y", "ntext and text read",
+                          result.get_string(6) + "/" + result.get_string(7));
+                dt::check(result.get_string(8) == "z  " && result.get_string(9) == "w  ", "nchar(3)/char(3) padded");
+          on_error:
+            - lambda: 'dt::failed("text: " + result.error);'
+      - sql_server.execute:
+          id: db
+          query: >-
+            SELECT CAST('6F9619FF-8B86-D011-B42D-00C04FC964FF' AS UNIQUEIDENTIFIER), 0xDEADBEEF,
+            CAST(0x0102 AS VARBINARY(10))
+          on_result:
+            - lambda: |-
+                dt::check(result.get_string(0) == "6F9619FF-8B86-D011-B42D-00C04FC964FF",
+                          "uniqueidentifier in its usual text form", result.get_string(0));
+                dt::check(result.get_string(1) == "DEADBEEF" && result.get_string(2) == "0102",
+                          "binary values as hex", result.get_string(1));
+          on_error:
+            - lambda: 'dt::failed("guid/binary: " + result.error);'
+
+      # ---- "a few need a CAST in the query" ----
+      - lambda: 'dt::set_phase("CAST advice");'
+      - sql_server.execute:
+          id: db
+          query: >-
+            SELECT CAST(12.345 AS DECIMAL(10,3)), CAST(CAST(12.345 AS DECIMAL(10,3)) AS FLOAT),
+            CAST(CAST(12.345 AS DECIMAL(10,3)) AS VARCHAR(40)),
+            CAST('2026-12-05T10:11:12' AS DATETIME),
+            CAST(CAST('2026-12-05T10:11:12' AS DATETIME) AS VARCHAR(30)),
+            DATEDIFF(MINUTE, CAST('2026-12-05T10:00:00' AS DATETIME), CAST('2026-12-05T10:30:00' AS DATETIME)),
+            CAST('2026-12-05T10:11:00' AS SMALLDATETIME)
+          on_result:
+            - lambda: |-
+                ESP_LOGI("test", "INFO: raw decimal: get_float=%f get_string='%s'", result.get_float(0), result.get_string(0).c_str());
+                ESP_LOGI("test", "INFO: raw datetime: '%s', smalldatetime: '%s'", result.get_string(3).c_str(), result.get_string(6).c_str());
+                dt::check(std::isnan(result.get_float(0)) && result.get_string(0).empty(), "decimal unreadable without CAST (as documented)");
+                dt::check(result.get_double(1) == 12.345, "decimal: CAST(x AS FLOAT)");
+                dt::check(result.get_string(2) == "12.345", "decimal: CAST(x AS VARCHAR(40))");
+                dt::check(result.get_string(3).empty() && result.get_string(6).empty(), "datetime/smalldatetime unreadable without CAST (as documented)");
+                dt::check(!result.get_string(4).empty(), "datetime: CAST(x AS VARCHAR(30))", result.get_string(4));
+                dt::check(result.get_int(5) == 30, "datetime: DATEDIFF on the server");
+          on_error:
+            - lambda: 'dt::failed("cast advice: " + result.error);'
+      # "datetime2, date and time arrive as text"
+      - sql_server.execute:
+          id: db
+          query: >-
+            SELECT CAST('2026-12-05T10:11:12.1234567' AS DATETIME2), CAST('2026-12-05' AS DATE),
+            CAST('10:11:12' AS TIME), CAST('2026-12-05T10:11:12+03:00' AS DATETIMEOFFSET)
+          on_result:
+            - lambda: |-
+                ESP_LOGI("test", "INFO: datetime2='%s' date='%s' time='%s' datetimeoffset='%s'",
+                         result.get_string(0).c_str(), result.get_string(1).c_str(),
+                         result.get_string(2).c_str(), result.get_string(3).c_str());
+                dt::check(result.get_string(0) == "2026-12-05 10:11:12.1234567", "datetime2 arrives as text", result.get_string(0));
+                dt::check(result.get_string(1) == "2026-12-05", "date arrives as text", result.get_string(1));
+                dt::check(result.get_string(2) == "10:11:12.0000000", "time arrives as text", result.get_string(2));
+          on_error:
+            - lambda: 'dt::failed("datetime2/date/time: " + result.error);'
+
+      # ---- on_result: "the trigger's own variables still have their values" ----
+      - lambda: 'dt::set_phase("triggers");'
+      - script.execute:
+          id: keep_x
+          v: 5
+      - script.execute:
+          id: keep_x
+          v: 7
+      # nested: result and outer_result
+      - sql_server.execute:
+          id: db
+          query: "SELECT 10"
+          on_result:
+            - sql_server.execute:
+                id: db
+                query: "SELECT @p0 + 1"
+                parameters: [!lambda "return result.get_int(0);"]
+                on_result:
+                  - delay: 100ms
+                  - lambda: 'dt::check(result.get_int(0) == 11 && outer_result.get_int(0) == 10, "nested: result and outer_result");'
+      # Server errors: logged, failed, not sent again
+      - sql_server.execute:
+          id: db
+          query: "INSERT INTO dbo.dv_once VALUES (1); THROW 50020, 'on purpose', 1"
+          on_result:
+            - lambda: 'dt::failed("server error: on_result ran");'
+          on_error:
+            - lambda: |-
+                dt::check(!result.ok && result.error_code == 50020 && result.error == "on purpose",
+                          "server error: on_error with error_code and message");
+      - sql_server.execute:
+          id: db
+          query: "SELECT COUNT(*) FROM dbo.dv_once"
+          on_result:
+            - lambda: 'dt::check(result.get_int(0) == 1, "server error: request not sent again", result.get_string(0));'
+      # A procedure's error under SET NOCOUNT ON, after a row
+      - sql_server.execute:
+          id: db
+          query: "SET NOCOUNT ON; SELECT 1; RAISERROR('late error', 16, 1)"
+          on_result:
+            - lambda: 'dt::failed("error after a row: on_result ran");'
+          on_error:
+            - lambda: 'dt::check(result.error == "late error" && result.has_row(), "error after a row: on_error, row kept");'
+
+      # ---- Option defaults ----
+      - lambda: 'dt::set_phase("options");'
+      - sql_server.execute:
+          id: db
+          query: "SELECT program_name, DB_NAME() FROM sys.dm_exec_sessions WHERE session_id = @@SPID"
+          on_result:
+            - lambda: 'dt::check(result.get_string(0) == "esphome", "app_name default esphome in session list", result.get_string(0));'
+      - delay: 2s
+      - if:
+          condition: sql_server.is_connected
+          then:
+            - lambda: 'dt::pass("is_connected: true while connected");'
+          else:
+            - lambda: 'dt::failed("is_connected: true while connected");'
+
+      # ---- Sensors ----
+      - lambda: 'dt::set_phase("sensors");'
+      - delay: 3s
+      - lambda: |-
+          dt::check(id(sql_number).state == 42.5f, "sensor publishes get_float(column)");
+          dt::check(id(sql_text).state == "hello", "text_sensor publishes column 1");
+          dt::check(id(sql_flag).has_state() && id(sql_flag).state, "binary_sensor publishes get_bool");
+          dt::check(std::isnan(id(sql_broken).state), "sensor: unknown on error");
+          dt::check(id(sql_broken).status_has_warning(), "sensor error sets warning status");
+          dt::check(std::isnan(id(sql_partial).state), "sensor: a row then an error is unknown");
+          dt::check(id(flag_txt).state == "kept" && id(flag_num).state == 7 && id(flag_bin).has_state() && id(flag_bin).state,
+                    "flag sensors read the table");
+      - sql_server.execute:
+          id: db
+          query: "UPDATE dbo.dv_flag SET txt = NULL, num = NULL, b = NULL"
+      - delay: 3s
+      - lambda: |-
+          dt::check(id(flag_txt).state == "kept", "text_sensor keeps last state for NULL", id(flag_txt).state);
+          dt::check(std::isnan(id(flag_num).state), "sensor unknown for NULL");
+          dt::check(!id(flag_bin).has_state(), "binary_sensor unknown for NULL");
+      - sql_server.execute:
+          id: db
+          query: "UPDATE dbo.dv_flag SET txt = N'second', num = 8, b = 0"
+      - delay: 3s
+      - lambda: 'dt::check(id(flag_txt).state == "second" && id(flag_num).state == 8 && id(flag_bin).has_state() && !id(flag_bin).state, "flag sensors follow the table");'
+      - sql_server.execute:
+          id: db
+          query: "DELETE FROM dbo.dv_flag"
+      - delay: 3s
+      - lambda: |-
+          dt::check(id(flag_txt).state == "second", "text_sensor keeps last state for no rows");
+          dt::check(std::isnan(id(flag_num).state) && !id(flag_bin).has_state(), "sensor/binary_sensor unknown for no rows");
+      - sql_server.execute:
+          id: db
+          query: "DROP TABLE dbo.dv_flag"
+      - delay: 3s
+      - lambda: |-
+          dt::check(id(flag_txt).state == "second", "text_sensor keeps last state on error");
+          dt::check(std::isnan(id(flag_num).state) && !id(flag_bin).has_state(), "sensor/binary_sensor unknown on error");
+      # "A query that runs into a lost connection is sent again"
+      - sql_server.execute:
+          id: db
+          query: "SELECT @@SPID"
+          on_result:
+            - lambda: |-
+                id(spid_db) = result.get_int(0);
+                id(number_nans) = 0;
+      - delay: 1s
+      - sql_server.execute:
+          id: db
+          # device/kill-helper.py kills the sessions listed here
+          query: "INSERT INTO dbo.dv_kill (spid) VALUES (@@SPID)"
+      - delay: 4s
+      - lambda: 'dt::check(id(number_nans) == 0 && id(sql_number).state == 42.5f, "sensor query hit by a lost connection is sent again", std::to_string(id(number_nans)) + " NaN publishes");'
+      - delay: 2s
+      - lambda: 'dt::finish();'
+
+globals:
+  - { id: spid_db, type: int64_t, initial_value: "0" }
+  - { id: number_nans, type: int, initial_value: "0" }
+
+script:
+  - id: keep_x
+    mode: parallel
+    parameters:
+      v: int
+    then:
+      - sql_server.execute:
+          id: db
+          query: "WAITFOR DELAY '00:00:00.300'; SELECT @p0"
+          parameters: [!lambda "return v;"]
+          on_result:
+            - delay: 200ms
+            - lambda: 'dt::check(result.get_int(0) == v, "on_result: the script parameter keeps its value (" + std::to_string(v) + ")");'
+
+sql_server:
+  id: db
+  host: ${sql_host}
+  database: tempdb
+  username: sa
+  password: !secret sql_password
+
+sensor:
+  - platform: template
+    id: answer
+    lambda: "return 42.0f;"
+    update_interval: 2s
+  - platform: sql_server
+    id: sql_number
+    name: "Number"
+    query: "SELECT CAST(42.5 AS FLOAT)"
+    update_interval: 1s
+    on_raw_value:
+      - lambda: 'if (std::isnan(x)) id(number_nans)++;'
+  - platform: sql_server
+    id: sql_broken
+    name: "Broken"
+    query: "SELECT x FROM dbo.no_such_table"
+    update_interval: 1s
+  - platform: sql_server
+    id: sql_partial
+    name: "Partial"
+    query: "SELECT 42; THROW 50007, 'after the row', 1"
+    update_interval: 1s
+  - platform: sql_server
+    id: flag_num
+    name: "Flag number"
+    query: "SELECT num FROM dbo.dv_flag"
+    update_interval: 1s
+
+text_sensor:
+  - platform: sql_server
+    id: sql_text
+    name: "Text"
+    query: "SELECT 'x', N'hello'"
+    column: 1
+    update_interval: 1s
+  - platform: sql_server
+    id: flag_txt
+    name: "Flag text"
+    query: "SELECT txt FROM dbo.dv_flag"
+    update_interval: 1s
+
+binary_sensor:
+  - platform: sql_server
+    id: sql_flag
+    name: "Flag"
+    query: "SELECT CAST(1 AS BIT)"
+    update_interval: 1s
+  - platform: sql_server
+    id: flag_bin
+    name: "Flag bit"
+    query: "SELECT b FROM dbo.dv_flag"
+    update_interval: 1s

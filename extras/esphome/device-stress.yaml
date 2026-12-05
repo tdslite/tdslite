@@ -1,0 +1,395 @@
+# ____________________________________________________
+# On-device stress test of the sql_server component:
+# round-trip rate, pipelined throughput, an overflowing
+# burst, size limits, and a soak with killed sessions
+# while tracking the heap. Run device/kill-helper.py next
+# to it. Takes about 12 minutes.
+#
+# SPDX-License-Identifier:    MIT
+# ____________________________________________________
+
+substitutions:
+  title: "stress ${framework}"
+  soak_minutes: "8"
+
+packages:
+  common: !include device/common.yaml
+
+logger:
+  level: INFO
+
+esphome:
+  name: ${device_name}
+  on_boot:
+    priority: -100
+    then:
+      - wait_until: wifi.connected
+      - delay: 1s
+      - component.suspend: s_num
+      - component.suspend: s_txt
+      - component.suspend: s_bin
+      - lambda: 'dt::set_phase("setup");'
+      - sql_server.execute:
+          query: >-
+            IF OBJECT_ID('dbo.st') IS NOT NULL DROP TABLE dbo.st;
+            CREATE TABLE dbo.st (id INT IDENTITY PRIMARY KEY, k INT, v REAL, t NVARCHAR(100));
+            IF OBJECT_ID('dbo.dv_kill') IS NULL CREATE TABLE dbo.dv_kill (spid INT, done BIT DEFAULT 0);
+          on_error:
+            - lambda: 'dt::failed("setup: " + result.error);'
+      - delay: 1s
+
+      # ---- 1. Sequential: one request at a time ----
+      - lambda: |-
+          dt::set_phase("1 sequential x300");
+          id(t0) = millis();
+      - repeat:
+          count: 300
+          then:
+            - lambda: 'id(flag) = false;'
+            - sql_server.execute:
+                query: "INSERT INTO dbo.st (k, v, t) VALUES (@p0, @p1, @p2)"
+                parameters:
+                  - !lambda "return int(iteration);"
+                  - !lambda "return float(iteration) / 4;"
+                  - "sequential"
+                on_result:
+                  - lambda: 'id(n_ok)++; id(flag) = true;'
+                on_error:
+                  - lambda: 'id(n_err)++; id(flag) = true; ESP_LOGW("test", "seq: %s", result.error.c_str());'
+            - wait_until:
+                condition:
+                  lambda: "return id(flag);"
+                timeout: 15s
+      - lambda: |-
+          uint32_t ms = millis() - id(t0);
+          ESP_LOGI("test", "INFO: sequential: 300 inserts in %u ms: %.1f/s, %.1f ms each", (unsigned) ms, 300000.0 / ms, ms / 300.0);
+          dt::check(id(n_ok) == 300 && id(n_err) == 0, "sequential: 300 of 300 succeeded",
+                    std::to_string(id(n_ok)) + " ok, " + std::to_string(id(n_err)) + " failed");
+          dt::note = std::to_string(300000 / ms) + " req/s seq";
+      - script.execute: { id: count_rows, src: "sequential", want: 300 }
+      - script.wait: count_rows
+
+      # ---- 2. Pipelined: keep the queue full ----
+      - lambda: |-
+          dt::set_phase("2 pipelined 50x16");
+          id(n_ok) = 0; id(n_err) = 0; id(t0) = millis();
+      - repeat:
+          count: 50
+          then:
+            - lambda: 'id(round_base) = id(n_ok) + id(n_err);'
+            - repeat:
+                count: 16
+                then:
+                  - sql_server.execute:
+                      query: "INSERT INTO dbo.st (k, v, t) VALUES (@p0, @p1, @p2)"
+                      parameters:
+                        - !lambda "return id(seq)++;"
+                        - !lambda "return 1.5f;"
+                        - "pipelined"
+                      on_result:
+                        - lambda: 'id(n_ok)++;'
+                      on_error:
+                        - lambda: 'id(n_err)++; ESP_LOGW("test", "pipe: %s", result.error.c_str());'
+            - wait_until:
+                condition:
+                  lambda: "return id(n_ok) + id(n_err) >= id(round_base) + 16;"
+                timeout: 30s
+      - lambda: |-
+          uint32_t ms = millis() - id(t0);
+          ESP_LOGI("test", "INFO: pipelined: 800 inserts in %u ms: %.1f/s", (unsigned) ms, 800000.0 / ms);
+          dt::check(id(n_ok) == 800 && id(n_err) == 0, "pipelined: 800 of 800 succeeded",
+                    std::to_string(id(n_ok)) + " ok, " + std::to_string(id(n_err)) + " failed");
+          dt::note = std::to_string(800000 / ms) + " req/s pipe";
+      - script.execute: { id: count_rows, src: "pipelined", want: 800 }
+      - script.wait: count_rows
+
+      # ---- 3. A burst beyond queue_size ----
+      - lambda: |-
+          dt::set_phase("3 burst of 200");
+          id(n_ok) = 0; id(n_err) = 0; id(n_drop) = 0;
+      # A C++ loop, not repeat: repeat recurses when its actions don't wait,
+      # and 200 levels overflow the loop task's stack
+      - lambda: |-
+          for (int i = 0; i < 200; i++) {
+            esphome::sql_server::sql_request r;
+            r.query = "INSERT INTO dbo.st (k, v, t) VALUES (@p0, 0, N'burst')";
+            r.params.push_back(esphome::sql_server::sql_value::integer(i));
+            id(db).submit(std::move(r), [](const esphome::sql_server::SQLResult & res) {
+              if (res.ok) id(n_ok)++;
+              else if (res.error.find("Dropped") != std::string::npos) id(n_drop)++;
+              else { id(n_err)++; ESP_LOGW("test", "burst: %s", res.error.c_str()); }
+            });
+          }
+      - wait_until:
+          condition:
+            lambda: "return id(n_ok) + id(n_err) + id(n_drop) >= 200;"
+          timeout: 30s
+      - delay: 1s
+      - lambda: |-
+          ESP_LOGI("test", "INFO: burst of 200: %d ran, %d dropped, %d failed", id(n_ok), id(n_drop), id(n_err));
+          dt::check(id(n_ok) + id(n_drop) + id(n_err) == 200, "burst: every request completed exactly once",
+                    std::to_string(id(n_ok) + id(n_drop) + id(n_err)));
+          // Each drop logs a warning on this thread, which slows the burst
+          // down: more than queue_size get to run
+          dt::check(id(n_err) == 0 && id(n_ok) >= 16 && id(n_drop) > 0, "burst: no failures, the overflow dropped",
+                    std::to_string(id(n_ok)) + " ran");
+          id(want_rows) = id(n_ok);
+      - script.execute: { id: count_rows, src: "burst", want: -1 }
+      - script.wait: count_rows
+      # Each drop logs a warning; 1000 of them over a 115200 baud UART
+      # block the loop past the task watchdog. Without them:
+      - logger.set_level: ERROR
+      - lambda: |-
+          id(n_ok) = 0; id(n_err) = 0; id(n_drop) = 0; id(t0) = millis();
+          for (int i = 0; i < 1000; i++) {
+            esphome::sql_server::sql_request r;
+            r.query = "SELECT @p0";
+            r.params.push_back(esphome::sql_server::sql_value::integer(i));
+            id(db).submit(std::move(r), [](const esphome::sql_server::SQLResult & res) {
+              if (res.ok) id(n_ok)++;
+              else if (res.error.find("Dropped") != std::string::npos) id(n_drop)++;
+              else id(n_err)++;
+            });
+          }
+      - wait_until:
+          condition:
+            lambda: "return id(n_ok) + id(n_err) + id(n_drop) >= 1000;"
+          timeout: 30s
+      - logger.set_level: INFO
+      - lambda: |-
+          ESP_LOGI("test", "INFO: burst of 1000 (log level ERROR) took %u ms:", (unsigned) (millis() - id(t0)));
+          ESP_LOGI("test", "INFO: burst of 1000: %d ran, %d dropped, %d failed", id(n_ok), id(n_drop), id(n_err));
+          dt::check(id(n_ok) + id(n_drop) + id(n_err) == 1000 && id(n_err) == 0, "burst of 1000: each completed once, no failures");
+
+      # ---- 4. Sizes ----
+      - lambda: 'dt::set_phase("4 sizes");'
+      # The limits docs/reference/limits.md gives: a request and a row of
+      # the result must each fit in the 4 KB network buffer
+      - sql_server.execute:
+          query: "SELECT LEN(@p0)"
+          parameters: [!lambda 'return std::string(1900, ''p'');']
+          on_result:
+            - lambda: 'dt::check(result.get_int(0) == 1900, "text parameter of 1900 characters", result.get_string(0));'
+          on_error:
+            - lambda: 'dt::failed("1900-character parameter: " + result.error);'
+      - sql_server.execute:
+          query: "SELECT LEN(@p0)"
+          parameters: [!lambda 'return std::string(4000, ''x'');']
+          on_result:
+            - lambda: 'dt::failed("4000-character parameter: on_result ran");'
+          on_error:
+            - lambda: 'dt::check(result.error.find("4 KB network buffer") != std::string::npos, "text parameter of 4000 characters: rejected, saying why", result.error);'
+      - sql_server.execute:
+          query: "SELECT LEN(@p0)"
+          parameters: [!lambda 'std::string s; for (int i = 0; i < 300; i++) s += "\xC3\xA9\xF0\x9F\x98\x80"; return s;']
+          on_result:
+            - lambda: 'dt::check(result.get_int(0) == 600 || result.get_int(0) == 900, "non-ASCII parameter: 300 x (e-acute + emoji)", result.get_string(0));'
+          on_error:
+            - lambda: 'dt::failed("non-ASCII parameter: " + result.error);'
+      - sql_server.execute:
+          query: !lambda 'return "SELECT 1 /*" + std::string(1900, ''c'') + "*/";'
+          on_result:
+            - lambda: 'dt::check(result.get_int(0) == 1, "query text of ~1900 characters");'
+          on_error:
+            - lambda: 'dt::failed("1900-character query: " + result.error);'
+      - sql_server.execute:
+          query: !lambda 'return "SELECT 2 /*" + std::string(2100, ''c'') + "*/";'
+          on_result:
+            - lambda: 'dt::failed("2100-character query: on_result ran");'
+          on_error:
+            - lambda: 'dt::check(result.error.find("4 KB network buffer") != std::string::npos, "query text of 2100 characters: rejected, saying why", result.error);'
+      - sql_server.execute:
+          query: "SELECT CAST(REPLICATE('y', 4000) AS VARCHAR(4000))"
+          on_result:
+            - lambda: |-
+                dt::check(result.get_string(0).size() == 4000, "varchar(4000) value read (max_text_size 4000)", std::to_string(result.get_string(0).size()));
+          on_error:
+            - lambda: 'dt::failed("4000-byte row: " + result.error);'
+      - sql_server.execute:
+          query: "SELECT CAST(REPLICATE(N'x', 4000) AS NVARCHAR(4000))"
+          retry: true
+          on_result:
+            - lambda: 'dt::failed("8000-byte row: on_result ran");'
+          on_error:
+            - lambda: 'dt::check(result.error.find("Response too large") == 0, "a row of 8000 bytes: too large, saying why, not resent", result.error);'
+      - sql_server.execute:
+          query: "SELECT CAST(N'max' AS NVARCHAR(MAX)), 1"
+          on_result:
+            - lambda: 'ESP_LOGI("test", "INFO: nvarchar(max): ok, get_string(0)=''%s''", result.get_string(0).c_str());'
+          on_error:
+            - lambda: 'ESP_LOGI("test", "INFO: nvarchar(max): %s", result.error.c_str());'
+      - sql_server.execute:
+          query: "SELECT 5"
+          on_result:
+            - lambda: 'dt::check(result.get_int(0) == 5, "connection usable after the size tests");'
+          on_error:
+            - lambda: 'dt::failed("after the size tests: " + result.error);'
+      - lambda: 'id(t0) = millis();'
+      - sql_server.execute:
+          query: "SELECT TOP 20000 a.object_id FROM sys.all_objects a CROSS JOIN sys.all_objects b"
+          on_result:
+            - lambda: |-
+                ESP_LOGI("test", "INFO: 20000 rows read in %u ms", (unsigned) (millis() - id(t0)));
+                dt::check(result.row_count == 20000 && result.has_row(), "20000-row result: counted, first row kept", std::to_string(result.row_count));
+          on_error:
+            - lambda: 'dt::failed("20000 rows: " + result.error);'
+      # 200 columns, from a short query
+      - sql_server.execute:
+          query: >-
+            DECLARE @q NVARCHAR(MAX) = N'SELECT ' + (SELECT STRING_AGG(CAST(N'' AS NVARCHAR(MAX)) +
+            CAST(value AS NVARCHAR(10)) + N' AS c' + CAST(value AS NVARCHAR(10)), N', ')
+            FROM GENERATE_SERIES(0, 199)); EXEC (@q)
+          on_result:
+            - lambda: 'dt::check(result.columns() == 200 && result.get_int(199) == 199, "200-column result", std::to_string(result.columns()));'
+          on_error:
+            - lambda: 'dt::failed("200 columns: " + result.error);'
+      - delay: 2s
+
+      # ---- 5. Soak ----
+      - lambda: |-
+          dt::set_phase("5 soak ${soak_minutes} min");
+          id(n_ok) = 0; id(n_err) = 0; id(n_drop) = 0; id(n_lost) = 0;
+          id(soak_on) = true;
+          id(t0) = millis();
+          id(heap_start) = esp_get_free_heap_size();
+      - component.resume: s_num
+      - component.resume: s_txt
+      - component.resume: s_bin
+      - delay: ${soak_minutes}min
+      - lambda: 'id(soak_on) = false;'
+      - component.suspend: s_num
+      - component.suspend: s_txt
+      - component.suspend: s_bin
+      - delay: 5s
+      - lambda: |-
+          dt::set_phase("soak results");
+          uint32_t heap = esp_get_free_heap_size();
+          ESP_LOGI("test", "INFO: soak: %d ok, %d lost (no retry), %d dropped, %d other failures; %d kills; sensor NaNs %d",
+                   id(n_ok), id(n_lost), id(n_drop), id(n_err), id(n_kills), id(sensor_nans));
+          ESP_LOGI("test", "INFO: heap: after 1 min %u, end %u, lowest ever %u, largest block %u", (unsigned) id(heap_1min),
+                   (unsigned) heap, (unsigned) esp_get_minimum_free_heap_size(),
+                   (unsigned) heap_caps_get_largest_free_block(MALLOC_CAP_8BIT));
+          dt::check(id(n_ok) > ${soak_minutes} * 60 * 8, "soak: about 10 inserts/s succeeded", std::to_string(id(n_ok)));
+          dt::check(id(n_err) == 0 && id(n_drop) == 0, "soak: no failures but lost connections",
+                    std::to_string(id(n_err)) + " failed, " + std::to_string(id(n_drop)) + " dropped");
+          dt::check(id(n_lost) <= id(n_kills), "soak: at most one lost request per kill",
+                    std::to_string(id(n_lost)) + " lost, " + std::to_string(id(n_kills)) + " kills");
+          dt::check(id(sensor_nans) == 0, "soak: sensor queries resent after kills, never unknown", std::to_string(id(sensor_nans)));
+          int32_t drift = int32_t(heap) - int32_t(id(heap_1min));
+          dt::check(drift > -4096, "soak: no heap leak (end vs after 1 min)", std::to_string(drift) + " bytes");
+      - sql_server.execute:
+          query: "SELECT COUNT(*) FROM dbo.st WHERE t = N'soak'"
+          on_result:
+            - lambda: |-
+                int64_t rows = result.get_int(0);
+                ESP_LOGI("test", "INFO: soak rows on the server: %lld (ok %d, lost %d)", (long long) rows, id(n_ok), id(n_lost));
+                dt::check(rows >= id(n_ok) && rows <= id(n_ok) + id(n_lost), "soak: server rows = succeeded (+ some lost)",
+                          std::to_string(rows));
+      - delay: 2s
+      - lambda: 'dt::finish();'
+
+interval:
+  # Soak load: 10 inserts a second
+  - interval: 100ms
+    then:
+      - if:
+          condition:
+            lambda: "return id(soak_on);"
+          then:
+            - sql_server.execute:
+                query: "INSERT INTO dbo.st (k, v, t) VALUES (@p0, @p1, N'soak')"
+                parameters:
+                  - !lambda "return int(id(n_ok));"
+                  - !lambda "return float(esp_get_free_heap_size());"
+                on_result:
+                  - lambda: 'id(n_ok)++;'
+                on_error:
+                  - lambda: |-
+                      if (result.error.find("may or may not") != std::string::npos) id(n_lost)++;
+                      else if (result.error.find("Dropped") != std::string::npos) id(n_drop)++;
+                      else { id(n_err)++; ESP_LOGW("test", "soak: %s", result.error.c_str()); }
+  # Kill the session every 45 s
+  - interval: 45s
+    then:
+      - if:
+          condition:
+            lambda: "return id(soak_on);"
+          then:
+            - lambda: 'id(n_kills)++;'
+            - sql_server.execute:
+                query: "INSERT INTO dbo.dv_kill (spid) VALUES (@@SPID)"
+                retry: true
+  # Heap, every 10 s
+  - interval: 10s
+    then:
+      - lambda: |-
+          if (!id(soak_on)) return;
+          uint32_t s = (millis() - id(t0)) / 1000;
+          uint32_t heap = esp_get_free_heap_size();
+          if (s >= 60 && id(heap_1min) == 0) id(heap_1min) = heap;
+          ESP_LOGI("test", "HEAP t=%us free=%u min=%u ok=%d lost=%d", (unsigned) s, (unsigned) heap,
+                   (unsigned) esp_get_minimum_free_heap_size(), id(n_ok), id(n_lost));
+          dt::note = std::to_string(s) + "s ok " + std::to_string(id(n_ok));
+
+globals:
+  - { id: t0, type: uint32_t, initial_value: "0" }
+  - { id: flag, type: bool, initial_value: "false" }
+  - { id: seq, type: int, initial_value: "0" }
+  - { id: n_ok, type: int, initial_value: "0" }
+  - { id: n_err, type: int, initial_value: "0" }
+  - { id: n_drop, type: int, initial_value: "0" }
+  - { id: n_lost, type: int, initial_value: "0" }
+  - { id: n_kills, type: int, initial_value: "0" }
+  - { id: round_base, type: int, initial_value: "0" }
+  - { id: want_rows, type: int, initial_value: "0" }
+  - { id: soak_on, type: bool, initial_value: "false" }
+  - { id: heap_start, type: uint32_t, initial_value: "0" }
+  - { id: heap_1min, type: uint32_t, initial_value: "0" }
+  - { id: sensor_nans, type: int, initial_value: "0" }
+
+script:
+  - id: count_rows
+    parameters:
+      src: std::string
+      want: int
+    then:
+      - sql_server.execute:
+          query: "SELECT COUNT(*), COUNT(DISTINCT k) FROM dbo.st WHERE t = @p0"
+          parameters: [!lambda "return src;"]
+          on_result:
+            - lambda: |-
+                int w = want >= 0 ? want : id(want_rows);
+                dt::check(result.get_int(0) == w && result.get_int(1) == w, src + ": server has each row once",
+                          result.get_string(0) + " rows, " + result.get_string(1) + " distinct, want " + std::to_string(w));
+      - delay: 1s
+
+sql_server:
+  id: db
+  host: ${sql_host}
+  database: tempdb
+  username: sa
+  password: !secret sql_password
+  max_text_size: 4000
+
+sensor:
+  - platform: sql_server
+    id: s_num
+    name: "Soak number"
+    query: "SELECT CAST(42.5 AS FLOAT)"
+    update_interval: 1s
+    on_raw_value:
+      - lambda: 'if (std::isnan(x) && id(soak_on)) id(sensor_nans)++;'
+
+text_sensor:
+  - platform: sql_server
+    id: s_txt
+    name: "Soak text"
+    query: "SELECT N'soak ' + CONVERT(NVARCHAR(30), SYSUTCDATETIME(), 126)"
+    update_interval: 1s
+
+binary_sensor:
+  - platform: sql_server
+    id: s_bin
+    name: "Soak flag"
+    query: "SELECT CAST(1 AS BIT)"
+    update_interval: 1s

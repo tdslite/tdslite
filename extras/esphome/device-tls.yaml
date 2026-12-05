@@ -1,0 +1,166 @@
+# ____________________________________________________
+# On-device check of the component over TLS (TDS 8.0
+# strict mode): encryption, the 3989 reconnect, reconnect
+# after a killed session, throughput, and what TLS costs.
+#
+#   esphome -s tls_ca "$(cat ca.pem)" [-s tls_server_name NAME] run device-tls.yaml
+#
+# Run device/kill-helper.py next to it.
+#
+# SPDX-License-Identifier:    MIT
+# ____________________________________________________
+
+substitutions:
+  title: "TLS ${framework}"
+  tls_ca: ""
+  tls_server_name: ""
+
+packages:
+  common: !include device/common.yaml
+
+esphome:
+  name: ${device_name}
+  on_boot:
+    priority: -100
+    then:
+      - wait_until: wifi.connected
+      - delay: 2s
+      - lambda: |-
+          dt::set_phase("TLS connect");
+          id(heap_before) = esp_get_free_heap_size();
+          id(t0) = millis();
+      - sql_server.execute:
+          query: >-
+            SELECT encrypt_option, @p0, protocol_version FROM sys.dm_exec_connections WHERE session_id = @@SPID;
+            IF OBJECT_ID('tempdb.dbo.dv_kill') IS NULL CREATE TABLE tempdb.dbo.dv_kill (spid INT, done BIT DEFAULT 0);
+          parameters: ["over tls"]
+          on_result:
+            - lambda: |-
+                ESP_LOGI("test", "INFO: first request (connect + TLS handshake + login) took %u ms", (unsigned) (millis() - id(t0)));
+                dt::check(result.get_string(0) == "TRUE" && result.get_string(1) == "over tls", "server sees an encrypted connection",
+                          result.get_string(0));
+                ESP_LOGI("test", "INFO: protocol_version 0x%llx", (unsigned long long) result.get_int(2));
+          on_error:
+            - lambda: 'dt::failed("TLS connect: " + result.error);'
+      - delay: 2s
+      - lambda: |-
+          uint32_t heap = esp_get_free_heap_size();
+          ESP_LOGI("test", "INFO: heap before connecting %u, connected %u: TLS session costs %d bytes",
+                   (unsigned) id(heap_before), (unsigned) heap, int(id(heap_before)) - int(heap));
+          dt::check(id(db).is_connected(), "is_connected over TLS");
+      - sql_server.execute:
+          query: "THROW 50006, 'on purpose', 1"
+          on_result:
+            - lambda: 'dt::failed("server error over TLS: on_result ran");'
+          on_error:
+            - lambda: 'dt::check(result.error_code == 50006, "server error over TLS", result.error);'
+
+      # "A transaction left open over TLS": error 3989, then a reconnect
+      - lambda: 'dt::set_phase("BEGIN TRAN / 3989");'
+      - sql_server.execute:
+          query: "BEGIN TRAN"
+      - sql_server.execute:
+          query: "SELECT 1"
+          on_result:
+            - lambda: 'dt::failed("3989: no error");'
+          on_error:
+            - lambda: 'dt::check(result.error_code == 3989, "a transaction left open: error 3989", result.error);'
+      - sql_server.execute:
+          query: "SELECT 2"
+          on_result:
+            - lambda: 'dt::check(result.get_int(0) == 2, "reconnected after 3989");'
+          on_error:
+            - lambda: 'dt::failed("after 3989: " + result.error);'
+      # Begin and end it in one request: fine
+      - sql_server.execute:
+          query: "BEGIN TRAN; SELECT 3; COMMIT"
+          on_result:
+            - lambda: 'dt::check(result.get_int(0) == 3, "a transaction in one request works over TLS");'
+          on_error:
+            - lambda: 'dt::failed("transaction in one request: " + result.error);'
+      - delay: 1s
+
+      # A killed session: a new TLS handshake
+      - lambda: 'dt::set_phase("killed session");'
+      - sql_server.execute:
+          query: "INSERT INTO tempdb.dbo.dv_kill (spid) VALUES (@@SPID)"
+      - delay: 3s
+      - lambda: 'id(t0) = millis();'
+      - sql_server.execute:
+          query: "SELECT 4"
+          retry: true
+          on_result:
+            - lambda: |-
+                ESP_LOGI("test", "INFO: reconnect with a new handshake took %u ms", (unsigned) (millis() - id(t0)));
+                dt::check(result.get_int(0) == 4, "killed session, retry: reconnects over TLS");
+          on_error:
+            - lambda: 'dt::failed("killed over TLS: " + result.error);'
+      - delay: 1s
+
+      # Throughput over TLS
+      - lambda: |-
+          dt::set_phase("TLS throughput");
+          id(n) = 0; id(t0) = millis();
+      - repeat:
+          count: 100
+          then:
+            - lambda: 'id(flag) = false;'
+            - sql_server.execute:
+                query: "SELECT @p0"
+                parameters: [!lambda "return int(iteration);"]
+                on_result:
+                  - lambda: 'if (result.get_int(0) == int(id(n))) id(n)++; id(flag) = true;'
+                on_error:
+                  - lambda: 'id(flag) = true;'
+            - wait_until:
+                condition:
+                  lambda: "return id(flag);"
+                timeout: 15s
+      - lambda: |-
+          uint32_t ms = millis() - id(t0);
+          ESP_LOGI("test", "INFO: TLS sequential: 100 in %u ms: %.1f/s", (unsigned) ms, 100000.0 / ms);
+          dt::check(id(n) == 100, "TLS sequential: 100 of 100", std::to_string(id(n)));
+          id(n) = 0; id(t0) = millis();
+      - repeat:
+          count: 20
+          then:
+            - lambda: 'id(base) = id(n);'
+            - repeat:
+                count: 16
+                then:
+                  - sql_server.execute:
+                      query: "SELECT 1"
+                      on_result:
+                        - lambda: 'id(n)++;'
+                      on_error:
+                        - lambda: 'id(n)++; id(errs)++;'
+            - wait_until:
+                condition:
+                  lambda: "return id(n) >= id(base) + 16;"
+                timeout: 30s
+      - lambda: |-
+          uint32_t ms = millis() - id(t0);
+          ESP_LOGI("test", "INFO: TLS pipelined: 320 in %u ms: %.1f/s", (unsigned) ms, 320000.0 / ms);
+          dt::check(id(n) == 320 && id(errs) == 0, "TLS pipelined: 320 of 320", std::to_string(id(errs)) + " errors");
+          ESP_LOGI("test", "INFO: heap now %u, lowest ever %u", (unsigned) esp_get_free_heap_size(),
+                   (unsigned) esp_get_minimum_free_heap_size());
+      - delay: 1s
+      - lambda: 'dt::finish();'
+
+globals:
+  - { id: t0, type: uint32_t, initial_value: "0" }
+  - { id: heap_before, type: uint32_t, initial_value: "0" }
+  - { id: flag, type: bool, initial_value: "false" }
+  - { id: n, type: int, initial_value: "0" }
+  - { id: base, type: int, initial_value: "0" }
+  - { id: errs, type: int, initial_value: "0" }
+
+sql_server:
+  id: db
+  host: ${sql_host}
+  database: tempdb
+  username: sa
+  password: !secret sql_password
+  tls:
+    ca_certificate: ${tls_ca}
+    server_name: ${tls_server_name}
