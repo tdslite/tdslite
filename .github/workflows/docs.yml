@@ -108,6 +108,12 @@ jobs:
           # Each check logs "OK: <name>" or "FAIL: <name>"
           test "$(grep -c 'OK: ' out.txt)" -eq 13
           ! grep -q "FAIL: " out.txt
+          # Two sql_server components in one firmware
+          /tmp/esphome/bin/esphome -s sa_password "Tutorial-Passw0rd" compile test/host-multi.yaml
+          timeout 60 test/.esphome/build/sqltest-multi/.pioenvs/sqltest-multi/program 2>&1 \
+            | sed 's/\x1b\[[0-9;]*m//g' | tee out.txt
+          test "$(grep -c 'OK: ' out.txt)" -eq 4
+          ! grep -q "FAIL: " out.txt
 
       - name: Install the tools
         run: |
