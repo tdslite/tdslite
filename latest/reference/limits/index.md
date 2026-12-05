@@ -57,3 +57,22 @@ Measured on an ESP32 (in QEMU) with ESP-IDF 5.5's default mbedTLS settings:
 | -------------------- | ----------------------------------------------------- |
 | Heap while connected | About 30 kB, all of it mbedTLS's. Freed on disconnect |
 | Stack                | About 500 bytes more than the plaintext backend       |
+
+## ESPHome component
+
+The [`sql_server` component](https://tdslite.github.io/tdslite/latest/how-to/esphome/index.md) has a 4096-byte network buffer. Measured on an ESP32 (ESP-IDF and Arduino frameworks) over Wi-Fi, against SQL Server 2025:
+
+| Limit                         | Value                                                                                                                           |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| Query text without parameters | 2044 characters; 2033 over TLS                                                                                                  |
+| A query with parameters       | The query and all parameters must fit in 4 KB. Text is UTF-16: a 1900-character parameter fits, a 4000-character one doesn't    |
+| One row of a result           | Must fit in 4 KB. A `VARCHAR(4000)` value fits; a full `NVARCHAR(4000)` value (8000 bytes) doesn't, whatever `max_text_size` is |
+| Rows of a result              | No limit: 20,000 rows read in 0.6 s (only the first is kept)                                                                    |
+| Requests a second             | About 75 one after another; about 95 with the queue kept full. The same with TLS                                                |
+| Requests waiting              | `queue_size` (16 by default, up to 256), plus the one being sent                                                                |
+| RAM, each `sql_server`        | About 14 kB: the worker thread's 8 kB stack, the network buffer and the queue                                                   |
+| TLS                           | About 28 kB more heap while connected, and about 68 kB of flash                                                                 |
+
+A request that doesn't fit isn't sent: `on_error` says `too large for the 4 KB network buffer`. A row that doesn't fit ends the request with `Response too large`, and the component reconnects.
+
+An 8-minute soak test (10 inserts a second, three sensors polling every second, the session killed every 45 s) stored every insert that succeeded exactly once, and the free heap was the same at the end as after the first minute.

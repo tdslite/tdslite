@@ -1115,6 +1115,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#several-servers-or-logins" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Several servers or logins
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#how-it-works" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2215,6 +2226,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#several-servers-or-logins" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Several servers or logins
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#how-it-works" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2275,9 +2297,12 @@ file. tdslite's <code>sql_server</code> component connects it to SQL Server:</p>
 server.</p>
 <div class="admonition warning">
 <p class="admonition-title">Experimental</p>
-<p>The component is new. It's built in CI with the current ESPHome, and
-the part that talks to SQL Server is tested against a real server, but
-it hasn't run on many boards yet. Please
+<p>The component is new. It's built in CI with the current ESPHome and
+tested against a real server there, and it has run on ESP32 boards
+with both frameworks, with and without TLS, including a soak test with
+sessions killed under it (see
+<a href="../../reference/tested-hardware/#esphome-component">Tested hardware</a>).
+It hasn't run on many other boards yet. Please
 <a href="https://github.com/tdslite/tdslite/issues">report problems</a>.</p>
 </div>
 <p>What it does and doesn't do:</p>
@@ -2292,9 +2317,16 @@ it hasn't run on many boards yet. Please
   support TDS 8.0 strict mode (SQL Server 2025, SQL Server 2022 on
   Windows, Azure SQL). Without it, the connection isn't encrypted. Either
   way, give the device a login that may do one thing only (below).</li>
+<li><strong>Size:</strong> a request (the query and its parameters) and each row of a
+  result must fit in the component's 4 KB network buffer. Text travels as
+  UTF-16, two bytes a character, so a query and its text parameters can
+  be about 2000 characters long together. See
+  <a href="../../reference/limits/#esphome-component">Limits</a>.</li>
 <li><strong>Not durable:</strong> requests wait in RAM while the server is unreachable,
   up to <code>queue_size</code>, and the oldest are dropped first. A restart loses
   them.</li>
+<li><strong>Several servers:</strong> add one <code>sql_server</code> per server or login; see
+  <a href="#several-servers-or-logins">Several servers or logins</a>.</li>
 </ul>
 <h2 id="prepare-the-database">Prepare the database<a class="headerlink" href="#prepare-the-database" title="Permanent link">&para;</a></h2>
 <p>This guide reuses the <a href="../projects/weather-station/">battery weather station</a>'s
@@ -2396,6 +2428,11 @@ firmware doesn't change when the repository does.</p>
 <td>Shown as the program name in SQL Server's session list</td>
 </tr>
 <tr>
+<td><code>id</code></td>
+<td></td>
+<td>Names this server, when there are <a href="#several-servers-or-logins">several</a></td>
+</tr>
+<tr>
 <td><code>queue_size</code></td>
 <td><code>16</code></td>
 <td>Requests that may wait for the server; beyond this, the oldest are dropped</td>
@@ -2403,7 +2440,7 @@ firmware doesn't change when the repository does.</p>
 <tr>
 <td><code>max_text_size</code></td>
 <td><code>255</code></td>
-<td>Text values of a result are cut to this many bytes</td>
+<td>Text values of a result are cut to this many bytes. The row must still fit in the 4 KB network buffer: a longer value can't be read whatever this is</td>
 </tr>
 <tr>
 <td><code>connect_timeout</code></td>
@@ -2424,7 +2461,9 @@ firmware doesn't change when the repository does.</p>
 </table>
 <p>The component connects when the first request comes, stays connected,
 and reconnects when the connection drops, waiting longer after each
-failure (2 seconds at first, up to a minute).</p>
+failure (2 seconds at first, up to a minute). It doesn't try while the
+device's network is down, and when the network comes back, it connects
+at once.</p>
 <h2 id="store-readings">Store readings<a class="headerlink" href="#store-readings" title="Permanent link">&para;</a></h2>
 <p>Call <code>sql_server.execute</code> from any automation. The query refers to the
 parameters as <code>@p0</code>, <code>@p1</code>, ... in the order of the <code>parameters</code> list:</p>
@@ -2490,6 +2529,18 @@ type:</p>
 <code>BIGINT</code> parameter can go into an <code>INT</code> column, for example. Comparing a
 text parameter with an indexed <code>VARCHAR</code> column, <code>CAST</code> the parameter, so
 that the index is used: <code>WHERE code = CAST(@p0 AS VARCHAR(20))</code>.</p>
+<div class="admonition warning">
+<p class="admonition-title">Many requests at once</p>
+<p>The queue holds <code>queue_size</code> requests: send more at once, and the
+oldest are dropped. And ESPHome's <code>repeat</code> runs its body one level
+deeper on the loop task's stack for each iteration, unless the body
+waits (<code>delay</code>, <code>wait_until</code>). Measured on an ESP32: about 140 bytes an
+iteration, of an 8 KB stack, so more than about 40
+<code>sql_server.execute</code> actions in one <code>repeat</code> without a wait crash the
+device. To store many rows, put them in one request (a stored
+procedure, or <code>INSERT ... VALUES (...), (...)</code>), or let each iteration
+<code>wait_until</code> the previous one is done.</p>
+</div>
 <p>A sensor that has no reading yet has the state <code>NaN</code>. SQL Server can't
 store it, so a request with a <code>NaN</code> or infinite parameter is skipped, with
 a warning in the log, and so is one with an unsigned value beyond
@@ -2725,7 +2776,8 @@ column of its first row:</p>
 </tr>
 </tbody>
 </table>
-<p>Errors are also logged, and set the component's warning status. While the
+<p>Errors are also logged (the same error again only at debug level), and
+set the component's warning status. While the
 server is unreachable, a sensor's query fails at once, so the sensor
 doesn't keep showing an old value. A query that runs into a lost connection
 is sent again: it only reads. If a query is still running at the next
@@ -2787,49 +2839,61 @@ Database, use ESP-IDF's certificate bundle:</p>
 ESPHome's bundle has only the most common CAs; if the certificate isn't
 accepted, set <code>use_full_certificate_bundle: true</code> under <code>esp32:</code> →
 <code>advanced:</code>.</p>
-<p>What it costs, measured on an ESP32 with Ethernet: about 125 KB of flash,
-and about 30 KB more heap while connected.</p>
+<p>The certificate is checked against <code>server_name</code>, or <code>host</code> without it:
+connecting by IP address works when the IP address is in the
+certificate's subject alternative names.</p>
+<p>What it costs, measured on ESP32 boards: about 68 KB of flash with Wi-Fi
+(Wi-Fi already uses part of mbedTLS; about 125 KB with Ethernet), and
+about 28 KB more heap while connected. The first connection, with the
+handshake and the login, took about 0.6 s over Wi-Fi; after that,
+requests are as fast as without TLS.</p>
 <p>The server must support strict mode, and have a certificate: see
 <a href="../tls/#check-the-server-first">Connect with TLS</a>. If it doesn't connect,
-the log shows the TLS error, for example
-<code>mbedtls_ssl_handshake returned -0x2700</code> when the certificate isn't from
-the CA you gave. TLS is for ESP32 only; the <code>host</code> platform has no TLS.</p>
+the warning says why, for example:</p>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a>[W][sql_server]: could not connect to 192.168.1.10:1433: TLS: the server's certificate was rejected, not signed by a CA you trust (mbedTLS -0x2700)
+</span></code></pre></div>
+<p>TLS is for ESP32 only; the <code>host</code> platform has no TLS.</p>
 <h2 id="check-that-it-works">Check that it works<a class="headerlink" href="#check-that-it-works" title="Permanent link">&para;</a></h2>
 <p>The log shows the connection, and each error the server reports:</p>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a>[I][sql_server]: Connected to 192.168.1.10, database home
-</span><span id="__span-8-2"><a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a>[E][sql_server]: SQL Server error 50001: Reading out of the BME280's range
+<div class="language-text highlight"><pre><span></span><code><span id="__span-9-1"><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a>[I][sql_server]: Connected to 192.168.1.10, database home
+</span><span id="__span-9-2"><a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a>[E][sql_server]: SQL Server error 50001: Reading out of the BME280's range
 </span></code></pre></div>
 <p>The component's settings, and the counts of succeeded, failed and dropped
 requests, are in the configuration dump at the top of the log. On the
 server, check the latest rows:</p>
-<div class="language-sql highlight"><pre><span></span><code><span id="__span-9-1"><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="c1">-- The latest reading of each station, and how old it is</span>
-</span><span id="__span-9-2"><a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a><span class="k">SELECT</span><span class="w"> </span><span class="n">station</span><span class="p">,</span><span class="w"> </span><span class="n">temperature</span><span class="p">,</span><span class="w"> </span><span class="n">humidity</span><span class="p">,</span><span class="w"> </span><span class="n">pressure_hpa</span><span class="p">,</span><span class="w"> </span><span class="n">recorded_at</span><span class="p">,</span>
-</span><span id="__span-9-3"><a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a><span class="w">       </span><span class="n">DATEDIFF</span><span class="p">(</span><span class="k">MINUTE</span><span class="p">,</span><span class="w"> </span><span class="n">recorded_at</span><span class="p">,</span><span class="w"> </span><span class="n">SYSUTCDATETIME</span><span class="p">())</span><span class="w"> </span><span class="k">AS</span><span class="w"> </span><span class="n">minutes_ago</span>
-</span><span id="__span-9-4"><a id="__codelineno-9-4" name="__codelineno-9-4" href="#__codelineno-9-4"></a><span class="k">FROM</span><span class="w"> </span><span class="p">(</span>
-</span><span id="__span-9-5"><a id="__codelineno-9-5" name="__codelineno-9-5" href="#__codelineno-9-5"></a><span class="w">    </span><span class="k">SELECT</span><span class="w"> </span><span class="n">station</span><span class="p">,</span><span class="w"> </span><span class="n">temperature</span><span class="p">,</span><span class="w"> </span><span class="n">humidity</span><span class="p">,</span><span class="w"> </span><span class="n">pressure_hpa</span><span class="p">,</span><span class="w"> </span><span class="n">recorded_at</span><span class="p">,</span>
-</span><span id="__span-9-6"><a id="__codelineno-9-6" name="__codelineno-9-6" href="#__codelineno-9-6"></a><span class="w">           </span><span class="n">ROW_NUMBER</span><span class="p">()</span><span class="w"> </span><span class="n">OVER</span><span class="w"> </span><span class="p">(</span><span class="n">PARTITION</span><span class="w"> </span><span class="k">BY</span><span class="w"> </span><span class="n">station</span><span class="w"> </span><span class="k">ORDER</span><span class="w"> </span><span class="k">BY</span><span class="w"> </span><span class="n">recorded_at</span><span class="w"> </span><span class="k">DESC</span><span class="p">,</span><span class="w"> </span><span class="n">id</span><span class="w"> </span><span class="k">DESC</span><span class="p">)</span><span class="w"> </span><span class="k">AS</span><span class="w"> </span><span class="n">n</span>
-</span><span id="__span-9-7"><a id="__codelineno-9-7" name="__codelineno-9-7" href="#__codelineno-9-7"></a><span class="w">    </span><span class="k">FROM</span><span class="w"> </span><span class="n">dbo</span><span class="p">.</span><span class="n">weather</span>
-</span><span id="__span-9-8"><a id="__codelineno-9-8" name="__codelineno-9-8" href="#__codelineno-9-8"></a><span class="p">)</span><span class="w"> </span><span class="k">AS</span><span class="w"> </span><span class="n">w</span>
-</span><span id="__span-9-9"><a id="__codelineno-9-9" name="__codelineno-9-9" href="#__codelineno-9-9"></a><span class="k">WHERE</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
+<div class="language-sql highlight"><pre><span></span><code><span id="__span-10-1"><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a><span class="c1">-- The latest reading of each station, and how old it is</span>
+</span><span id="__span-10-2"><a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a><span class="k">SELECT</span><span class="w"> </span><span class="n">station</span><span class="p">,</span><span class="w"> </span><span class="n">temperature</span><span class="p">,</span><span class="w"> </span><span class="n">humidity</span><span class="p">,</span><span class="w"> </span><span class="n">pressure_hpa</span><span class="p">,</span><span class="w"> </span><span class="n">recorded_at</span><span class="p">,</span>
+</span><span id="__span-10-3"><a id="__codelineno-10-3" name="__codelineno-10-3" href="#__codelineno-10-3"></a><span class="w">       </span><span class="n">DATEDIFF</span><span class="p">(</span><span class="k">MINUTE</span><span class="p">,</span><span class="w"> </span><span class="n">recorded_at</span><span class="p">,</span><span class="w"> </span><span class="n">SYSUTCDATETIME</span><span class="p">())</span><span class="w"> </span><span class="k">AS</span><span class="w"> </span><span class="n">minutes_ago</span>
+</span><span id="__span-10-4"><a id="__codelineno-10-4" name="__codelineno-10-4" href="#__codelineno-10-4"></a><span class="k">FROM</span><span class="w"> </span><span class="p">(</span>
+</span><span id="__span-10-5"><a id="__codelineno-10-5" name="__codelineno-10-5" href="#__codelineno-10-5"></a><span class="w">    </span><span class="k">SELECT</span><span class="w"> </span><span class="n">station</span><span class="p">,</span><span class="w"> </span><span class="n">temperature</span><span class="p">,</span><span class="w"> </span><span class="n">humidity</span><span class="p">,</span><span class="w"> </span><span class="n">pressure_hpa</span><span class="p">,</span><span class="w"> </span><span class="n">recorded_at</span><span class="p">,</span>
+</span><span id="__span-10-6"><a id="__codelineno-10-6" name="__codelineno-10-6" href="#__codelineno-10-6"></a><span class="w">           </span><span class="n">ROW_NUMBER</span><span class="p">()</span><span class="w"> </span><span class="n">OVER</span><span class="w"> </span><span class="p">(</span><span class="n">PARTITION</span><span class="w"> </span><span class="k">BY</span><span class="w"> </span><span class="n">station</span><span class="w"> </span><span class="k">ORDER</span><span class="w"> </span><span class="k">BY</span><span class="w"> </span><span class="n">recorded_at</span><span class="w"> </span><span class="k">DESC</span><span class="p">,</span><span class="w"> </span><span class="n">id</span><span class="w"> </span><span class="k">DESC</span><span class="p">)</span><span class="w"> </span><span class="k">AS</span><span class="w"> </span><span class="n">n</span>
+</span><span id="__span-10-7"><a id="__codelineno-10-7" name="__codelineno-10-7" href="#__codelineno-10-7"></a><span class="w">    </span><span class="k">FROM</span><span class="w"> </span><span class="n">dbo</span><span class="p">.</span><span class="n">weather</span>
+</span><span id="__span-10-8"><a id="__codelineno-10-8" name="__codelineno-10-8" href="#__codelineno-10-8"></a><span class="p">)</span><span class="w"> </span><span class="k">AS</span><span class="w"> </span><span class="n">w</span>
+</span><span id="__span-10-9"><a id="__codelineno-10-9" name="__codelineno-10-9" href="#__codelineno-10-9"></a><span class="k">WHERE</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
 </span></code></pre></div>
 <p>To act on the connection state in an automation, use the
 <code>sql_server.is_connected</code> condition:</p>
-<div class="language-yaml highlight"><pre><span></span><code><span id="__span-10-1"><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a><span class="nt">interval</span><span class="p">:</span>
-</span><span id="__span-10-2"><a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">interval</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">5min</span>
-</span><span id="__span-10-3"><a id="__codelineno-10-3" name="__codelineno-10-3" href="#__codelineno-10-3"></a><span class="w">    </span><span class="nt">then</span><span class="p">:</span>
-</span><span id="__span-10-4"><a id="__codelineno-10-4" name="__codelineno-10-4" href="#__codelineno-10-4"></a><span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">if</span><span class="p">:</span>
-</span><span id="__span-10-5"><a id="__codelineno-10-5" name="__codelineno-10-5" href="#__codelineno-10-5"></a><span class="w">          </span><span class="nt">condition</span><span class="p">:</span>
-</span><span id="__span-10-6"><a id="__codelineno-10-6" name="__codelineno-10-6" href="#__codelineno-10-6"></a><span class="w">            </span><span class="nt">not</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">sql_server.is_connected</span>
-</span><span id="__span-10-7"><a id="__codelineno-10-7" name="__codelineno-10-7" href="#__codelineno-10-7"></a><span class="w">          </span><span class="nt">then</span><span class="p">:</span>
-</span><span id="__span-10-8"><a id="__codelineno-10-8" name="__codelineno-10-8" href="#__codelineno-10-8"></a><span class="w">            </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">logger.log</span><span class="p">:</span><span class="w"> </span><span class="s">"SQL</span><span class="nv"> </span><span class="s">Server</span><span class="nv"> </span><span class="s">unreachable;</span><span class="nv"> </span><span class="s">readings</span><span class="nv"> </span><span class="s">are</span><span class="nv"> </span><span class="s">waiting"</span>
+<div class="language-yaml highlight"><pre><span></span><code><span id="__span-11-1"><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a><span class="nt">interval</span><span class="p">:</span>
+</span><span id="__span-11-2"><a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">interval</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">5min</span>
+</span><span id="__span-11-3"><a id="__codelineno-11-3" name="__codelineno-11-3" href="#__codelineno-11-3"></a><span class="w">    </span><span class="nt">then</span><span class="p">:</span>
+</span><span id="__span-11-4"><a id="__codelineno-11-4" name="__codelineno-11-4" href="#__codelineno-11-4"></a><span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">if</span><span class="p">:</span>
+</span><span id="__span-11-5"><a id="__codelineno-11-5" name="__codelineno-11-5" href="#__codelineno-11-5"></a><span class="w">          </span><span class="nt">condition</span><span class="p">:</span>
+</span><span id="__span-11-6"><a id="__codelineno-11-6" name="__codelineno-11-6" href="#__codelineno-11-6"></a><span class="w">            </span><span class="nt">not</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">sql_server.is_connected</span>
+</span><span id="__span-11-7"><a id="__codelineno-11-7" name="__codelineno-11-7" href="#__codelineno-11-7"></a><span class="w">          </span><span class="nt">then</span><span class="p">:</span>
+</span><span id="__span-11-8"><a id="__codelineno-11-8" name="__codelineno-11-8" href="#__codelineno-11-8"></a><span class="w">            </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">logger.log</span><span class="p">:</span><span class="w"> </span><span class="s">"SQL</span><span class="nv"> </span><span class="s">Server</span><span class="nv"> </span><span class="s">unreachable;</span><span class="nv"> </span><span class="s">readings</span><span class="nv"> </span><span class="s">are</span><span class="nv"> </span><span class="s">waiting"</span>
 </span></code></pre></div>
 <h2 id="when-a-request-fails">When a request fails<a class="headerlink" href="#when-a-request-fails" title="Permanent link">&para;</a></h2>
 <ul>
 <li><strong>Server errors</strong> (a <code>THROW</code> in the procedure, a missing permission, a
   wrong column) are logged and counted as failed. The request isn't sent
   again: it would fail the same way.</li>
+<li><strong>A connection the server closed while it was idle</strong> (a <code>KILL</code>, a
+  restart): the component notices before sending, reconnects, and sends
+  the request.</li>
 <li><strong>A lost connection after sending:</strong> the request fails, and the
-  component reconnects for the next one. The server may or may not have
+  component reconnects for the next one. The same goes for a session the
+  server ends during the request (a <code>KILL</code>, error 596, or an error of
+  severity 20 or more): <code>on_error</code> sees the server's error. The server may or may not have
   run it, so it isn't sent again unless the action has <code>retry: true</code>. Use
   that only where running twice does no harm, or have the procedure
   ignore repeats, for example by a unique key on the device and the
@@ -2837,10 +2901,18 @@ server, check the latest rows:</p>
   3 times in a row is given up, in case it's what breaks the connection.</li>
 <li><strong>A slow query:</strong> one that takes longer than <code>response_timeout</code> counts as
   a lost connection. The server may still finish it.</li>
+<li><strong>Too large:</strong> a request that doesn't fit in the network buffer isn't
+  sent (<code>Request rejected by tdslite: too large for the 4 KB network
+  buffer</code>). A row of the result that doesn't fit ends the request with
+  <code>Response too large</code>; the server ran it, so it isn't sent again, and the
+  component reconnects.</li>
 <li><strong>An unreachable server:</strong> the component keeps trying to connect,
-  waiting longer after each failure. Requests with
+  waiting longer after each failure; while the network is down, it
+  doesn't try, and once it's back, it connects at once. Requests with
   <code>wait_for_connection: true</code> (the default for <code>sql_server.execute</code>) wait
-  in the queue; others, and the sensors' queries, fail at once.</li>
+  in the queue; others, and the sensors' queries, fail at once. The
+  request being sent when the server became unreachable waits too, so
+  <code>queue_size</code> more can wait behind it.</li>
 <li><strong>A transaction left open over TLS:</strong> after a <code>BEGIN TRAN</code> sent on its
   own, every later request of a strict TLS session fails with error 3989
   (see <a href="../../explanation/tds-and-tls/#transactions-over-tls">Transactions over TLS</a>).
@@ -2849,6 +2921,44 @@ server, check the latest rows:</p>
 <li><strong>A restart or an OTA update:</strong> requests still waiting fail; <code>on_error</code>
   may not run before the restart.</li>
 </ul>
+<h2 id="several-servers-or-logins">Several servers or logins<a class="headerlink" href="#several-servers-or-logins" title="Permanent link">&para;</a></h2>
+<p>Add a <code>sql_server</code> for each server, or each login on one server: for
+example, so that each part of the device has a login that may do only its
+own job, or a different database or <code>tls:</code> setting. Give each an <code>id</code>,
+and say which one each action uses with <code>id</code>, and each sensor with
+<code>sql_server_id</code>:</p>
+<div class="language-yaml highlight"><pre><span></span><code><span id="__span-12-1"><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a><span class="nt">sql_server</span><span class="p">:</span>
+</span><span id="__span-12-2"><a id="__codelineno-12-2" name="__codelineno-12-2" href="#__codelineno-12-2"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">weather_db</span>
+</span><span id="__span-12-3"><a id="__codelineno-12-3" name="__codelineno-12-3" href="#__codelineno-12-3"></a><span class="w">    </span><span class="nt">host</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">192.168.1.10</span>
+</span><span id="__span-12-4"><a id="__codelineno-12-4" name="__codelineno-12-4" href="#__codelineno-12-4"></a><span class="w">    </span><span class="nt">database</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">home</span>
+</span><span id="__span-12-5"><a id="__codelineno-12-5" name="__codelineno-12-5" href="#__codelineno-12-5"></a><span class="w">    </span><span class="nt">username</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">weather</span>
+</span><span id="__span-12-6"><a id="__codelineno-12-6" name="__codelineno-12-6" href="#__codelineno-12-6"></a><span class="w">    </span><span class="nt">password</span><span class="p">:</span><span class="w"> </span><span class="kt">!secret</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">weather_password</span>
+</span><span id="__span-12-7"><a id="__codelineno-12-7" name="__codelineno-12-7" href="#__codelineno-12-7"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">door_db</span>
+</span><span id="__span-12-8"><a id="__codelineno-12-8" name="__codelineno-12-8" href="#__codelineno-12-8"></a><span class="w">    </span><span class="nt">host</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">192.168.1.10</span>
+</span><span id="__span-12-9"><a id="__codelineno-12-9" name="__codelineno-12-9" href="#__codelineno-12-9"></a><span class="w">    </span><span class="nt">database</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">home</span>
+</span><span id="__span-12-10"><a id="__codelineno-12-10" name="__codelineno-12-10" href="#__codelineno-12-10"></a><span class="w">    </span><span class="nt">username</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">door_reader</span>
+</span><span id="__span-12-11"><a id="__codelineno-12-11" name="__codelineno-12-11" href="#__codelineno-12-11"></a><span class="w">    </span><span class="nt">password</span><span class="p">:</span><span class="w"> </span><span class="kt">!secret</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">door_reader_password</span>
+</span><span id="__span-12-12"><a id="__codelineno-12-12" name="__codelineno-12-12" href="#__codelineno-12-12"></a><span class="w">    </span><span class="nt">tls</span><span class="p">:</span>
+</span><span id="__span-12-13"><a id="__codelineno-12-13" name="__codelineno-12-13" href="#__codelineno-12-13"></a><span class="w">      </span><span class="nt">ca_certificate</span><span class="p">:</span><span class="w"> </span><span class="kt">!secret</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">sql_ca</span>
+</span><span id="__span-12-14"><a id="__codelineno-12-14" name="__codelineno-12-14" href="#__codelineno-12-14"></a>
+</span><span id="__span-12-15"><a id="__codelineno-12-15" name="__codelineno-12-15" href="#__codelineno-12-15"></a><span class="nt">sensor</span><span class="p">:</span>
+</span><span id="__span-12-16"><a id="__codelineno-12-16" name="__codelineno-12-16" href="#__codelineno-12-16"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">platform</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">bme280_i2c</span>
+</span><span id="__span-12-17"><a id="__codelineno-12-17" name="__codelineno-12-17" href="#__codelineno-12-17"></a><span class="w">    </span><span class="c1"># ...</span>
+</span><span id="__span-12-18"><a id="__codelineno-12-18" name="__codelineno-12-18" href="#__codelineno-12-18"></a><span class="w">    </span><span class="nt">humidity</span><span class="p">:</span>
+</span><span id="__span-12-19"><a id="__codelineno-12-19" name="__codelineno-12-19" href="#__codelineno-12-19"></a><span class="w">      </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="s">"Humidity"</span>
+</span><span id="__span-12-20"><a id="__codelineno-12-20" name="__codelineno-12-20" href="#__codelineno-12-20"></a><span class="w">      </span><span class="nt">on_value</span><span class="p">:</span>
+</span><span id="__span-12-21"><a id="__codelineno-12-21" name="__codelineno-12-21" href="#__codelineno-12-21"></a><span class="w">        </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">sql_server.execute</span><span class="p">:</span>
+</span><span id="__span-12-22"><a id="__codelineno-12-22" name="__codelineno-12-22" href="#__codelineno-12-22"></a><span class="w">            </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">weather_db</span>
+</span><span id="__span-12-23"><a id="__codelineno-12-23" name="__codelineno-12-23" href="#__codelineno-12-23"></a><span class="w">            </span><span class="nt">query</span><span class="p">:</span><span class="w"> </span><span class="s">"EXEC</span><span class="nv"> </span><span class="s">dbo.add_weather</span><span class="nv"> </span><span class="s">@station</span><span class="nv"> </span><span class="s">=</span><span class="nv"> </span><span class="s">@p0,</span><span class="nv"> </span><span class="s">@temperature</span><span class="nv"> </span><span class="s">=</span><span class="nv"> </span><span class="s">@p1,</span><span class="nv"> </span><span class="s">@humidity</span><span class="nv"> </span><span class="s">=</span><span class="nv"> </span><span class="s">@p2,</span><span class="nv"> </span><span class="s">@pressure_hpa</span><span class="nv"> </span><span class="s">=</span><span class="nv"> </span><span class="s">@p3"</span>
+</span><span id="__span-12-24"><a id="__codelineno-12-24" name="__codelineno-12-24" href="#__codelineno-12-24"></a><span class="w">            </span><span class="nt">parameters</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">...</span><span class="p p-Indicator">]</span>
+</span><span id="__span-12-25"><a id="__codelineno-12-25" name="__codelineno-12-25" href="#__codelineno-12-25"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">platform</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">sql_server</span>
+</span><span id="__span-12-26"><a id="__codelineno-12-26" name="__codelineno-12-26" href="#__codelineno-12-26"></a><span class="w">    </span><span class="nt">sql_server_id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">door_db</span>
+</span><span id="__span-12-27"><a id="__codelineno-12-27" name="__codelineno-12-27" href="#__codelineno-12-27"></a><span class="w">    </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="s">"Scans</span><span class="nv"> </span><span class="s">today"</span>
+</span><span id="__span-12-28"><a id="__codelineno-12-28" name="__codelineno-12-28" href="#__codelineno-12-28"></a><span class="w">    </span><span class="nt">query</span><span class="p">:</span><span class="w"> </span><span class="s">"SELECT</span><span class="nv"> </span><span class="s">COUNT(*)</span><span class="nv"> </span><span class="s">FROM</span><span class="nv"> </span><span class="s">dbo.scans</span><span class="nv"> </span><span class="s">WHERE</span><span class="nv"> </span><span class="s">scanned_at</span><span class="nv"> </span><span class="s">&gt;=</span><span class="nv"> </span><span class="s">CAST(SYSUTCDATETIME()</span><span class="nv"> </span><span class="s">AS</span><span class="nv"> </span><span class="s">DATE)"</span>
+</span></code></pre></div>
+<p>Each has its own connection, thread and queue: about 14 KB of RAM each,
+and 28 KB more for one with TLS. With more than one, ESPHome asks for the
+<code>id</code> in every action and sensor.</p>
 <h2 id="how-it-works">How it works<a class="headerlink" href="#how-it-works" title="Permanent link">&para;</a></h2>
 <p>ESPHome runs all components in one loop, which must not wait: a
 component that blocks for more than a few milliseconds holds up Wi-Fi,
@@ -2888,7 +2998,7 @@ loop, which runs <code>on_result</code>, <code>on_error</code> and the sensor up
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 2, 2026 20:39:32 UTC">December 2, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 5, 2026 15:12:50 UTC">December 5, 2026</span>
   </span>
 
     

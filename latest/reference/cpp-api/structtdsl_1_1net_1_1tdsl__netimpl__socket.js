@@ -22,6 +22,8 @@ var structtdsl_1_1net_1_1tdsl__netimpl__socket =
     [ "operator=", "structtdsl_1_1net_1_1tdsl__netimpl__socket.html#a155aec5980c211d83b80c71ded7e7dc0", null ],
     [ "set_socket_timeouts", "structtdsl_1_1net_1_1tdsl__netimpl__socket.html#a393d073478d1b0104333f413a46b8c84", null ],
     [ "is_connected", "structtdsl_1_1net_1_1tdsl__netimpl__socket.html#abd2ad8c34593e175772abeab15b687dd", null ],
+    [ "peer_closed", "structtdsl_1_1net_1_1tdsl__netimpl__socket.html#afdfe5ecb6e6e69d74d385f88d2be93f6", null ],
+    [ "last_connect_error", "structtdsl_1_1net_1_1tdsl__netimpl__socket.html#a977a639c1f35e0a6ed4f13ae41f3c509", null ],
     [ "do_connect", "structtdsl_1_1net_1_1tdsl__netimpl__socket.html#abf8adf02c15e50fda1938eb55c0898a0", null ],
     [ "do_disconnect", "structtdsl_1_1net_1_1tdsl__netimpl__socket.html#aa6db5eb8db6173135eaef008be90c2be", null ],
     [ "do_send", "structtdsl_1_1net_1_1tdsl__netimpl__socket.html#a575f15dd928d5a8c8463b6426928d5ca", null ],

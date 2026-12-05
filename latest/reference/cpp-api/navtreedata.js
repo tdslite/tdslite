@@ -62,12 +62,12 @@ var NAVTREE =
 var NAVTREEINDEX =
 [
 "annotated.html",
-"structtdsl_1_1detail_1_1login__context.html#ab8375acd9466cc41440f86cb560e0b4b",
-"structtdsl_1_1detail_1_1tdsl__driver_1_1connection__parameters__base.html#a8a3d3e7dd13d04a6d85851de08b0d723",
-"structtdsl_1_1net_1_1tdsl__netimpl__asio.html#a55c99e4cef98e7af6e6b0a181b157b63",
-"structtdsl_1_1net_1_1tdsl__netimpl__socket.html#a6c25a9369c3c5d685e404914db18d294a3a561116f0c9675a3c83d21fa365050d",
-"structtdsl_1_1tds__column__info.html#ae46f757d44b983464cc69109990316f7",
-"structtdsl_1_1wstring__view.html#ad20ae0c956a99c1324f6a5f190b9ff3c"
+"structtdsl_1_1detail_1_1login__context.html#a9885b71e9787fc5939395f3559c5694b",
+"structtdsl_1_1detail_1_1tdsl__driver_1_1connection__parameters__base.html",
+"structtdsl_1_1net_1_1tdsl__netimpl__asio.html#a53a993bf11bd2fe6b8e52d072e22a777",
+"structtdsl_1_1net_1_1tdsl__netimpl__socket.html#a53182286c3e260a7c3d19c29b4f73880",
+"structtdsl_1_1tds__column__info.html#a46f7593e056aad713aac969b9502c48c",
+"structtdsl_1_1wstring__view.html#ab55a9f4532c46d01572acf1c401f8f1d"
 ];
 
 var SYNCONMSG = 'click to disable panel synchronisation';

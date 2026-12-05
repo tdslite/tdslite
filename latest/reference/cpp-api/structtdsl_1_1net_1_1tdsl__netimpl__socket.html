@@ -158,6 +158,12 @@ Public Member Functions</h2></td></tr>
 <tr class="memitem:abd2ad8c34593e175772abeab15b687dd" id="r_abd2ad8c34593e175772abeab15b687dd"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structtdsl_1_1net_1_1tdsl__netimpl__socket.html#abd2ad8c34593e175772abeab15b687dd">is_connected</a> () const noexcept</td></tr>
 <tr class="memdesc:abd2ad8c34593e175772abeab15b687dd"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether the socket is connected.  <br /></td></tr>
 <tr class="separator:abd2ad8c34593e175772abeab15b687dd"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:afdfe5ecb6e6e69d74d385f88d2be93f6" id="r_afdfe5ecb6e6e69d74d385f88d2be93f6"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structtdsl_1_1net_1_1tdsl__netimpl__socket.html#afdfe5ecb6e6e69d74d385f88d2be93f6">peer_closed</a> () const noexcept</td></tr>
+<tr class="memdesc:afdfe5ecb6e6e69d74d385f88d2be93f6"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether the server has closed the connection (or reset it, or sent data nobody asked for: TDS is request/response, so an idle connection has nothing to read).  <br /></td></tr>
+<tr class="separator:afdfe5ecb6e6e69d74d385f88d2be93f6"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a977a639c1f35e0a6ed4f13ae41f3c509" id="r_a977a639c1f35e0a6ed4f13ae41f3c509"><td class="memItemLeft" align="right" valign="top"><a class="el" href="structtdsl_1_1net_1_1tdsl__netimpl__socket.html#a6c25a9369c3c5d685e404914db18d294">e_socket_error</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structtdsl_1_1net_1_1tdsl__netimpl__socket.html#a977a639c1f35e0a6ed4f13ae41f3c509">last_connect_error</a> () const noexcept</td></tr>
+<tr class="memdesc:a977a639c1f35e0a6ed4f13ae41f3c509"><td class="mdescLeft">&#160;</td><td class="mdescRight">Why the last <a class="el" href="structtdsl_1_1net_1_1tdsl__netimpl__socket.html#abf8adf02c15e50fda1938eb55c0898a0" title="Try to connect to the target endpoint target : port.">do_connect()</a> failed; e_socket_error{} (0) after a successful one.  <br /></td></tr>
+<tr class="separator:a977a639c1f35e0a6ed4f13ae41f3c509"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:abf8adf02c15e50fda1938eb55c0898a0" id="r_abf8adf02c15e50fda1938eb55c0898a0"><td class="memTemplParams" colspan="2">template&lt;typename T &gt; </td></tr>
 <tr class="memitem:abf8adf02c15e50fda1938eb55c0898a0"><td class="memTemplItemLeft" align="right" valign="top"><a class="el" href="structtdsl_1_1expected.html">tdsl::expected</a>&lt; tdsl::traits::true_type, int &gt;&#160;</td><td class="memTemplItemRight" valign="bottom"><a class="el" href="structtdsl_1_1net_1_1tdsl__netimpl__socket.html#abf8adf02c15e50fda1938eb55c0898a0">do_connect</a> (T target, tdsl::uint16_t port) noexcept</td></tr>
 <tr class="memdesc:abf8adf02c15e50fda1938eb55c0898a0"><td class="mdescLeft">&#160;</td><td class="mdescRight">Try to connect to the target endpoint <code>target</code> : <code>port</code>.  <br /></td></tr>
@@ -593,6 +599,62 @@ template&lt;tdsl::uint32_t BufSize&gt; </div>
 </div><div class="memdoc">
 
 <p>Whether the socket is connected. </p>
+
+</div>
+</div>
+<a id="afdfe5ecb6e6e69d74d385f88d2be93f6" name="afdfe5ecb6e6e69d74d385f88d2be93f6"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#afdfe5ecb6e6e69d74d385f88d2be93f6">&#9670;&#160;</a></span>peer_closed()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool tdsl::net::tdsl_netimpl_socket::peer_closed </td>
+          <td>(</td>
+          <td class="paramname"></td><td>)</td>
+          <td> const</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">inline</span><span class="mlabel">noexcept</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Whether the server has closed the connection (or reset it, or sent data nobody asked for: TDS is request/response, so an idle connection has nothing to read). </p>
+<p>Doesn't block. Call it between requests, e.g. to reconnect before sending instead of losing the request to a connection the server ended while it was idle.</p>
+<dl class="section return"><dt>Returns</dt><dd>true if not connected, or the connection can't be used </dd></dl>
+
+</div>
+</div>
+<a id="a977a639c1f35e0a6ed4f13ae41f3c509" name="a977a639c1f35e0a6ed4f13ae41f3c509"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a977a639c1f35e0a6ed4f13ae41f3c509">&#9670;&#160;</a></span>last_connect_error()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="structtdsl_1_1net_1_1tdsl__netimpl__socket.html#a6c25a9369c3c5d685e404914db18d294">e_socket_error</a> tdsl::net::tdsl_netimpl_socket::last_connect_error </td>
+          <td>(</td>
+          <td class="paramname"></td><td>)</td>
+          <td> const</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">inline</span><span class="mlabel">noexcept</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Why the last <a class="el" href="structtdsl_1_1net_1_1tdsl__netimpl__socket.html#abf8adf02c15e50fda1938eb55c0898a0" title="Try to connect to the target endpoint target : port.">do_connect()</a> failed; e_socket_error{} (0) after a successful one. </p>
 
 </div>
 </div>

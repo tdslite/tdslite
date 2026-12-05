@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="tdslite limits: query length, row size, packet size, supported SQL Server versions, C++ standard, and measured RAM and flash use on an Arduino Uno.">
+        <meta name="description" content="tdslite limits: query length, row size, packet size, supported SQL Server versions, C++ standard, measured RAM and flash use on an Arduino Uno, and the ESPHome component's limits and throughput on an ESP32.">
       
       
         <meta name="author" content="mkg">
@@ -65,7 +65,7 @@
     <meta property="og:type" content="article">
   <meta property="og:site_name" content="tdslite">
   <meta property="og:title" content="Limits - tdslite">
-  <meta property="og:description" content="tdslite limits: query length, row size, packet size, supported SQL Server versions, C++ standard, and measured RAM and flash use on an Arduino Uno.">
+  <meta property="og:description" content="tdslite limits: query length, row size, packet size, supported SQL Server versions, C++ standard, measured RAM and flash use on an Arduino Uno, and the ESPHome component's limits and throughput on an ESP32.">
   <meta property="og:url" content="https://tdslite.github.io/tdslite/latest/reference/limits/">
   <meta property="og:image" content="https://tdslite.github.io/tdslite/latest/assets/social-card.png">
   <meta property="og:image:width" content="1200">
@@ -73,7 +73,7 @@
   <meta property="og:image:alt" content="tdslite: Microsoft SQL Server client for Arduino, ESP32 and C++">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Limits - tdslite">
-  <meta name="twitter:description" content="tdslite limits: query length, row size, packet size, supported SQL Server versions, C++ standard, and measured RAM and flash use on an Arduino Uno.">
+  <meta name="twitter:description" content="tdslite limits: query length, row size, packet size, supported SQL Server versions, C++ standard, measured RAM and flash use on an Arduino Uno, and the ESPHome component's limits and throughput on an ESP32.">
   <meta name="twitter:image" content="https://tdslite.github.io/tdslite/latest/assets/social-card.png">
   <link rel="alternate" type="text/plain" title="llms.txt" href="https://tdslite.github.io/tdslite/latest/llms.txt">
 
@@ -1668,6 +1668,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#esphome-component" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        ESPHome component
+      
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -2111,6 +2122,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#esphome-component" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        ESPHome component
+      
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -2299,6 +2321,59 @@ through a 256-byte buffer.</p>
 </tr>
 </tbody>
 </table>
+<h2 id="esphome-component">ESPHome component<a class="headerlink" href="#esphome-component" title="Permanent link">&para;</a></h2>
+<p>The <a href="../../how-to/esphome/"><code>sql_server</code> component</a> has a 4096-byte network
+buffer. Measured on an ESP32 (ESP-IDF and Arduino frameworks) over Wi-Fi,
+against SQL Server 2025:</p>
+<table>
+<thead>
+<tr>
+<th>Limit</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Query text without parameters</td>
+<td>2044 characters; 2033 over TLS</td>
+</tr>
+<tr>
+<td>A query with parameters</td>
+<td>The query and all parameters must fit in 4 KB. Text is UTF-16: a 1900-character parameter fits, a 4000-character one doesn't</td>
+</tr>
+<tr>
+<td>One row of a result</td>
+<td>Must fit in 4 KB. A <code>VARCHAR(4000)</code> value fits; a full <code>NVARCHAR(4000)</code> value (8000 bytes) doesn't, whatever <code>max_text_size</code> is</td>
+</tr>
+<tr>
+<td>Rows of a result</td>
+<td>No limit: 20,000 rows read in 0.6 s (only the first is kept)</td>
+</tr>
+<tr>
+<td>Requests a second</td>
+<td>About 75 one after another; about 95 with the queue kept full. The same with TLS</td>
+</tr>
+<tr>
+<td>Requests waiting</td>
+<td><code>queue_size</code> (16 by default, up to 256), plus the one being sent</td>
+</tr>
+<tr>
+<td>RAM, each <code>sql_server</code></td>
+<td>About 14 kB: the worker thread's 8 kB stack, the network buffer and the queue</td>
+</tr>
+<tr>
+<td>TLS</td>
+<td>About 28 kB more heap while connected, and about 68 kB of flash</td>
+</tr>
+</tbody>
+</table>
+<p>A request that doesn't fit isn't sent: <code>on_error</code> says
+<code>too large for the 4 KB network buffer</code>. A row that doesn't fit ends the
+request with <code>Response too large</code>, and the component reconnects.</p>
+<p>An 8-minute soak test (10 inserts a second, three sensors polling every
+second, the session killed every 45 s) stored every insert that succeeded
+exactly once, and the free heap was the same at the end as after the
+first minute.</p>
 
 
 
@@ -2319,7 +2394,7 @@ through a 256-byte buffer.</p>
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 2, 2026 12:21:14 UTC">December 2, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 5, 2026 15:12:50 UTC">December 5, 2026</span>
   </span>
 
     

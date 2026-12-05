@@ -9,14 +9,16 @@ There's no code to write, and nothing runs between the board and the server.
 
 > **Warning: Experimental**
 >
-> The component is new. It's built in CI with the current ESPHome, and the part that talks to SQL Server is tested against a real server, but it hasn't run on many boards yet. Please [report problems](https://github.com/tdslite/tdslite/issues).
+> The component is new. It's built in CI with the current ESPHome and tested against a real server there, and it has run on ESP32 boards with both frameworks, with and without TLS, including a soak test with sessions killed under it (see [Tested hardware](https://tdslite.github.io/tdslite/latest/reference/tested-hardware/#esphome-component)). It hasn't run on many other boards yet. Please [report problems](https://github.com/tdslite/tdslite/issues).
 
 What it does and doesn't do:
 
 - **Boards:** ESP32 boards (ESP32, -S2, -S3, -C3, ...), with either of ESPHome's frameworks (ESP-IDF, the default, or Arduino). Not the ESP8266 or RP2040: the queries run on a thread of their own, which these don't have.
 - **The first row:** of a query's result, ESPHome sees the first row, and how many rows there were.
 - **Encryption:** with [`tls:`](#encrypt-the-connection), on servers that support TDS 8.0 strict mode (SQL Server 2025, SQL Server 2022 on Windows, Azure SQL). Without it, the connection isn't encrypted. Either way, give the device a login that may do one thing only (below).
+- **Size:** a request (the query and its parameters) and each row of a result must fit in the component's 4 KB network buffer. Text travels as UTF-16, two bytes a character, so a query and its text parameters can be about 2000 characters long together. See [Limits](https://tdslite.github.io/tdslite/latest/reference/limits/#esphome-component).
 - **Not durable:** requests wait in RAM while the server is unreachable, up to `queue_size`, and the oldest are dropped first. A restart loses them.
+- **Several servers:** add one `sql_server` per server or login; see [Several servers or logins](#several-servers-or-logins).
 
 ## Prepare the database
 
@@ -84,21 +86,22 @@ sql_server:
 
 `ref` picks the tdslite version. `main` is the latest; once a release includes the component, use its tag (for example `v0.10.0`) so that your firmware doesn't change when the repository does.
 
-| Option             | Default             | Meaning                                                                                    |
-| ------------------ | ------------------- | ------------------------------------------------------------------------------------------ |
-| `host`             | required            | The server's name or IP address                                                            |
-| `port`             | `1433`              | The server's TCP port                                                                      |
-| `database`         | the login's default | The database to use                                                                        |
-| `username`         | required            | A SQL Server login (not a Windows account)                                                 |
-| `password`         | required            | Its password; keep it in `secrets.yaml`                                                    |
-| `app_name`         | `esphome`           | Shown as the program name in SQL Server's session list                                     |
-| `queue_size`       | `16`                | Requests that may wait for the server; beyond this, the oldest are dropped                 |
-| `max_text_size`    | `255`               | Text values of a result are cut to this many bytes                                         |
-| `connect_timeout`  | `5s`                | How long a connection attempt may take                                                     |
-| `response_timeout` | `10s`               | How long each wait for the server may take: set it above the time your slowest query takes |
-| `tls`              |                     | Encrypt the connection; see [below](#encrypt-the-connection)                               |
+| Option             | Default             | Meaning                                                                                                                                              |
+| ------------------ | ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `host`             | required            | The server's name or IP address                                                                                                                      |
+| `port`             | `1433`              | The server's TCP port                                                                                                                                |
+| `database`         | the login's default | The database to use                                                                                                                                  |
+| `username`         | required            | A SQL Server login (not a Windows account)                                                                                                           |
+| `password`         | required            | Its password; keep it in `secrets.yaml`                                                                                                              |
+| `app_name`         | `esphome`           | Shown as the program name in SQL Server's session list                                                                                               |
+| `id`               |                     | Names this server, when there are [several](#several-servers-or-logins)                                                                              |
+| `queue_size`       | `16`                | Requests that may wait for the server; beyond this, the oldest are dropped                                                                           |
+| `max_text_size`    | `255`               | Text values of a result are cut to this many bytes. The row must still fit in the 4 KB network buffer: a longer value can't be read whatever this is |
+| `connect_timeout`  | `5s`                | How long a connection attempt may take                                                                                                               |
+| `response_timeout` | `10s`               | How long each wait for the server may take: set it above the time your slowest query takes                                                           |
+| `tls`              |                     | Encrypt the connection; see [below](#encrypt-the-connection)                                                                                         |
 
-The component connects when the first request comes, stays connected, and reconnects when the connection drops, waiting longer after each failure (2 seconds at first, up to a minute).
+The component connects when the first request comes, stays connected, and reconnects when the connection drops, waiting longer after each failure (2 seconds at first, up to a minute). It doesn't try while the device's network is down, and when the network comes back, it connects at once.
 
 ## Store readings
 
@@ -143,6 +146,10 @@ Each parameter is a constant or a `!lambda`. Its C++ type picks the SQL type:
 | `std::string`, text                              | `NVARCHAR`, from UTF-8 |
 
 SQL Server converts them to the procedure's or the column's types, so a `BIGINT` parameter can go into an `INT` column, for example. Comparing a text parameter with an indexed `VARCHAR` column, `CAST` the parameter, so that the index is used: `WHERE code = CAST(@p0 AS VARCHAR(20))`.
+
+> **Warning: Many requests at once**
+>
+> The queue holds `queue_size` requests: send more at once, and the oldest are dropped. And ESPHome's `repeat` runs its body one level deeper on the loop task's stack for each iteration, unless the body waits (`delay`, `wait_until`). Measured on an ESP32: about 140 bytes an iteration, of an 8 KB stack, so more than about 40 `sql_server.execute` actions in one `repeat` without a wait crash the device. To store many rows, put them in one request (a stored procedure, or `INSERT ... VALUES (...), (...)`), or let each iteration `wait_until` the previous one is done.
 
 A sensor that has no reading yet has the state `NaN`. SQL Server can't store it, so a request with a `NaN` or infinite parameter is skipped, with a warning in the log, and so is one with an unsigned value beyond `BIGINT`'s range. `on_error` runs for them.
 
@@ -268,7 +275,7 @@ Plus the usual options of [sensors](https://esphome.io/components/sensor/), [tex
 | `text_sensor`   | `get_string(column)` | keeps the last state             |
 | `binary_sensor` | `get_bool(column)`   | unknown                          |
 
-Errors are also logged, and set the component's warning status. While the server is unreachable, a sensor's query fails at once, so the sensor doesn't keep showing an old value. A query that runs into a lost connection is sent again: it only reads. If a query is still running at the next interval, that run is skipped.
+Errors are also logged (the same error again only at debug level), and set the component's warning status. While the server is unreachable, a sensor's query fails at once, so the sensor doesn't keep showing an old value. A query that runs into a lost connection is sent again: it only reads. If a query is still running at the next interval, that run is skipped.
 
 ## Encrypt the connection
 
@@ -312,9 +319,17 @@ sql_server:
 
 Give exactly one of `ca_certificate` and `use_certificate_bundle`. ESPHome's bundle has only the most common CAs; if the certificate isn't accepted, set `use_full_certificate_bundle: true` under `esp32:` → `advanced:`.
 
-What it costs, measured on an ESP32 with Ethernet: about 125 KB of flash, and about 30 KB more heap while connected.
+The certificate is checked against `server_name`, or `host` without it: connecting by IP address works when the IP address is in the certificate's subject alternative names.
 
-The server must support strict mode, and have a certificate: see [Connect with TLS](https://tdslite.github.io/tdslite/latest/how-to/tls/#check-the-server-first). If it doesn't connect, the log shows the TLS error, for example `mbedtls_ssl_handshake returned -0x2700` when the certificate isn't from the CA you gave. TLS is for ESP32 only; the `host` platform has no TLS.
+What it costs, measured on ESP32 boards: about 68 KB of flash with Wi-Fi (Wi-Fi already uses part of mbedTLS; about 125 KB with Ethernet), and about 28 KB more heap while connected. The first connection, with the handshake and the login, took about 0.6 s over Wi-Fi; after that, requests are as fast as without TLS.
+
+The server must support strict mode, and have a certificate: see [Connect with TLS](https://tdslite.github.io/tdslite/latest/how-to/tls/#check-the-server-first). If it doesn't connect, the warning says why, for example:
+
+```text
+[W][sql_server]: could not connect to 192.168.1.10:1433: TLS: the server's certificate was rejected, not signed by a CA you trust (mbedTLS -0x2700)
+```
+
+TLS is for ESP32 only; the `host` platform has no TLS.
 
 ## Check that it works
 
@@ -355,11 +370,50 @@ interval:
 ## When a request fails
 
 - **Server errors** (a `THROW` in the procedure, a missing permission, a wrong column) are logged and counted as failed. The request isn't sent again: it would fail the same way.
-- **A lost connection after sending:** the request fails, and the component reconnects for the next one. The server may or may not have run it, so it isn't sent again unless the action has `retry: true`. Use that only where running twice does no harm, or have the procedure ignore repeats, for example by a unique key on the device and the reading's time. With `retry: true`, a request that loses the connection 3 times in a row is given up, in case it's what breaks the connection.
+- **A connection the server closed while it was idle** (a `KILL`, a restart): the component notices before sending, reconnects, and sends the request.
+- **A lost connection after sending:** the request fails, and the component reconnects for the next one. The same goes for a session the server ends during the request (a `KILL`, error 596, or an error of severity 20 or more): `on_error` sees the server's error. The server may or may not have run it, so it isn't sent again unless the action has `retry: true`. Use that only where running twice does no harm, or have the procedure ignore repeats, for example by a unique key on the device and the reading's time. With `retry: true`, a request that loses the connection 3 times in a row is given up, in case it's what breaks the connection.
 - **A slow query:** one that takes longer than `response_timeout` counts as a lost connection. The server may still finish it.
-- **An unreachable server:** the component keeps trying to connect, waiting longer after each failure. Requests with `wait_for_connection: true` (the default for `sql_server.execute`) wait in the queue; others, and the sensors' queries, fail at once.
+- **Too large:** a request that doesn't fit in the network buffer isn't sent (`Request rejected by tdslite: too large for the 4 KB network buffer`). A row of the result that doesn't fit ends the request with `Response too large`; the server ran it, so it isn't sent again, and the component reconnects.
+- **An unreachable server:** the component keeps trying to connect, waiting longer after each failure; while the network is down, it doesn't try, and once it's back, it connects at once. Requests with `wait_for_connection: true` (the default for `sql_server.execute`) wait in the queue; others, and the sensors' queries, fail at once. The request being sent when the server became unreachable waits too, so `queue_size` more can wait behind it.
 - **A transaction left open over TLS:** after a `BEGIN TRAN` sent on its own, every later request of a strict TLS session fails with error 3989 (see [Transactions over TLS](https://tdslite.github.io/tdslite/latest/explanation/tds-and-tls/#transactions-over-tls)). The component then reconnects. Begin and end each transaction in one request, or in a stored procedure.
 - **A restart or an OTA update:** requests still waiting fail; `on_error` may not run before the restart.
+
+## Several servers or logins
+
+Add a `sql_server` for each server, or each login on one server: for example, so that each part of the device has a login that may do only its own job, or a different database or `tls:` setting. Give each an `id`, and say which one each action uses with `id`, and each sensor with `sql_server_id`:
+
+```yaml
+sql_server:
+  - id: weather_db
+    host: 192.168.1.10
+    database: home
+    username: weather
+    password: !secret weather_password
+  - id: door_db
+    host: 192.168.1.10
+    database: home
+    username: door_reader
+    password: !secret door_reader_password
+    tls:
+      ca_certificate: !secret sql_ca
+
+sensor:
+  - platform: bme280_i2c
+    # ...
+    humidity:
+      name: "Humidity"
+      on_value:
+        - sql_server.execute:
+            id: weather_db
+            query: "EXEC dbo.add_weather @station = @p0, @temperature = @p1, @humidity = @p2, @pressure_hpa = @p3"
+            parameters: [...]
+  - platform: sql_server
+    sql_server_id: door_db
+    name: "Scans today"
+    query: "SELECT COUNT(*) FROM dbo.scans WHERE scanned_at >= CAST(SYSUTCDATETIME() AS DATE)"
+```
+
+Each has its own connection, thread and queue: about 14 KB of RAM each, and 28 KB more for one with TLS. With more than one, ESPHome asks for the `id` in every action and sensor.
 
 ## How it works
 

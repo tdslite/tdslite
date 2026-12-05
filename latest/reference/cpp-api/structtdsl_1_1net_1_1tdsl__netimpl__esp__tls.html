@@ -166,6 +166,18 @@ Public Member Functions</h2></td></tr>
 <tr class="separator:aa4d5fbd327f98658c3e4d6e5b351fcc3"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:ab64c63f0bf80474e1d5921cb37d4a679" id="r_ab64c63f0bf80474e1d5921cb37d4a679"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structtdsl_1_1net_1_1tdsl__netimpl__esp__tls.html#ab64c63f0bf80474e1d5921cb37d4a679">is_connected</a> () const noexcept</td></tr>
 <tr class="separator:ab64c63f0bf80474e1d5921cb37d4a679"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a30baaf441cf39e1df30db2fbc8a27fde" id="r_a30baaf441cf39e1df30db2fbc8a27fde"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structtdsl_1_1net_1_1tdsl__netimpl__esp__tls.html#a30baaf441cf39e1df30db2fbc8a27fde">peer_closed</a> () const noexcept</td></tr>
+<tr class="memdesc:a30baaf441cf39e1df30db2fbc8a27fde"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether the server has closed the connection (or reset it, or sent data nobody asked for, e.g.  <br /></td></tr>
+<tr class="separator:a30baaf441cf39e1df30db2fbc8a27fde"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a2a1c9d92d42e27a47db58a344b373646" id="r_a2a1c9d92d42e27a47db58a344b373646"><td class="memItemLeft" align="right" valign="top"><a class="el" href="structtdsl_1_1net_1_1tdsl__netimpl__esp__tls.html#aadb644d64997cbd72a0d4f9c66943c0b">e_socket_error</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structtdsl_1_1net_1_1tdsl__netimpl__esp__tls.html#a2a1c9d92d42e27a47db58a344b373646">last_connect_error</a> () const noexcept</td></tr>
+<tr class="memdesc:a2a1c9d92d42e27a47db58a344b373646"><td class="mdescLeft">&#160;</td><td class="mdescRight">Why the last <a class="el" href="structtdsl_1_1net_1_1tdsl__netimpl__esp__tls.html#a9a8020740037919866bd4a8fc4c71782" title="Connect to target : port and do the TLS handshake.">do_connect()</a> failed; e_socket_error{} (0) after a successful one.  <br /></td></tr>
+<tr class="separator:a2a1c9d92d42e27a47db58a344b373646"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a2b11514067f06cebfb5fce92e1a84bdc" id="r_a2b11514067f06cebfb5fce92e1a84bdc"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structtdsl_1_1net_1_1tdsl__netimpl__esp__tls.html#a2b11514067f06cebfb5fce92e1a84bdc">last_mbedtls_error</a> () const noexcept</td></tr>
+<tr class="memdesc:a2b11514067f06cebfb5fce92e1a84bdc"><td class="mdescLeft">&#160;</td><td class="mdescRight">Of the last failed connection attempt: mbedTLS' error code (negative, e.g.  <br /></td></tr>
+<tr class="separator:a2b11514067f06cebfb5fce92e1a84bdc"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a09c2b6b355355ee56aaefd1efcad1cce" id="r_a09c2b6b355355ee56aaefd1efcad1cce"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structtdsl_1_1net_1_1tdsl__netimpl__esp__tls.html#a09c2b6b355355ee56aaefd1efcad1cce">last_verify_flags</a> () const noexcept</td></tr>
+<tr class="memdesc:a09c2b6b355355ee56aaefd1efcad1cce"><td class="mdescLeft">&#160;</td><td class="mdescRight">Of the last failed connection attempt: mbedTLS' certificate verification flags (MBEDTLS_X509_BADCERT_*), or 0.  <br /></td></tr>
+<tr class="separator:a09c2b6b355355ee56aaefd1efcad1cce"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a9a8020740037919866bd4a8fc4c71782" id="r_a9a8020740037919866bd4a8fc4c71782"><td class="memTemplParams" colspan="2">template&lt;typename T &gt; </td></tr>
 <tr class="memitem:a9a8020740037919866bd4a8fc4c71782"><td class="memTemplItemLeft" align="right" valign="top"><a class="el" href="structtdsl_1_1expected.html">tdsl::expected</a>&lt; tdsl::traits::true_type, int &gt;&#160;</td><td class="memTemplItemRight" valign="bottom"><a class="el" href="structtdsl_1_1net_1_1tdsl__netimpl__esp__tls.html#a9a8020740037919866bd4a8fc4c71782">do_connect</a> (T target, tdsl::uint16_t port) noexcept</td></tr>
 <tr class="memdesc:a9a8020740037919866bd4a8fc4c71782"><td class="mdescLeft">&#160;</td><td class="mdescRight">Connect to <code>target</code> : <code>port</code> and do the TLS handshake.  <br /></td></tr>
@@ -637,6 +649,117 @@ template&lt;tdsl::uint32_t BufSize&gt; </div>
   </tr>
 </table>
 </div><div class="memdoc">
+
+</div>
+</div>
+<a id="a30baaf441cf39e1df30db2fbc8a27fde" name="a30baaf441cf39e1df30db2fbc8a27fde"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a30baaf441cf39e1df30db2fbc8a27fde">&#9670;&#160;</a></span>peer_closed()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool tdsl::net::tdsl_netimpl_esp_tls::peer_closed </td>
+          <td>(</td>
+          <td class="paramname"></td><td>)</td>
+          <td> const</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">inline</span><span class="mlabel">noexcept</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Whether the server has closed the connection (or reset it, or sent data nobody asked for, e.g. </p>
+<p>a TLS close_notify: TDS is request/response, so an idle connection has nothing to read). Doesn't block. Call it between requests, e.g. to reconnect before sending instead of losing the request to a connection the server ended while it was idle.</p>
+<dl class="section return"><dt>Returns</dt><dd>true if not connected, or the connection can't be used </dd></dl>
+
+</div>
+</div>
+<a id="a2a1c9d92d42e27a47db58a344b373646" name="a2a1c9d92d42e27a47db58a344b373646"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a2a1c9d92d42e27a47db58a344b373646">&#9670;&#160;</a></span>last_connect_error()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="structtdsl_1_1net_1_1tdsl__netimpl__esp__tls.html#aadb644d64997cbd72a0d4f9c66943c0b">e_socket_error</a> tdsl::net::tdsl_netimpl_esp_tls::last_connect_error </td>
+          <td>(</td>
+          <td class="paramname"></td><td>)</td>
+          <td> const</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">inline</span><span class="mlabel">noexcept</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Why the last <a class="el" href="structtdsl_1_1net_1_1tdsl__netimpl__esp__tls.html#a9a8020740037919866bd4a8fc4c71782" title="Connect to target : port and do the TLS handshake.">do_connect()</a> failed; e_socket_error{} (0) after a successful one. </p>
+
+</div>
+</div>
+<a id="a2b11514067f06cebfb5fce92e1a84bdc" name="a2b11514067f06cebfb5fce92e1a84bdc"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a2b11514067f06cebfb5fce92e1a84bdc">&#9670;&#160;</a></span>last_mbedtls_error()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">int tdsl::net::tdsl_netimpl_esp_tls::last_mbedtls_error </td>
+          <td>(</td>
+          <td class="paramname"></td><td>)</td>
+          <td> const</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">inline</span><span class="mlabel">noexcept</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Of the last failed connection attempt: mbedTLS' error code (negative, e.g. </p>
+<p>-0x2700 when the certificate was rejected), or 0 </p>
+
+</div>
+</div>
+<a id="a09c2b6b355355ee56aaefd1efcad1cce" name="a09c2b6b355355ee56aaefd1efcad1cce"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a09c2b6b355355ee56aaefd1efcad1cce">&#9670;&#160;</a></span>last_verify_flags()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">int tdsl::net::tdsl_netimpl_esp_tls::last_verify_flags </td>
+          <td>(</td>
+          <td class="paramname"></td><td>)</td>
+          <td> const</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">inline</span><span class="mlabel">noexcept</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Of the last failed connection attempt: mbedTLS' certificate verification flags (MBEDTLS_X509_BADCERT_*), or 0. </p>
 
 </div>
 </div>
