@@ -75,6 +75,11 @@ namespace tdsl { namespace net {
          */
         static constexpr tdsl::uint32_t k_default_tls_max_record_payload = {4096};
 
+        /**
+         * The default for set_receive_timeout()
+         */
+        static constexpr tdsl::uint32_t k_default_receive_timeout_ms = {30000};
+
         // --------------------------------------------------------------------------------
 
         /**
@@ -136,6 +141,24 @@ namespace tdsl { namespace net {
                                                      k_default_tls_max_record_payload) noexcept {
             tls_client             = enabled;
             tls_max_record_payload = max_record_payload;
+        }
+
+        // --------------------------------------------------------------------------------
+
+        /**
+         * How long to wait for more of a response before giving up on it
+         * (30 seconds by default). Raise it for requests that take longer
+         * than that before sending their result.
+         *
+         * When the time is up, the request fails with a network error and
+         * the connection is closed: the rest of the response may still
+         * arrive, and it would otherwise be read as the response to the
+         * next request. Reconnect before the next request.
+         *
+         * @param [in] timeout_ms Timeout, in milliseconds
+         */
+        inline void set_receive_timeout(tdsl::uint32_t timeout_ms) noexcept {
+            receive_timeout_ms = timeout_ms;
         }
 
         // --------------------------------------------------------------------------------
@@ -281,7 +304,7 @@ namespace tdsl { namespace net {
                 unexpected_read_amount = -99
             };
 
-            const tdsl::uint32_t poll_interval = 300, timeout = 30000;
+            const tdsl::uint32_t poll_interval = 300, timeout = receive_timeout_ms;
 
             if (transfer_exactly > dst_buf.size_bytes()) {
                 // Destination buffer does not have the capacity
@@ -349,6 +372,9 @@ namespace tdsl { namespace net {
                 if ((static_cast<tdsl::uint32_t>(millis()) - start) >= timeout) {
                     // timeout
                     TDSL_DEBUG_PRINTLN("tdsl_netimpl_arduino::do_recv(...) -> error, time out!");
+                    // The rest of the response may still arrive: it must not
+                    // be read as the next request's response.
+                    do_disconnect();
                     return tdsl::unexpected(static_cast<int>(errc::timeout));
                 }
 
@@ -400,6 +426,9 @@ namespace tdsl { namespace net {
 
         // The most data net_client puts into one TLS record
         tdsl::uint32_t tls_max_record_payload = {k_default_tls_max_record_payload};
+
+        // How long do_recv() waits for data (set_receive_timeout())
+        tdsl::uint32_t receive_timeout_ms     = {k_default_receive_timeout_ms};
     };
 }} // namespace tdsl::net
 

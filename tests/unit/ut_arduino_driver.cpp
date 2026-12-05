@@ -248,6 +248,9 @@ namespace {
             stream(stream), max_read(max_read), fail_at(fail_at), tx(tx) {}
 
         tdsl::size_t write(const unsigned char * data, tdsl::size_t len) {
+            if (stopped) {
+                return 0; // a closed connection
+            }
             // Record the sent bytes, if requested
             if (tx && len) {
                 tx->insert(tx->end(), data, data + len);
@@ -256,12 +259,13 @@ namespace {
         }
 
         int connect(const char *, unsigned short) {
+            stopped = false;
             return 1;
         }
 
         int read(unsigned char * dst, unsigned long amount) {
             const tdsl::size_t limit = fail_at < stream.size() ? fail_at : stream.size();
-            if (pos >= limit) {
+            if (stopped || pos >= limit) {
                 return 0; // disconnected
             }
             tdsl::size_t n = amount;
@@ -277,18 +281,25 @@ namespace {
         }
 
         int available() {
-            // Always report data so that read() gets the
+            // Data that has "not arrived yet" (see stall_at)
+            if (not stopped && pos >= stall_at) {
+                return 0;
+            }
+            // Otherwise, always report data so that read() gets the
             // chance to signal a disconnect at end of stream.
             return 1;
         }
 
         bool connected() {
-            return true;
+            return not stopped;
         }
 
         void flush() {}
 
-        void stop() {}
+        void stop() {
+            stopped = true;
+            stop_count++;
+        }
 
         tdsl::uint16_t remotePort() {
             return 1433;
@@ -302,7 +313,13 @@ namespace {
         tdsl::size_t max_read;
         tdsl::size_t fail_at;
         byte_vec * tx;
-        tdsl::size_t pos = {0};
+        tdsl::size_t pos        = {0};
+        // The data from this position on "has not arrived yet": available()
+        // reports nothing, like a server that is slow to respond
+        tdsl::size_t stall_at   = {k_no_limit};
+        // stop() was called (the connection is closed until connect())
+        bool stopped            = {false};
+        tdsl::size_t stop_count = {0};
     };
 
     /**
@@ -2196,4 +2213,197 @@ TEST(netimpl_arduino, construct_with_byte_span) {
     };
     EXPECT_EQ(storage, uut.network_buffer.get_underlying_view().data());
     EXPECT_EQ(sizeof(storage), uut.network_buffer.get_underlying_view().size_bytes());
+}
+
+// --------------------------------------------------------------------------------
+// A response that can't be received completely closes the connection. The
+// rest of it is still on its way: if the connection stayed open, the next
+// request would read it as its own response (e.g. the previous query's
+// result, as a success).
+// --------------------------------------------------------------------------------
+
+namespace {
+    /**
+     * COLMETADATA token with @p n INT columns (c, c, ...)
+     */
+    inline byte_vec make_int_colmetadata(tdsl::uint16_t n) {
+        byte_vec v{0x81, static_cast<tdsl::uint8_t>(n & 0xFF), static_cast<tdsl::uint8_t>(n >> 8)};
+        for (tdsl::uint16_t i = 0; i < n; i++) {
+            v.insert(v.end(), {0x00, 0x00, 0x00, 0x00, 0x38, 0x01, 'c', 0x00});
+        }
+        return v;
+    }
+
+    /**
+     * INFO token (e.g. from PRINT) with a message of @p chars characters
+     */
+    inline byte_vec make_info_token(tdsl::uint16_t chars) {
+        byte_vec body{0x00, 0x00, 0x00, 0x00, // number
+                      0x01,                   // state
+                      0x00,                   // class
+                      static_cast<tdsl::uint8_t>(chars & 0xFF),
+                      static_cast<tdsl::uint8_t>(chars >> 8)};
+        for (tdsl::uint16_t i = 0; i < chars; i++) {
+            body.insert(body.end(), {'x', 0x00});
+        }
+        body.insert(body.end(), {0x00,                    // server name
+                                 0x00,                    // procedure name
+                                 0x01, 0x00, 0x00, 0x00}); // line number
+        byte_vec token{0xAB, static_cast<tdsl::uint8_t>(body.size() & 0xFF),
+                       static_cast<tdsl::uint8_t>(body.size() >> 8)};
+        token.insert(token.end(), body.begin(), body.end());
+        return token;
+    }
+
+    // The response to the query after the failed one: one row, value 0
+    inline byte_vec make_next_response() {
+        return make_tds_packet(k_tabular_result, true, make_int_result_set(1));
+    }
+
+    /**
+     * Run a query whose response is @p response (it fails), then another
+     * one, followed in the stream by its own response. The second query must
+     * fail too, and must not deliver any rows: the connection is closed.
+     */
+    inline void expect_abandoned_response_closes_connection(const byte_vec & response,
+                                                            bool too_large) {
+        tdsl::uint8_t nbuf [512] = {0};
+        e2e_tds_ctx_t tds_ctx{nbuf, concat({response, make_next_response()})};
+        e2e_cmd_ctx_t cmd_ctx{tds_ctx};
+
+        row_collector rc1;
+        const auto r1 = cmd_ctx.execute_query(tdsl::string_view{"SELECT 1;"},
+                                              &row_collector::cb, &rc1);
+        EXPECT_FALSE(static_cast<bool>(r1));
+        EXPECT_TRUE(r1.network_error);
+        EXPECT_EQ(too_large, r1.response_too_large);
+        EXPECT_TRUE(tds_ctx.client().stopped) << "the connection was left open";
+
+        row_collector rc2;
+        const auto r2 = cmd_ctx.execute_query(tdsl::string_view{"SELECT 0;"},
+                                              &row_collector::cb, &rc2);
+        EXPECT_TRUE(r2.network_error);
+        EXPECT_FALSE(static_cast<bool>(r2));
+        EXPECT_TRUE(rc2.values.empty()) << "rows of another response were delivered";
+        EXPECT_FALSE(r2.response_too_large);
+    }
+} // namespace
+
+// A response that stops arriving for longer than the receive timeout (e.g. a
+// slow query): the query fails after the configured time, and the rest of
+// the response, arriving later, is never read as the next query's result.
+TEST(abandoned_response, receive_timeout_closes_connection) {
+    tdsl::uint8_t nbuf [512] = {0};
+    const auto slow_response = packetize(make_int_result_set(5), 20);
+    e2e_tds_ctx_t tds_ctx{nbuf, concat({slow_response, make_next_response()})};
+    e2e_cmd_ctx_t cmd_ctx{tds_ctx};
+
+    // The first packet arrives, then nothing for a while
+    tds_ctx.client().stall_at = 8 + 20;
+    tds_ctx.set_receive_timeout(5000);
+    const auto saved_delay  = delay;
+    tdsl::uint32_t waited   = {0};
+    delay                   = [&](int ms) {
+        g_millis += static_cast<std::uint32_t>(ms);
+        waited += static_cast<tdsl::uint32_t>(ms);
+    };
+
+    const auto r1 = cmd_ctx.execute_query(tdsl::string_view{"SELECT n FROM t;"});
+    EXPECT_TRUE(r1.network_error);
+    EXPECT_FALSE(r1.response_too_large);
+    EXPECT_GE(waited, 5000u);
+    EXPECT_LT(waited, 6000u) << "set_receive_timeout() was not honored";
+    EXPECT_TRUE(tds_ctx.client().stopped) << "the connection was left open";
+
+    // ... then the rest of the response arrives
+    tds_ctx.client().stall_at = k_no_limit;
+    row_collector rc;
+    const auto r2 =
+        cmd_ctx.execute_query(tdsl::string_view{"SELECT 0;"}, &row_collector::cb, &rc);
+    EXPECT_TRUE(r2.network_error);
+    EXPECT_TRUE(rc.values.empty()) << "the previous query's rows were delivered";
+    delay = saved_delay;
+}
+
+// Column metadata larger than the network buffer (e.g. 1000 columns)
+TEST(abandoned_response, metadata_larger_than_buffer_closes_connection) {
+    const auto tokens = concat({make_int_colmetadata(100), make_done_token()});
+    ASSERT_GT(tokens.size(), 512u);
+    expect_abandoned_response_closes_connection(make_tds_packet(k_tabular_result, true, tokens),
+                                                /*too_large=*/true);
+}
+
+// A message (PRINT, RAISERROR) larger than the network buffer
+TEST(abandoned_response, message_larger_than_buffer_closes_connection) {
+    const auto tokens = concat({make_info_token(400), make_int_result_set(1)});
+    expect_abandoned_response_closes_connection(make_tds_packet(k_tabular_result, true, tokens),
+                                                /*too_large=*/true);
+}
+
+// A packet with an invalid length in its header
+TEST(abandoned_response, invalid_packet_length_closes_connection) {
+    auto response = make_tds_packet(k_tabular_result, true, make_int_result_set(1));
+    response [2]  = 0x00;
+    response [3]  = 0x04; // shorter than the header itself
+    expect_abandoned_response_closes_connection(response, /*too_large=*/false);
+}
+
+// The same through an RPC (parameterized query): its own error code
+TEST(abandoned_response, rpc_response_larger_than_buffer) {
+    tdsl::uint8_t nbuf [512] = {0};
+    const auto tokens = concat({make_int_colmetadata(100), make_done_token()});
+    e2e_tds_ctx_t tds_ctx{nbuf, concat({make_tds_packet(k_tabular_result, true, tokens),
+                                        make_next_response()})};
+    e2e_cmd_ctx_t cmd_ctx{tds_ctx};
+
+    const auto r1 = cmd_ctx.execute_rpc(tdsl::string_view{"SELECT 1;"}, {});
+    ASSERT_FALSE(static_cast<bool>(r1));
+    EXPECT_EQ(tdsl::detail::e_rpc_error_code::response_too_large, r1.error());
+    EXPECT_TRUE(tds_ctx.client().stopped);
+
+    const auto r2 = cmd_ctx.execute_rpc(tdsl::string_view{"SELECT 0;"}, {});
+    ASSERT_FALSE(static_cast<bool>(r2));
+    EXPECT_EQ(tdsl::detail::e_rpc_error_code::network_error, r2.error());
+}
+
+// --------------------------------------------------------------------------------
+// Requests on a driver that is not logged in fail, instead of asserting
+// --------------------------------------------------------------------------------
+
+namespace {
+    inline void expect_requests_fail_without_sending(driver_t & driver, byte_vec & tx) {
+        tx.clear();
+        const auto r1 = driver.execute_query("SELECT 1;");
+        EXPECT_TRUE(r1.network_error);
+        EXPECT_FALSE(static_cast<bool>(r1));
+        const auto r2 = driver.execute_query(tdsl::string_view{"SELECT 1;"});
+        EXPECT_TRUE(r2.network_error);
+        const auto r3 = driver.execute_query(u"SELECT 1;");
+        EXPECT_TRUE(r3.network_error);
+        const auto r4 = driver.execute_rpc(tdsl::string_view{"SELECT 1;"});
+        ASSERT_FALSE(static_cast<bool>(r4));
+        EXPECT_EQ(tdsl::detail::e_rpc_error_code::network_error, r4.error());
+        EXPECT_TRUE(tx.empty()) << "a request was sent";
+    }
+} // namespace
+
+TEST(not_logged_in, requests_before_connect_fail) {
+    tdsl::uint8_t nbuf [512] = {0};
+    byte_vec tx;
+    driver_t driver{nbuf, byte_vec{}, k_no_limit, k_no_limit, &tx};
+    expect_requests_fail_without_sending(driver, tx);
+}
+
+// e.g. a wrong password: the server answers the login without a LOGINACK
+TEST(not_logged_in, requests_after_failed_login_fail) {
+    tdsl::uint8_t nbuf [512] = {0};
+    byte_vec tx;
+    driver_t driver{nbuf, make_tds_packet(k_tabular_result, true, make_done_token()), k_no_limit,
+                    k_no_limit, &tx};
+    driver_t::connection_parameters params;
+    params.server_name = "server";
+    params.user_name   = "user";
+    params.password    = "wrong";
+    ASSERT_EQ(driver_t::e_driver_error_code::login_failed, driver.connect(params));
+    expect_requests_fail_without_sending(driver, tx);
 }

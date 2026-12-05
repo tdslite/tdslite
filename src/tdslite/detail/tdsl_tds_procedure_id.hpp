@@ -66,6 +66,11 @@ namespace tdsl { namespace detail {
         // A parameter has an unsupported type (e.g. DECIMAL, TEXT),
         // or an invalid size. Nothing is sent to the server.
         invalid_parameter = 6,
+        // The response has an item (e.g. a row, the column metadata or a
+        // message) larger than the network buffer. The server ran the
+        // request (running it again would end the same way). The
+        // connection is closed: reconnect.
+        response_too_large = 7,
     };
 }} // namespace tdsl::detail
 

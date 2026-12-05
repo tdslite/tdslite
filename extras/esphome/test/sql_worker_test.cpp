@@ -423,6 +423,44 @@ int main(int argc, char ** argv) {
         CHECK(w.stats().reconnects == 1);
     }
 
+    std::printf("A response item larger than the network buffer: fails once, not sent again\n");
+    {
+        sql_worker w{s, print_log};
+        w.start();
+        sql_result r1, r2, r3, r4;
+        w.submit(query("IF OBJECT_ID('dbo.esphome_big') IS NOT NULL DROP TABLE dbo.esphome_big; "
+                       "CREATE TABLE dbo.esphome_big (n INT)"));
+        // Sending it again would insert another row
+        sql_request q1 = query("INSERT INTO dbo.esphome_big VALUES (1); "
+                               "SELECT REPLICATE(CAST('z' AS VARCHAR(MAX)), 9000)");
+        q1.resend_if_lost = true;
+        q1.on_done        = [&r1](sql_result && res) { r1 = std::move(res); };
+        w.submit(std::move(q1));
+        // Same, with parameters
+        sql_request q2 = query("INSERT INTO dbo.esphome_big VALUES (@p0); "
+                               "SELECT REPLICATE(CAST('z' AS VARCHAR(MAX)), 9000)",
+                               {sql_value::integer(2)});
+        q2.resend_if_lost = true;
+        q2.on_done        = [&r2](sql_result && res) { r2 = std::move(res); };
+        w.submit(std::move(q2));
+        // A message larger than the buffer
+        sql_request q3 = query("PRINT REPLICATE(CAST('m' AS VARCHAR(MAX)), 5000)");
+        q3.on_done     = [&r3](sql_result && res) { r3 = std::move(res); };
+        w.submit(std::move(q3));
+        // The next request is answered, by a new connection
+        sql_request q4 = query("SELECT COUNT(*), SUM(n) FROM dbo.esphome_big");
+        q4.on_done     = [&r4](sql_result && res) { r4 = std::move(res); };
+        w.submit(std::move(q4));
+        CHECK(w.wait_idle(30000));
+        CHECK(not r1.ok && r1.error.find("Response too large") == 0);
+        CHECK(not r2.ok && r2.error.find("Response too large") == 0);
+        CHECK(not r3.ok && r3.error.find("Response too large") == 0);
+        CHECK(r4.ok && r4.get_int(0) == 2 && r4.get_int(1) == 3);
+        CHECK(w.stats().reconnects == 3);
+        w.submit(query("DROP TABLE dbo.esphome_big"));
+        CHECK(w.wait_idle(10000));
+    }
+
     std::printf("Results: the first row, of each column type\n");
     {
         sql_worker w{s, print_log};

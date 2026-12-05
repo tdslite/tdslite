@@ -87,10 +87,22 @@ namespace tdsl { namespace detail {
 
             /**
              * Sending the request or receiving the response failed (e.g.
-             * the connection is lost). The query might or might not have
-             * been executed.
+             * the connection is lost), or the driver is not logged in. The
+             * query might or might not have been executed. A response that
+             * could not be received completely closes the connection, so
+             * that its remainder is never read as the next query's
+             * response: reconnect.
              */
             bool network_error                 = {false};
+
+            /**
+             * The response has an item (e.g. a row, the column metadata or
+             * a message) larger than the network buffer. The server ran
+             * the query (running it again would end the same way). The
+             * connection is closed, so `network_error` is set too:
+             * reconnect.
+             */
+            bool response_too_large            = {false};
 
             inline explicit operator bool() const noexcept {
                 return !(request_too_large || response_error || network_error || status.error() ||
@@ -216,6 +228,7 @@ namespace tdsl { namespace detail {
             // means the connection is lost.
             qstate.result.network_error =
                 not qstate.result.response_error && not tds_ctx.is_response_complete();
+            qstate.result.response_too_large = tds_ctx.is_response_too_large();
 
             // The state will be updated upon receiving the response
             return qstate.result;
@@ -436,6 +449,9 @@ namespace tdsl { namespace detail {
             }
             // Receive the response
             tds_ctx.receive_tds_pdu();
+            if (tds_ctx.is_response_too_large()) {
+                return tdsl::unexpected(e_rpc_error_code::response_too_large);
+            }
             if (tds_ctx.has_response_error()) {
                 return tdsl::unexpected(e_rpc_error_code::invalid_response);
             }
