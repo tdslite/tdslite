@@ -27,6 +27,9 @@ from esphome.helpers import cpp_string_escape
 
 CODEOWNERS = ["@mustafakemalgilor"]
 DEPENDENCIES = ["network"]
+# Several servers, or several logins on one: give each an id, and the
+# actions an id, and the sensors a sql_server_id, to pick one
+MULTI_CONF = True
 
 CONF_HOST = "host"
 CONF_DATABASE = "database"

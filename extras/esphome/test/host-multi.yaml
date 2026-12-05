@@ -1,0 +1,94 @@
+# ____________________________________________________
+# End-to-end test of two sql_server components in one
+# firmware: each action and sensor uses the server its
+# id names. Like host.yaml, on ESPHome's host platform,
+# against SQL Server on 127.0.0.1:1433; all 4 checks
+# must log "OK:":
+#
+#   cd extras/esphome
+#   esphome -s sa_password '<password>' compile test/host-multi.yaml
+#   test/.esphome/build/sqltest-multi/.pioenvs/sqltest-multi/program
+#
+# SPDX-License-Identifier:    MIT
+# ____________________________________________________
+
+substitutions:
+  sa_password: "Tutorial-Passw0rd"
+
+esphome:
+  name: sqltest-multi
+  on_boot:
+    priority: -100
+    then:
+      - sql_server.execute:
+          id: db_temp
+          query: "SELECT DB_NAME(), APP_NAME()"
+          on_result:
+            - lambda: |-
+                if (result.get_string(0) == "tempdb" && result.get_string(1) == "esphome-temp")
+                  ESP_LOGI("test", "OK: first server");
+                else
+                  ESP_LOGE("test", "FAIL: first server (%s)", result.get_string(0).c_str());
+          on_error:
+            - lambda: 'ESP_LOGE("test", "FAIL: first server (%s)", result.error.c_str());'
+      - sql_server.execute:
+          id: db_master
+          query: "SELECT DB_NAME(), APP_NAME()"
+          on_result:
+            - lambda: |-
+                if (result.get_string(0) == "master" && result.get_string(1) == "esphome-master")
+                  ESP_LOGI("test", "OK: second server");
+                else
+                  ESP_LOGE("test", "FAIL: second server (%s)", result.get_string(0).c_str());
+          on_error:
+            - lambda: 'ESP_LOGE("test", "FAIL: second server (%s)", result.error.c_str());'
+      - delay: 3s
+      - lambda: |-
+          if (id(temp_db).state == "tempdb" && id(master_db).state == "master")
+            ESP_LOGI("test", "OK: sensors use their own server");
+          else
+            ESP_LOGE("test", "FAIL: sensors use their own server");
+          if (id(db_temp).is_connected() && id(db_master).is_connected())
+            ESP_LOGI("test", "OK: both connected");
+          else
+            ESP_LOGE("test", "FAIL: both connected");
+      - lambda: "exit(0);"
+
+host:
+
+logger:
+  level: DEBUG
+
+external_components:
+  - source:
+      type: local
+      path: ../components
+    components: [sql_server]
+
+sql_server:
+  - id: db_temp
+    host: 127.0.0.1
+    database: tempdb
+    username: sa
+    password: ${sa_password}
+    app_name: esphome-temp
+  - id: db_master
+    host: 127.0.0.1
+    database: master
+    username: sa
+    password: ${sa_password}
+    app_name: esphome-master
+
+text_sensor:
+  - platform: sql_server
+    sql_server_id: db_temp
+    id: temp_db
+    name: "Temp database"
+    query: "SELECT DB_NAME()"
+    update_interval: 1s
+  - platform: sql_server
+    sql_server_id: db_master
+    id: master_db
+    name: "Master database"
+    query: "SELECT DB_NAME()"
+    update_interval: 1s
