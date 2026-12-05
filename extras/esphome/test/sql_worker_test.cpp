@@ -20,7 +20,9 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <mutex>
 #include <thread>
+#include <vector>
 
 using namespace tdsl_esphome;
 
@@ -168,7 +170,7 @@ int main(int argc, char ** argv) {
         CHECK(w.stats().failed == 3);
     }
 
-    std::printf("Connection killed by the server: not sent again, unless asked\n");
+    std::printf("Connection killed by the server\n");
     {
         sql_worker w{s, print_log};
         sql_worker killer{s, print_log};
@@ -182,41 +184,226 @@ int main(int argc, char ** argv) {
                                 "EXEC(@k)"));
             CHECK(killer.wait_idle(10000));
         };
+        auto note_spid = [&] {
+            w.submit(query("UPDATE dbo.esphome_spid SET spid = @@SPID"));
+            CHECK(w.wait_idle(30000));
+        };
         w.submit(query("IF OBJECT_ID('dbo.esphome_spid') IS NOT NULL DROP TABLE dbo.esphome_spid; "
                        "CREATE TABLE dbo.esphome_spid (spid INT, n INT); "
                        "INSERT INTO dbo.esphome_spid VALUES (@@SPID, 0)"));
         CHECK(w.wait_idle(10000));
+
+        // Killed while idle: the worker sees the closed connection before
+        // sending, reconnects, and the request runs once
         kill();
-        // The connection is gone: this one fails, and isn't sent again
+        std::this_thread::sleep_for(std::chrono::milliseconds{300});
         sql_request q = query("UPDATE dbo.esphome_spid SET n = n + 1");
         q.on_done     = keep;
         w.submit(std::move(q));
         CHECK(w.wait_idle(30000));
-        CHECK(not r.ok && r.error.find("Connection lost: the server may or may not") == 0);
-        // The next one reconnects
-        w.submit(query("UPDATE dbo.esphome_spid SET spid = @@SPID"));
-        CHECK(w.wait_idle(30000));
+        CHECK(r.ok);
+
+        // Killed while running: the server may or may not have run it, so
+        // it isn't sent again
+        note_spid();
+        q         = query("WAITFOR DELAY '00:00:02'; UPDATE dbo.esphome_spid SET n = n + 10");
+        q.on_done = keep;
+        w.submit(std::move(q));
+        std::this_thread::sleep_for(std::chrono::milliseconds{700});
         kill();
-        // This one may be sent again
-        q                = query("UPDATE dbo.esphome_spid SET n = n + 1");
+        CHECK(w.wait_idle(30000));
+        // The server says why (596: killed), or the connection just drops
+        CHECK(not r.ok && (r.error_code == 596 ||
+                           r.error.find("Connection lost: the server may or may not") == 0));
+
+        // ... unless it may be sent again
+        note_spid();
+        q                = query("WAITFOR DELAY '00:00:02'; UPDATE dbo.esphome_spid SET n = n + 100");
         q.resend_if_lost = true;
         q.on_done        = keep;
         w.submit(std::move(q));
+        std::this_thread::sleep_for(std::chrono::milliseconds{700});
+        kill();
         CHECK(w.wait_idle(30000));
         CHECK(r.ok);
-        killer.submit(query("IF (SELECT n FROM dbo.esphome_spid) <> 1 "
-                            "THROW 50003, 'the update ran other than once', 1; "
+
+        killer.submit(query("IF (SELECT n FROM dbo.esphome_spid) <> 101 "
+                            "THROW 50003, 'the updates ran other than expected', 1; "
                             "DROP TABLE dbo.esphome_spid"));
         CHECK(killer.wait_idle(10000));
         const auto st = w.stats();
         const auto ks = killer.stats();
         std::printf("  succeeded %u, failed %u, reconnects %u\n", st.succeeded, st.failed,
                     st.reconnects);
-        CHECK(st.succeeded == 3);
+        CHECK(st.succeeded == 5);
         CHECK(st.failed == 1);
-        CHECK(st.reconnects == 2);
-        CHECK(ks.succeeded == 3);
+        CHECK(st.reconnects == 3);
+        CHECK(ks.succeeded == 4);
         CHECK(ks.failed == 0);
+    }
+
+    std::printf("The network goes down and comes back\n");
+    {
+        sql_settings slow     = s;
+        slow.reconnect_min_ms = 30000; // only the network's return can hurry it
+        slow.reconnect_max_ms = 30000;
+        sql_worker w{slow, print_log};
+        w.set_network_up(false); // as at boot, before Wi-Fi is up
+        w.start();
+        std::vector<std::string> results;
+        std::mutex m;
+        auto record = [&](sql_result && r) {
+            std::lock_guard<std::mutex> lock{m};
+            results.push_back(r.ok ? "ok" : r.error);
+        };
+        auto count = [&] {
+            std::lock_guard<std::mutex> lock{m};
+            return results.size();
+        };
+        sql_request q         = query("SELECT 1");
+        q.wait_for_connection = false;
+        q.on_done             = record;
+        w.submit(std::move(q));
+        q         = query("SELECT 2");
+        q.on_done = record;
+        w.submit(std::move(q));
+        std::this_thread::sleep_for(std::chrono::milliseconds{500});
+        {
+            std::lock_guard<std::mutex> lock{m};
+            CHECK(results.size() == 1 && results [0] == "Not connected: the network is down");
+        }
+        CHECK(not w.is_connected());
+        // Up: it connects at once, and the waiting request runs
+        auto t0 = std::chrono::steady_clock::now();
+        w.set_network_up(true);
+        CHECK(w.wait_idle(5000));
+        CHECK(std::chrono::steady_clock::now() - t0 < std::chrono::milliseconds{3000});
+        CHECK(count() == 2 && results [1] == "ok");
+        CHECK(w.is_connected());
+        // Down while connected: the connection is closed at once, idle or
+        // not; back, it reconnects
+        w.set_network_up(false);
+        CHECK(not w.is_connected());
+        std::this_thread::sleep_for(std::chrono::milliseconds{200});
+        w.set_network_up(true);
+        q         = query("SELECT 1");
+        q.on_done = record;
+        w.submit(std::move(q));
+        CHECK(w.wait_idle(5000));
+        CHECK(count() == 3 && results [2] == "ok");
+        CHECK(w.stats().reconnects == 0);
+        w.set_network_up(false);
+        q         = query("SELECT 3");
+        q.on_done = record;
+        w.submit(std::move(q));
+        std::this_thread::sleep_for(std::chrono::milliseconds{300});
+        CHECK(not w.is_connected() && count() == 3);
+        w.set_network_up(true);
+        CHECK(w.wait_idle(5000));
+        CHECK(count() == 4 && results [3] == "ok");
+    }
+
+    std::printf("The network's return cuts the backoff short\n");
+    {
+        sql_settings bad       = s;
+        bad.port               = 1;
+        bad.connect_timeout_ms = 500;
+        bad.reconnect_min_ms   = 30000;
+        bad.reconnect_max_ms   = 30000;
+        int attempts           = 0;
+        std::mutex m;
+        sql_worker w{bad, [&](log_level level, const std::string & message) {
+                         print_log(level, message);
+                         if (message.find("could not connect") == 0) {
+                             std::lock_guard<std::mutex> lock{m};
+                             attempts++;
+                         }
+                     }};
+        w.start();
+        w.submit(query("SELECT 1"));
+        std::this_thread::sleep_for(std::chrono::milliseconds{1000});
+        w.set_network_up(false);
+        w.set_network_up(true);
+        std::this_thread::sleep_for(std::chrono::milliseconds{1000});
+        std::lock_guard<std::mutex> lock{m};
+        CHECK(attempts == 2);
+    }
+
+    std::printf("Too large for the network buffer\n");
+    {
+        sql_worker w{s, print_log};
+        w.start();
+        sql_result r;
+        auto keep = [&r](sql_result && res) { r = std::move(res); };
+        // A row of 8000 bytes: it ran, and isn't sent again
+        sql_request q    = query("SELECT CAST(REPLICATE(N'x', 4000) AS NVARCHAR(4000))");
+        q.resend_if_lost = true;
+        q.on_done        = keep;
+        w.submit(std::move(q));
+        CHECK(w.wait_idle(10000));
+        CHECK(not r.ok && r.error.find("Response too large") == 0);
+        CHECK(w.stats().reconnects == 1);
+        // A query of 2100 characters, and a parameter of 4000
+        q         = query("SELECT '" + std::string(2100, 'q') + "'");
+        q.on_done = keep;
+        w.submit(std::move(q));
+        CHECK(w.wait_idle(10000));
+        CHECK(not r.ok && r.error.find("too large for the 4 KB network buffer") != std::string::npos);
+        q         = query("SELECT LEN(@p0)", {sql_value::text(std::string(4000, 'p'))});
+        q.on_done = keep;
+        w.submit(std::move(q));
+        CHECK(w.wait_idle(10000));
+        CHECK(not r.ok && r.error.find("too large for the 4 KB network buffer") != std::string::npos);
+        // A row of 4000 bytes fits
+        {
+            sql_settings big  = s;
+            big.max_text_size = 4000;
+            sql_worker wb{big, print_log};
+            wb.start();
+            q         = query("SELECT CAST(REPLICATE('y', 4000) AS VARCHAR(4000))");
+            q.on_done = keep;
+            wb.submit(std::move(q));
+            CHECK(wb.wait_idle(10000));
+            CHECK(r.ok && r.get_string(0).size() == 4000);
+        }
+        // Neither broke the connection
+        q         = query("SELECT LEN(@p0)", {sql_value::text(std::string(1900, 'p'))});
+        q.on_done = keep;
+        w.submit(std::move(q));
+        CHECK(w.wait_idle(10000));
+        CHECK(r.ok && r.get_int(0) == 1900);
+        CHECK(w.stats().reconnects == 1);
+    }
+
+    std::printf("Drop warnings: one a second at most\n");
+    {
+        sql_settings bad       = s;
+        bad.port               = 1;
+        bad.queue_size         = 1;
+        bad.connect_timeout_ms = 300;
+        bad.reconnect_min_ms   = 30000;
+        std::vector<std::string> warnings;
+        std::mutex m;
+        sql_worker w{bad, [&](log_level, const std::string & message) {
+                         if (message.find("Queue full") == 0) {
+                             std::lock_guard<std::mutex> lock{m};
+                             warnings.push_back(message);
+                         }
+                     }};
+        for (int i = 0; i < 500; i++) {
+            w.submit(query("SELECT 1"));
+        }
+        CHECK(w.stats().dropped == 499);
+        {
+            std::lock_guard<std::mutex> lock{m};
+            CHECK(warnings.size() == 1);
+        }
+        // The worker logs the rest before it waits for the server
+        w.start();
+        std::this_thread::sleep_for(std::chrono::milliseconds{1000});
+        std::lock_guard<std::mutex> lock{m};
+        CHECK(warnings.size() == 2 &&
+              warnings.back().find("dropped 498 requests") != std::string::npos);
     }
 
     std::printf("A query slower than the response timeout: fails once\n");
@@ -387,10 +574,17 @@ int main(int argc, char ** argv) {
             CHECK(w.wait_idle(15000));
             CHECK(r.ok && r.get_string(0) == "esphome_unicode");
         }
-        admin.submit(query("DECLARE @k NVARCHAR(400) = N''; "
+        // The worker's session may still be logging out: kill what's left
+        // until none is, then drop the login
+        admin.submit(query("DECLARE @k NVARCHAR(400), @n INT = 0; "
+                           "WHILE @n < 50 AND EXISTS (SELECT 1 FROM sys.dm_exec_sessions "
+                           "WHERE login_name = N'esphome_unicode') BEGIN "
+                           "SET @k = N''; "
                            "SELECT @k += N'KILL ' + CAST(session_id AS NVARCHAR(10)) + N'; ' "
                            "FROM sys.dm_exec_sessions WHERE login_name = N'esphome_unicode'; "
-                           "EXEC(@k); DROP LOGIN esphome_unicode"));
+                           "BEGIN TRY EXEC(@k) END TRY BEGIN CATCH END CATCH; "
+                           "WAITFOR DELAY '00:00:00.100'; SET @n += 1 END; "
+                           "DROP LOGIN esphome_unicode"));
         CHECK(admin.wait_idle(10000) && admin.stats().failed == 0);
     }
 
@@ -419,10 +613,9 @@ int main(int argc, char ** argv) {
         // Not deleted: the detached thread still uses it
         auto * w = new sql_worker{s, print_log};
         w->start();
-        sql_result r;
-        sql_request q = query("WAITFOR DELAY '00:00:03'");
-        q.on_done     = [&r](sql_result && res) { r = std::move(res); };
-        w->submit(std::move(q));
+        // The detached thread completes it after the test: nothing of the
+        // test's may be touched then
+        w->submit(query("WAITFOR DELAY '00:00:03'"));
         std::this_thread::sleep_for(std::chrono::milliseconds{800}); // connected, waiting
         w->submit(query("SELECT 1"));
         const auto t0 = std::chrono::steady_clock::now();

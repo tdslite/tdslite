@@ -279,6 +279,11 @@ public:
     virtual bool stop(uint32_t wait_ms = forever) = 0;
     /// Queues a request; returns at once. Thread-safe.
     virtual void submit(sql_request request)     = 0;
+    /// Whether the device's network is up. While it's down, the worker
+    /// doesn't try to connect, and fails the requests that don't wait at
+    /// once. When it comes back, the worker connects at once, without
+    /// waiting out the backoff. Thread-safe; the default is up.
+    virtual void set_network_up(bool up)         = 0;
     virtual sql_stats stats() const              = 0;
     virtual bool is_connected() const            = 0;
     virtual size_t queued() const                = 0;
@@ -377,6 +382,7 @@ public:
         }
         sql_request dropped;
         bool has_dropped = false;
+        uint32_t to_log  = 0;
         {
             std::lock_guard<std::mutex> lock{mutex_};
             if (queue_.size() >= settings_.queue_size) {
@@ -384,15 +390,42 @@ public:
                 queue_.pop_front();
                 has_dropped = true;
                 stats_.dropped++;
+                // One warning a second at most: a log line per request
+                // would hold up the caller, ESPHome's loop, for a burst
+                unlogged_drops_++;
+                const auto now = clock::now();
+                if (now - last_drop_log_ >= std::chrono::seconds{1}) {
+                    to_log          = unlogged_drops_;
+                    unlogged_drops_ = 0;
+                    last_drop_log_  = now;
+                }
             }
             queue_.push_back(std::move(request));
         }
         wake_.notify_one();
         if (has_dropped) {
-            log(log_level::warning, "Queue full (" + std::to_string(settings_.queue_size) +
-                                        " requests): dropped the oldest");
+            log_drops(to_log);
             fail(dropped, "Dropped: the queue was full");
         }
+    }
+
+    void set_network_up(bool up) override {
+        {
+            std::lock_guard<std::mutex> lock{mutex_};
+            if (network_up_ == up) {
+                return;
+            }
+            network_up_ = up;
+            if (up) {
+                network_returned_ = true;
+            } else {
+                // The connection didn't survive it, most likely: the worker
+                // closes it now, rather than lose the next request to it
+                drop_connection_ = true;
+                connected_       = false;
+            }
+        }
+        wake_.notify_all();
     }
 
     sql_stats stats() const override {
@@ -417,10 +450,112 @@ public:
     }
 
 private:
+    using clock = std::chrono::steady_clock;
+
     void log(log_level level, const std::string & message) const {
         if (log_) {
             log_(level, message);
         }
+    }
+
+    void log_drops(uint32_t n) const {
+        if (n == 0) {
+            return;
+        }
+        log(log_level::warning,
+            "Queue full (" + std::to_string(settings_.queue_size) + " requests): dropped " +
+                (n == 1 ? std::string{"the oldest"}
+                        : std::to_string(n) + " requests, the oldest first"));
+    }
+
+    /// Logs the drops not logged yet (submit() logs once a second at most)
+    void flush_drop_log() {
+        uint32_t n = 0;
+        {
+            std::lock_guard<std::mutex> lock{mutex_};
+            n               = unlogged_drops_;
+            unlogged_drops_ = 0;
+            if (n != 0) {
+                last_drop_log_ = clock::now();
+            }
+        }
+        log_drops(n);
+    }
+
+    /// The TLS backend's reason for a rejected certificate, and mbedTLS'
+    /// error code; nothing for plain TCP
+    template <typename N>
+    static auto tls_detail(const N & n, int) -> decltype(n.last_verify_flags(), std::string{}) {
+        std::string out;
+        const int f = n.last_verify_flags();
+        if (f == 0 && static_cast<int>(n.last_connect_error()) == -10) {
+            out += " (not signed by a CA you trust, issued for another name than server_name "
+                   "or host, or expired)";
+        }
+        if (f != 0) {
+            // MBEDTLS_X509_BADCERT_*
+            if (f & 0x08) {
+                out += ", not signed by a CA you trust";
+            }
+            if (f & 0x04) {
+                out += ", issued for another name than server_name (or host)";
+            }
+            if (f & 0x01) {
+                out += ", expired";
+            }
+            if (f & 0x0200) {
+                out += ", not valid yet (is the clock set?)";
+            }
+        }
+        if (n.last_mbedtls_error() != 0) {
+            char buf [32];
+            std::snprintf(buf, sizeof(buf), " (mbedTLS -0x%04x)",
+                          static_cast<unsigned>(-n.last_mbedtls_error()));
+            out += buf;
+        }
+        return out;
+    }
+    template <typename N>
+    static std::string tls_detail(const N &, long) {
+        return {};
+    }
+
+    /// Why the network layer couldn't connect
+    std::string describe_connect_failure() {
+        const auto & n = driver_.network();
+        const int code = static_cast<int>(n.last_connect_error());
+        std::string why;
+        switch (code) {
+            case -1:
+                why = "the host name is too long";
+                break;
+            case -2:
+                why = "the host name could not be resolved";
+                break;
+            case -3:
+                why = "no connection (no answer, or refused: is SQL Server listening on TCP "
+                      "there?)";
+                break;
+            case -5:
+                why = "timed out";
+                break;
+            case -9:
+                why = "TLS handshake failed (does the server support TDS 8.0 strict mode?)";
+                break;
+            case -10:
+                why = "TLS: the server's certificate was rejected";
+                break;
+            case -11:
+                why = "TLS settings not accepted (does the CA certificate parse?)";
+                break;
+            case -13:
+                why = "TLS could not start (not enough memory?)";
+                break;
+            default:
+                why = "network error " + std::to_string(code);
+                break;
+        }
+        return why + tls_detail(n, 0);
     }
 
     /// Completes a request that didn't run
@@ -627,6 +762,11 @@ private:
             // later request in this session fails like this
             w.session_broken_ = true;
         }
+        if (token.number == 596 || token.class_ >= 20) {
+            // The server ended the session: a KILL (596), or a fatal error
+            // (severity 20 and up). The connection closes after this.
+            w.session_ended_ = true;
+        }
         const std::string text = to_utf8(token.msgtext, 512);
         if (w.result_.error.empty()) {
             w.result_.error_code = token.number;
@@ -661,9 +801,16 @@ private:
         params.conn_retry_delay_ms = 0;
         const auto result          = driver_.connect(params);
         if (not(result == Driver::e_driver_error_code::success)) {
+            std::string why;
+            if (result == Driver::e_driver_error_code::connection_failed) {
+                why = describe_connect_failure();
+            } else if (result == Driver::e_driver_error_code::login_failed) {
+                why = "login failed (see SQL Server's error above, if any)";
+            } else {
+                why = "error " + std::to_string(static_cast<int>(result));
+            }
             connect_error_ = "could not connect to " + settings_.host + ":" +
-                             std::to_string(settings_.port) + " (error " +
-                             std::to_string(static_cast<int>(result)) + ")";
+                             std::to_string(settings_.port) + ": " + why;
             log(log_level::warning, connect_error_);
             return false;
         }
@@ -752,7 +899,8 @@ private:
                 return outcome::succeeded;
             }
             if (r.request_too_large) {
-                set_error("Request rejected by tdslite: too large for the network buffer");
+                set_error("Request rejected by tdslite: too large for the 4 KB network buffer "
+                          "(a query can be about 2000 characters long)");
             } else if (r.response_error) {
                 set_error("Response not understood by tdslite");
             } else {
@@ -844,8 +992,8 @@ private:
             default:
                 set_error("Request rejected by tdslite (error " +
                           std::to_string(static_cast<int>(r.error())) +
-                          "): e.g. too large for the network buffer, or a text parameter "
-                          "longer than 4000 characters");
+                          "): too large for the 4 KB network buffer? The query and its "
+                          "text parameters must fit in about 2000 characters together");
                 break;
         }
         return outcome::failed;
@@ -854,8 +1002,6 @@ private:
     /// Lost connections in a row, while sending the same request, before
     /// the request is given up: it may be what breaks the connection
     static constexpr int max_attempts = 3;
-
-    using clock = std::chrono::steady_clock;
 
     /// Completes the request, counting it as failed
     void give_up(sql_request & request, const std::string & message) {
@@ -908,10 +1054,19 @@ private:
                     if (queue_.empty()) {
                         idle_.notify_all();
                     }
-                    wake_.wait(lock, [this] { return not running_ || not queue_.empty(); });
+                    wake_.wait(lock, [this] {
+                        return not running_ || not queue_.empty() || drop_connection_;
+                    });
                 }
                 if (not running_) {
                     break;
+                }
+                if (not have_request && queue_.empty()) {
+                    // Woken to close the connection: the network went down
+                    drop_connection_ = false;
+                    lock.unlock();
+                    close_for_network();
+                    continue;
                 }
                 if (not have_request) {
                     request = std::move(queue_.front());
@@ -922,8 +1077,40 @@ private:
                 }
             }
 
+            bool network_up = true;
+            bool drop       = false;
+            {
+                std::lock_guard<std::mutex> lock{mutex_};
+                network_up = network_up_;
+                drop       = drop_connection_;
+                drop_connection_ = false;
+                if (network_returned_) {
+                    network_returned_ = false;
+                    backoff           = settings_.reconnect_min_ms;
+                    next_connect      = clock::now();
+                }
+            }
+            if (drop) {
+                close_for_network();
+            }
+            // The server may have ended the session while it was idle (a
+            // KILL, a restart, a fatal error). The request isn't sent yet:
+            // reconnect, rather than lose it to a closed connection.
+            if (is_connected_unlocked() && driver_.network().peer_closed()) {
+                driver_.network().do_disconnect();
+                set_connected(false);
+                {
+                    std::lock_guard<std::mutex> lock{mutex_};
+                    stats_.reconnects++;
+                }
+                log(log_level::info, "The server closed the connection; reconnecting");
+                next_connect = clock::now();
+            }
+
             if (not is_connected_unlocked()) {
-                if (clock::now() >= next_connect) {
+                if (not network_up) {
+                    connect_error_ = "the network is down";
+                } else if (clock::now() >= next_connect) {
                     if (connect()) {
                         set_connected(true);
                         backoff = settings_.reconnect_min_ms;
@@ -936,11 +1123,14 @@ private:
                 if (not is_connected_unlocked()) {
                     fail_requests_that_dont_wait(request, have_request);
                     if (have_request) {
-                        // Until the next attempt; requests that don't wait
-                        // are failed as they come
+                        // Until the next attempt (or the network's return);
+                        // requests that don't wait are failed as they come
+                        flush_drop_log();
+                        const auto until = network_up ? next_connect
+                                                      : clock::now() + std::chrono::hours{1};
                         std::unique_lock<std::mutex> lock{mutex_};
-                        wake_.wait_until(lock, next_connect, [this] {
-                            return not running_ ||
+                        wake_.wait_until(lock, until, [this] {
+                            return not running_ || network_returned_ ||
                                    std::any_of(queue_.begin(), queue_.end(), [](const sql_request & r) {
                                        return not r.wait_for_connection;
                                    });
@@ -951,7 +1141,25 @@ private:
             }
 
             session_broken_      = false;
+            session_ended_       = false;
             const outcome result = execute(request);
+            if (session_ended_ && result != outcome::connection_lost) {
+                // Like a lost connection: the server may have run part of
+                // the request. The server's error stays the result's.
+                driver_.network().do_disconnect();
+                set_connected(false);
+                {
+                    std::lock_guard<std::mutex> lock{mutex_};
+                    stats_.reconnects++;
+                }
+                next_connect = clock::now();
+                if (request.resend_if_lost && ++attempts < max_attempts) {
+                    log(log_level::warning,
+                        "The server ended the session; reconnecting, to send the request again");
+                    continue;
+                }
+                log(log_level::warning, "The server ended the session; reconnecting");
+            }
             if (session_broken_) {
                 log(log_level::warning,
                     "Error 3989: a transaction was left open over TLS, which breaks the "
@@ -961,8 +1169,12 @@ private:
                 next_connect = clock::now();
             }
             if (result == outcome::connection_lost) {
-                // Close it now: e.g. a response tdslite couldn't read whole
-                // leaves the socket open, with the rest of it unread
+                // A failed read closes the socket. One that's still open
+                // has the rest of a response tdslite couldn't take: one
+                // larger than the network buffer. The server ran the
+                // request, and running it again would end the same way.
+                const bool too_large = driver_.network().is_connected();
+                // Close it now, with whatever is left unread
                 driver_.network().do_disconnect();
                 set_connected(false);
                 {
@@ -970,12 +1182,17 @@ private:
                     stats_.reconnects++;
                 }
                 next_connect = clock::now(); // reconnect at once
-                if (request.resend_if_lost && ++attempts < max_attempts) {
+                if (not too_large && request.resend_if_lost && ++attempts < max_attempts) {
                     log(log_level::warning, "Connection lost; reconnecting, to send the request again");
                     continue;
                 }
                 result_       = sql_result{};
-                result_.error = request.resend_if_lost
+                result_.error = too_large
+                                    ? std::string{"Response too large for the 4 KB network buffer: "
+                                                  "a row of the result is longer than about 4 KB "
+                                                  "(the server ran the request). Select shorter "
+                                                  "values, e.g. LEFT(x, 1000)"}
+                                : request.resend_if_lost
                                     ? "Connection lost " + std::to_string(max_attempts) +
                                           " times sending this request"
                                     : std::string{"Connection lost: the server may or may not have "
@@ -992,6 +1209,7 @@ private:
                 }
             }
             have_request = false;
+            flush_drop_log();
             if (request.on_done) {
                 result_.ok = result == outcome::succeeded;
                 request.on_done(std::move(result_));
@@ -1001,6 +1219,16 @@ private:
         if (have_request) {
             fail(request, "Stopped");
         }
+    }
+
+    /// The network went down: close the connection (is_connected() is
+    /// false already)
+    void close_for_network() {
+        if (driver_.network().is_connected()) {
+            driver_.network().do_disconnect();
+            log(log_level::info, "The network is down; closed the connection");
+        }
+        set_connected(false);
     }
 
     bool is_connected_unlocked() const {
@@ -1026,11 +1254,17 @@ private:
     bool busy_      = false;
     bool connected_ = false;
     bool exited_    = true;
+    bool network_up_       = true;
+    bool network_returned_ = false; // since the worker last looked
+    bool drop_connection_  = false; // the network went down
+    uint32_t unlogged_drops_ = 0;
+    clock::time_point last_drop_log_{};
     std::thread thread_;
 
     // Only used by the worker thread
     int server_errors_   = 0;
     bool session_broken_ = false;
+    bool session_ended_  = false;
     sql_result result_;
     std::string connect_error_;
     tdsl::uint8_t net_buf_ [4096] = {};

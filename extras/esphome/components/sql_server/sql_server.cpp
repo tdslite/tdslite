@@ -8,6 +8,7 @@
 
 #include "sql_server.h"
 
+#include "esphome/components/network/util.h"
 #include "esphome/core/application.h"
 #include "esphome/core/log.h"
 
@@ -73,6 +74,10 @@ void SQLServerComponent::setup() {
     cfg.thread_name       = "sql_server";
     esp_pthread_set_cfg(&cfg);
 #endif
+    // Don't try to connect before the network is up: the attempts would
+    // fail, and push the next one out by the backoff
+    network_up_ = network::is_connected();
+    worker_->set_network_up(network_up_);
     worker_->start();
 #ifdef USE_ESP32
     // Back to the defaults for threads that other code starts
@@ -111,6 +116,13 @@ void SQLServerComponent::complete(result_callback done, SQLResult && result) {
 }
 
 void SQLServerComponent::loop() {
+    if (worker_ != nullptr) {
+        const bool up = network::is_connected();
+        if (up != network_up_) {
+            network_up_ = up;
+            worker_->set_network_up(up);
+        }
+    }
     if (not has_completions_.exchange(false, std::memory_order_acquire)) {
         return;
     }
