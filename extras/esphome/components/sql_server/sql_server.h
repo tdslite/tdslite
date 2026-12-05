@@ -151,6 +151,7 @@ protected:
     std::mutex completions_mutex_;
     std::vector<completion> completions_;
     std::atomic<bool> has_completions_{false};
+    bool network_up_{false};
 };
 
 template <typename... Ts>

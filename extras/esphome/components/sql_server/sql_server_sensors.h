@@ -59,10 +59,19 @@ public:
         parent_->submit(std::move(request), [this](const SQLResult & result) {
             pending_ = false;
             if (not result.ok) {
-                ESP_LOGW("sql_server", "'%s': %s", LOG_STR_ARG(this->log_name()),
-                         result.error.c_str());
+                // The same error again (e.g. "Not connected" on every
+                // update while the network is down): at debug level only
+                if (result.error != last_error_) {
+                    ESP_LOGW("sql_server", "'%s': %s", LOG_STR_ARG(this->log_name()),
+                             result.error.c_str());
+                    last_error_ = result.error;
+                } else {
+                    ESP_LOGD("sql_server", "'%s': %s", LOG_STR_ARG(this->log_name()),
+                             result.error.c_str());
+                }
                 this->status_set_warning();
             } else {
+                last_error_.clear();
                 this->status_clear_warning();
             }
             this->publish(result);
@@ -82,6 +91,7 @@ protected:
     std::string query_;
     size_t column_{0};
     bool pending_{false};
+    std::string last_error_;
 };
 
 #ifdef USE_SENSOR
