@@ -184,7 +184,7 @@ void tdslite_database_init() noexcept {
     SERIAL_PRINTLNF("... init database begin...");
     const auto r = driver.execute_query("CREATE TABLE #hello_world(a int, b int, c varchar(255));");
     (void) r;
-    SERIAL_PRINTLNF("... init database end, result `%d`...", r);
+    SERIAL_PRINTLNF("... init database end, result `%d`...", r.affected_rows);
 }
 
 // --------------------------------------------------------------------------------
