@@ -28,6 +28,8 @@
 
 #include <sdkconfig.h>
 #include <esp_tls.h>
+#include <mbedtls/ssl.h>
+#include <mbedtls/x509.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
 #include <sys/socket.h>
@@ -40,6 +42,7 @@
 #endif
 
 #include <string.h>
+#include <errno.h>
 
 namespace tdsl { namespace net {
 
@@ -206,6 +209,63 @@ namespace tdsl { namespace net {
         // --------------------------------------------------------------------------------
 
         /**
+         * Whether the server has closed the connection (or reset it, or
+         * sent data nobody asked for, e.g. a TLS close_notify: TDS is
+         * request/response, so an idle connection has nothing to read).
+         * Doesn't block. Call it between requests, e.g. to reconnect
+         * before sending instead of losing the request to a connection the
+         * server ended while it was idle.
+         *
+         * @return true if not connected, or the connection can't be used
+         */
+        inline bool peer_closed() const noexcept {
+            if (not is_connected()) {
+                return true;
+            }
+            if (esp_tls_get_bytes_avail(tls) > 0) {
+                return true;
+            }
+            int fd = -1;
+            if (not(esp_tls_get_conn_sockfd(tls, &fd) == ESP_OK) || fd < 0) {
+                return true;
+            }
+            char c       = 0;
+            const auto r = recv(fd, &c, 1, MSG_PEEK | MSG_DONTWAIT);
+            if (r < 0) {
+                return not(errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR);
+            }
+            return true; // 0: closed; > 0: data nobody asked for
+        }
+
+        // --------------------------------------------------------------------------------
+
+        /**
+         * Why the last do_connect() failed; e_socket_error{} (0) after a
+         * successful one
+         */
+        inline e_socket_error last_connect_error() const noexcept {
+            return connect_error_;
+        }
+
+        /**
+         * Of the last failed connection attempt: mbedTLS' error code
+         * (negative, e.g. -0x2700 when the certificate was rejected), or 0
+         */
+        inline int last_mbedtls_error() const noexcept {
+            return mbedtls_error_;
+        }
+
+        /**
+         * Of the last failed connection attempt: mbedTLS' certificate
+         * verification flags (MBEDTLS_X509_BADCERT_*), or 0
+         */
+        inline int last_verify_flags() const noexcept {
+            return verify_flags_;
+        }
+
+        // --------------------------------------------------------------------------------
+
+        /**
          * Connect to @p target : @p port and do the TLS handshake. An
          * existing connection is closed first.
          *
@@ -231,6 +291,7 @@ namespace tdsl { namespace net {
                         break;
                     }
                     if (idx >= sizeof(host) - 1) {
+                        connect_error_ = e_socket_error::host_too_long;
                         return tdsl::unexpected(static_cast<int>(e_socket_error::host_too_long));
                     }
                     host [idx++] = static_cast<char>(c);
@@ -248,6 +309,9 @@ namespace tdsl { namespace net {
                                    static_cast<unsigned long>(attempts));
                 last_error = try_connect(host, port);
                 if (is_connected()) {
+                    connect_error_          = e_socket_error{};
+                    mbedtls_error_          = 0;
+                    verify_flags_           = 0;
                     this->strict_encryption = true;
                     return tdsl::traits::true_type{};
                 }
@@ -260,6 +324,7 @@ namespace tdsl { namespace net {
                     vTaskDelay(pdMS_TO_TICKS(this->conn_retry_delay_ms));
                 }
             }
+            connect_error_ = last_error;
             return tdsl::unexpected(static_cast<int>(last_error));
         }
 
@@ -459,9 +524,11 @@ namespace tdsl { namespace net {
         // --------------------------------------------------------------------------------
 
         /**
-         * Map esp-tls' last error to e_socket_error
+         * Map esp-tls' last error to e_socket_error. Keeps mbedTLS' error
+         * code and the certificate flags in mbedtls_error_ and
+         * verify_flags_.
          */
-        static inline e_socket_error classify_connect_error(esp_tls_t * t) noexcept {
+        inline e_socket_error classify_connect_error(esp_tls_t * t) noexcept {
             esp_tls_error_handle_t eh = nullptr;
             int mbedtls_code          = 0;
             int verify_flags          = 0;
@@ -469,14 +536,33 @@ namespace tdsl { namespace net {
             if (esp_tls_get_error_handle(t, &eh) == ESP_OK && eh != nullptr) {
                 last = esp_tls_get_and_clear_last_error(eh, &mbedtls_code, &verify_flags);
             }
+            // esp-tls keeps mbedTLS' code negated (positive): mbedTLS' own
+            // convention is negative
+            if (mbedtls_code > 0) {
+                mbedtls_code = -mbedtls_code;
+            }
+            // esp-tls doesn't always keep the certificate's verification
+            // flags: ask mbedTLS (0xFFFFFFFF: no result, e.g. freed)
+            if (verify_flags == 0) {
+                const auto * ssl =
+                    static_cast<const mbedtls_ssl_context *>(esp_tls_get_ssl_context(t));
+                if (ssl != nullptr) {
+                    const uint32_t r = mbedtls_ssl_get_verify_result(ssl);
+                    if (r != 0xFFFFFFFFu) {
+                        verify_flags = static_cast<int>(r);
+                    }
+                }
+            }
 
             TDSL_DEBUG_PRINTLN("tdsl_netimpl_esp_tls::try_connect(...) -> failed, esp-tls "
                                "error 0x%x, mbedtls error -0x%x, certificate flags 0x%x",
                                static_cast<unsigned>(last),
                                static_cast<unsigned>(-mbedtls_code),
                                static_cast<unsigned>(verify_flags));
+            mbedtls_error_ = mbedtls_code;
+            verify_flags_  = verify_flags;
 
-            if (not(verify_flags == 0)) {
+            if (not(verify_flags == 0) || mbedtls_code == MBEDTLS_ERR_X509_CERT_VERIFY_FAILED) {
                 return e_socket_error::tls_verify_failed;
             }
             switch (last) {
@@ -565,6 +651,13 @@ namespace tdsl { namespace net {
 
         esp_tls_t * tls                   = {nullptr};
         tdsl_esp_tls_options options      = {};
+        // Why the last do_connect() failed; 0 after a successful one
+        e_socket_error connect_error_     = {};
+        // Of the last failed attempt: mbedTLS' error code (negative, e.g.
+        // -0x2700 when the certificate was rejected), and mbedTLS'
+        // certificate verification flags (MBEDTLS_X509_BADCERT_*)
+        int mbedtls_error_                = {0};
+        int verify_flags_                 = {0};
         // Timeout for each connection attempt (milliseconds)
         tdsl::uint32_t connect_timeout_ms = {10000};
         // Timeout for send/receive operations (milliseconds)

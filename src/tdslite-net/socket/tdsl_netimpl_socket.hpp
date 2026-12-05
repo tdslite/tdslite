@@ -121,6 +121,39 @@ namespace tdsl { namespace net {
         // --------------------------------------------------------------------------------
 
         /**
+         * Whether the server has closed the connection (or reset it, or
+         * sent data nobody asked for: TDS is request/response, so an idle
+         * connection has nothing to read). Doesn't block. Call it between
+         * requests, e.g. to reconnect before sending instead of losing the
+         * request to a connection the server ended while it was idle.
+         *
+         * @return true if not connected, or the connection can't be used
+         */
+        inline bool peer_closed() const noexcept {
+            if (not is_connected()) {
+                return true;
+            }
+            char c       = 0;
+            const auto r = ::recv(sockfd, &c, 1, MSG_PEEK | MSG_DONTWAIT);
+            if (r < 0) {
+                return not(errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR);
+            }
+            return true; // 0: closed; > 0: data nobody asked for
+        }
+
+        // --------------------------------------------------------------------------------
+
+        /**
+         * Why the last do_connect() failed; e_socket_error{} (0) after a
+         * successful one
+         */
+        inline e_socket_error last_connect_error() const noexcept {
+            return connect_error_;
+        }
+
+        // --------------------------------------------------------------------------------
+
+        /**
          * Try to connect to the target endpoint @p target : @p port
          *
          * Each resolved address is tried in order. The whole procedure
@@ -152,6 +185,7 @@ namespace tdsl { namespace net {
                         break;
                     }
                     if (idx >= sizeof(host) - 1) {
+                        connect_error_ = e_socket_error::host_too_long;
                         return tdsl::unexpected(static_cast<int>(e_socket_error::host_too_long));
                     }
                     host [idx++] = static_cast<char>(c);
@@ -173,6 +207,7 @@ namespace tdsl { namespace net {
                 last_error = try_connect(host, service);
                 if (is_connected()) {
                     TDSL_DEBUG_PRINTLN("tdsl_netimpl_socket::do_connect(...) -> connected");
+                    connect_error_ = e_socket_error{};
                     return tdsl::traits::true_type{};
                 }
 
@@ -183,6 +218,7 @@ namespace tdsl { namespace net {
 
             TDSL_DEBUG_PRINTLN("tdsl_netimpl_socket::do_connect(...) -> all attempts failed (%d)",
                                static_cast<int>(last_error));
+            connect_error_ = last_error;
             return tdsl::unexpected(static_cast<int>(last_error));
         }
 
@@ -474,6 +510,8 @@ namespace tdsl { namespace net {
 
         // The socket descriptor, -1 when not connected
         int sockfd                        = {-1};
+        // Why the last do_connect() failed; 0 after a successful one
+        e_socket_error connect_error_     = {};
         // Timeout for each connection attempt (milliseconds)
         tdsl::uint32_t connect_timeout_ms = {10000};
         // Timeout for send/receive operations (milliseconds)
