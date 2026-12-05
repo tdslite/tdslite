@@ -1,0 +1,70 @@
+# ____________________________________________________
+# Experiment: does a `repeat` whose body has no waiting
+# action overflow the loop task's stack? It fires 200
+# sql_server.execute actions back to back, with the log
+# level at ERROR so drop warnings can't trip the watchdog.
+#
+#   esphome -s loop_stack 8192 run device-repeat.yaml    (the default)
+#   esphome -s loop_stack 32768 run device-repeat.yaml
+#
+# SPDX-License-Identifier:    MIT
+# ____________________________________________________
+
+substitutions:
+  title: "repeat ${loop_stack}"
+  loop_stack: "8192"
+  count: "200"
+
+packages:
+  common: !include device/common.yaml
+
+esp32:
+  framework:
+    advanced:
+      loop_task_stack_size: ${loop_stack}
+
+esphome:
+  name: ${device_name}
+  on_boot:
+    priority: -100
+    then:
+      - wait_until: wifi.connected
+      - wait_until:
+          condition:
+            lambda: "return id(db).is_connected();"
+          timeout: 60s
+      - delay: 2s
+      - lambda: |-
+          dt::set_phase("repeat x${count}");
+          ESP_LOGI("test", "INFO: loop stack %u, free before: %u bytes", (unsigned) ${loop_stack},
+                   (unsigned) uxTaskGetStackHighWaterMark(nullptr));
+      - logger.set_level: ERROR
+      - repeat:
+          count: ${count}
+          then:
+            - sql_server.execute:
+                query: "SELECT 1"
+                on_result:
+                  - lambda: 'id(ran)++;'
+                on_error:
+                  - lambda: 'id(failed_n)++;'
+      - lambda: 'id(free_after) = uxTaskGetStackHighWaterMark(nullptr);'
+      - logger.set_level: DEBUG
+      - delay: 10s
+      - lambda: |-
+          ESP_LOGI("test", "INFO: repeat x${count}: %d ran, %d failed or dropped; loop stack never below %u free bytes",
+                   id(ran), id(failed_n), (unsigned) id(free_after));
+          dt::check(id(ran) + id(failed_n) == ${count}, "repeat x${count}: every request completed once, no crash");
+          dt::finish();
+
+globals:
+  - { id: ran, type: int, initial_value: "0" }
+  - { id: failed_n, type: int, initial_value: "0" }
+  - { id: free_after, type: uint32_t, initial_value: "0" }
+
+sql_server:
+  id: db
+  host: ${sql_host}
+  database: tempdb
+  username: sa
+  password: !secret sql_password

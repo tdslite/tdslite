@@ -1,0 +1,295 @@
+# ____________________________________________________
+# On-device check of docs/how-to/esphome.md's claims about
+# limits and failures: queue_size, max_text_size,
+# response_timeout, lost connections, retry, an unreachable
+# server (Wi-Fi off), the reconnect backoff, and sensors
+# that are still running at their next interval.
+#
+# Run device/kill-helper.py next to it: it kills the
+# sessions the test asks for. Takes about 4 minutes.
+#
+# SPDX-License-Identifier:    MIT
+# ____________________________________________________
+
+substitutions:
+  title: "limits ${framework}"
+
+packages:
+  common: !include device/common.yaml
+
+esphome:
+  name: ${device_name}
+  on_boot:
+    - priority: -100
+      then:
+        # After setup: a suspend before it doesn't hold
+        - component.suspend: slow_sensor
+        - wait_until: wifi.connected
+        - delay: 1s
+        - lambda: 'dt::set_phase("options");'
+        - sql_server.execute:
+            query: >-
+              IF OBJECT_ID('tempdb.dbo.dv_kill') IS NULL CREATE TABLE tempdb.dbo.dv_kill (spid INT, done BIT DEFAULT 0);
+              IF OBJECT_ID('tempdb.dbo.dv_runs') IS NOT NULL DROP TABLE tempdb.dbo.dv_runs;
+              CREATE TABLE tempdb.dbo.dv_runs (id INT IDENTITY, at DATETIME2 DEFAULT SYSUTCDATETIME());
+              SELECT program_name, DB_NAME() FROM sys.dm_exec_sessions WHERE session_id = @@SPID
+            on_result:
+              - lambda: |-
+                  dt::check(result.get_string(0) == "verify-limits", "app_name option in session list", result.get_string(0));
+                  dt::check(result.get_string(1) == "master", "database default: the login's default", result.get_string(1));
+            on_error:
+              - lambda: 'dt::failed("options: " + result.error);'
+        - delay: 1s
+
+        # ---- queue_size: "the oldest are dropped first" ----
+        - lambda: 'dt::set_phase("queue_size 2");'
+        - sql_server.execute:
+            query: "WAITFOR DELAY '00:00:00.700'; SELECT 0"
+        - delay: 100ms
+        - script.execute: { id: queue_probe, k: 1 }
+        - script.execute: { id: queue_probe, k: 2 }
+        - script.execute: { id: queue_probe, k: 3 }
+        - script.execute: { id: queue_probe, k: 4 }
+        - delay: 3s
+        - lambda: |-
+            dt::check(id(q_dropped) == 0b0011 && id(q_ran) == 0b1100, "queue full: the 2 oldest dropped (on_error), newest run",
+                      "dropped " + std::to_string(id(q_dropped)) + ", ran " + std::to_string(id(q_ran)));
+
+        # ---- max_text_size: "cut, at a character boundary" ----
+        - lambda: 'dt::set_phase("max_text_size 16");'
+        - sql_server.execute:
+            query: >-
+              SELECT REPLICATE(N'é', 20), N'a' + REPLICATE(N'é', 20),
+              CAST(N'a' + REPLICATE(N'é', 20) COLLATE Latin1_General_100_CI_AS_SC_UTF8 AS VARCHAR(100)),
+              REPLICATE('x', 40), CAST(REPLICATE(0xAB, 20) AS VARBINARY(40)), N'short'
+            on_result:
+              - lambda: |-
+                  auto len = [&](int i) { return std::to_string(result.get_string(i).size()); };
+                  dt::check(result.get_string(0).size() == 16, "nvarchar cut to 16 bytes", len(0));
+                  dt::check(result.get_string(1).size() == 15, "nvarchar cut at a character boundary", len(1));
+                  dt::check(result.get_string(2).size() == 15, "UTF-8 varchar cut at a character boundary", len(2));
+                  dt::check(result.get_string(3).size() == 16, "varchar cut to 16", len(3));
+                  dt::check(result.get_string(4).size() <= 16, "binary hex cut", len(4));
+                  dt::check(result.get_string(5) == "short", "short text untouched");
+            on_error:
+              - lambda: 'dt::failed("max_text_size: " + result.error);'
+        - delay: 1s
+
+        # ---- response_timeout: "counts as a lost connection" ----
+        - lambda: 'dt::set_phase("response_timeout 1s");'
+        - sql_server.execute:
+            query: "WAITFOR DELAY '00:00:02.500'; SELECT 1"
+            on_result:
+              - lambda: 'dt::failed("slow query: on_result ran");'
+            on_error:
+              - lambda: 'dt::check(result.error.find("Connection lost") != std::string::npos, "query beyond response_timeout: connection lost", result.error);'
+        - sql_server.execute:
+            query: "SELECT 2"
+            on_result:
+              - lambda: 'dt::check(result.get_int(0) == 2, "after a timeout: reconnects for the next request");'
+            on_error:
+              - lambda: 'dt::failed("after a timeout: " + result.error);'
+        - delay: 4s
+
+        # ---- A session the server ended while it was idle ----
+        - lambda: 'dt::set_phase("killed connection");'
+        - script.execute: kill_my_session
+        - script.wait: kill_my_session
+        # Seen before sending: it reconnects, and the request runs
+        - sql_server.execute:
+            query: "SELECT 3"
+            on_result:
+              - lambda: 'dt::check(result.get_int(0) == 3, "killed while idle, no retry: reconnects first, and runs");'
+            on_error:
+              - lambda: 'dt::failed("killed while idle, no retry: " + result.error);'
+        - sql_server.execute:
+            # Session IDs are reused: compare the connection's GUID
+            query: "SELECT CAST(connection_id AS VARCHAR(36)) FROM sys.dm_exec_connections WHERE session_id = @@SPID"
+            on_result:
+              - lambda: 'dt::check(!id(conn_id).empty() && result.get_string(0) != id(conn_id), "reconnects for the next request (new connection)");'
+            on_error:
+              - lambda: 'dt::failed("reconnect after kill: " + result.error);'
+        - delay: 1s
+        - script.execute: kill_my_session
+        - script.wait: kill_my_session
+        - sql_server.execute:
+            query: "SELECT 5"
+            retry: true
+            on_result:
+              - lambda: 'dt::check(result.get_int(0) == 5, "killed, retry: true: sent again and succeeds");'
+            on_error:
+              - lambda: 'dt::failed("killed, retry: true: " + result.error);'
+        - delay: 2s
+        # Severity 20 ends the session, on every attempt
+        - sql_server.execute:
+            query: "RAISERROR('ends the session', 20, 1) WITH LOG"
+            retry: true
+            on_result:
+              - lambda: 'dt::failed("severity 20: on_result ran");'
+            on_error:
+              - lambda: |-
+                  ESP_LOGI("test", "INFO: severity 20 with retry: error_code %u, '%s'", (unsigned) result.error_code, result.error.c_str());
+                  dt::pass("a request that ends the session: on_error");
+        - sql_server.execute:
+            query: "SELECT 6"
+            retry: true
+            on_result:
+              - lambda: 'dt::check(result.get_int(0) == 6, "after a session-ending error: next request works");'
+            on_error:
+              - lambda: 'dt::failed("after a session-ending error: " + result.error);'
+        - delay: 2s
+
+        # ---- "If a query is still running at the next interval, that run is skipped" ----
+        - lambda: 'dt::set_phase("slow sensor");'
+        - sql_server.execute:
+            query: "SELECT COUNT(*) FROM tempdb.dbo.dv_runs"
+            on_result:
+              - lambda: 'id(runs_before) = result.get_int(0);'
+        - component.resume: slow_sensor
+        - delay: 15s
+        - component.suspend: slow_sensor
+        - delay: 2s
+        - sql_server.execute:
+            query: "SELECT COUNT(*) FROM tempdb.dbo.dv_runs"
+            on_result:
+              - lambda: |-
+                  int64_t runs = result.get_int(0) - id(runs_before);
+                  dt::check(runs >= 12 && runs <= 21, "0.8 s query on a 0.25 s interval: overlapping runs skipped",
+                            std::to_string(runs) + " runs in 15 s (60 if none skipped)");
+
+        # ---- An unreachable server: Wi-Fi off ----
+        - lambda: 'dt::set_phase("Wi-Fi off");'
+        - delay: 1s
+        - wifi.disable:
+        - delay: 2s
+        # The component closes the connection when the network goes down,
+        # and doesn't try to connect until it's back
+        - lambda: 'dt::check(!id(db).is_connected(), "is_connected: false once the network is down");'
+        - sql_server.execute:
+            query: "SELECT 7"
+            wait_for_connection: false
+            on_result:
+              - lambda: 'dt::failed("first request after Wi-Fi off: on_result ran");'
+            on_error:
+              - lambda: 'dt::check(result.error.find("network is down") != std::string::npos, "first request after Wi-Fi off: the network is down", result.error);'
+        - delay: 3s
+        - lambda: |-
+            id(t_play) = millis();
+            dt::check(!id(db).is_connected(), "is_connected: false while unreachable");
+        - sql_server.execute:
+            query: "SELECT 8"
+            wait_for_connection: false
+            on_result:
+              - lambda: 'dt::failed("wait_for_connection false while unreachable: on_result ran");'
+            on_error:
+              - lambda: |-
+                  uint32_t ms = millis() - id(t_play);
+                  dt::check(result.error.find("Not connected") != std::string::npos && ms < 2500,
+                            "wait_for_connection false: fails at once", std::to_string(ms) + " ms: " + result.error);
+        - delay: 1s
+        # Waiting requests: 5 of them, queue_size 2: the 3 oldest are dropped
+        - script.execute: { id: wait_probe, k: 1 }
+        - script.execute: { id: wait_probe, k: 2 }
+        - script.execute: { id: wait_probe, k: 3 }
+        - script.execute: { id: wait_probe, k: 4 }
+        - script.execute: { id: wait_probe, k: 5 }
+        - lambda: 'dt::note = "Wi-Fi off: 30 s";'
+        - delay: 10s
+        - lambda: |-
+            dt::check(id(w_ran) == 0, "waiting requests: still waiting after 10 s", std::to_string(id(w_ran)));
+            // The worker holds the oldest while it tries to connect: it's kept,
+            // and queue_size more wait behind it
+            dt::check(id(w_dropped) == 0b00110, "waiting beyond queue_size: dropped all but the one held and the newest 2", std::to_string(id(w_dropped)));
+        - delay: 30s
+        - lambda: 'dt::set_phase("Wi-Fi back on");'
+        - wifi.enable:
+        - wait_until:
+            condition: wifi.connected
+            timeout: 60s
+        - lambda: 'id(t_play) = millis();'
+        - wait_until:
+            condition:
+              lambda: "return id(w_ran) == 0b11001;"
+            timeout: 75s
+        - lambda: |-
+            uint32_t s = (millis() - id(t_play)) / 1000;
+            ESP_LOGI("test", "INFO: waiting requests ran %u s after Wi-Fi came back", (unsigned) s);
+            dt::check(id(w_ran) == 0b11001, "waiting requests run once the server is reachable", std::to_string(id(w_ran)));
+            dt::check(s <= 5, "...at once: the network's return resets the backoff", std::to_string(s) + " s");
+            dt::check(id(db).is_connected(), "is_connected: true again");
+        - delay: 1s
+        - lambda: 'dt::finish();'
+
+globals:
+  - { id: t_play, type: uint32_t, initial_value: "0" }
+  - { id: spid, type: int64_t, initial_value: "0" }
+  - { id: conn_id, type: std::string }
+  - { id: q_dropped, type: int, initial_value: "0" }
+  - { id: q_ran, type: int, initial_value: "0" }
+  - { id: w_dropped, type: int, initial_value: "0" }
+  - { id: w_ran, type: int, initial_value: "0" }
+  - { id: runs_before, type: int64_t, initial_value: "0" }
+
+script:
+  # Asks device/kill-helper.py to kill this connection's session
+  - id: kill_my_session
+    then:
+      - sql_server.execute:
+          query: >-
+            SELECT @@SPID, CAST(connection_id AS VARCHAR(36)) FROM sys.dm_exec_connections WHERE session_id = @@SPID;
+            INSERT INTO tempdb.dbo.dv_kill (spid) VALUES (@@SPID)
+          on_result:
+            - lambda: |-
+                id(spid) = result.get_int(0);
+                id(conn_id) = result.get_string(1);
+      - delay: 3s
+  - id: queue_probe
+    mode: parallel
+    parameters:
+      k: int
+    then:
+      - sql_server.execute:
+          query: "SELECT @p0"
+          parameters: [!lambda "return k;"]
+          on_result:
+            - lambda: 'if (result.get_int(0) == k) id(q_ran) |= 1 << (k - 1);'
+          on_error:
+            - lambda: |-
+                if (result.error.find("Dropped") != std::string::npos && result.error_code == 0)
+                  id(q_dropped) |= 1 << (k - 1);
+                else
+                  ESP_LOGW("test", "queue probe %d: %s", k, result.error.c_str());
+  - id: wait_probe
+    mode: parallel
+    parameters:
+      k: int
+    then:
+      - sql_server.execute:
+          query: "SELECT @p0"
+          parameters: [!lambda "return k;"]
+          on_result:
+            - lambda: 'if (result.get_int(0) == k) id(w_ran) |= 1 << (k - 1);'
+          on_error:
+            - lambda: |-
+                if (result.error.find("Dropped") != std::string::npos)
+                  id(w_dropped) |= 1 << (k - 1);
+                else
+                  ESP_LOGW("test", "wait probe %d: %s", k, result.error.c_str());
+
+sql_server:
+  id: db
+  host: ${sql_host}
+  username: sa
+  password: !secret sql_password
+  app_name: verify-limits
+  queue_size: 2
+  max_text_size: 16
+  response_timeout: 1s
+  connect_timeout: 1s
+
+sensor:
+  - platform: sql_server
+    id: slow_sensor
+    name: "Slow"
+    query: "INSERT INTO tempdb.dbo.dv_runs DEFAULT VALUES; WAITFOR DELAY '00:00:00.800'; SELECT 1"
+    update_interval: 250ms

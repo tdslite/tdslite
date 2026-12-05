@@ -1,0 +1,105 @@
+# ____________________________________________________
+# On-device check of two sql_server components in one
+# firmware: two logins with their own settings, one of
+# them over TLS. Uses the RFID attendance project's
+# database (home) and its door_reader login.
+#
+#   esphome -s door_reader_password '<password>' -s tls_ca "$(cat ca.pem)" run device-multi.yaml
+#
+# SPDX-License-Identifier:    MIT
+# ____________________________________________________
+
+substitutions:
+  title: "two servers"
+  door_reader_password: ""
+  tls_ca: ""
+
+packages:
+  common: !include device/common.yaml
+
+esphome:
+  name: ${device_name}
+  on_boot:
+    priority: -100
+    then:
+      - wait_until: wifi.connected
+      - lambda: |-
+          dt::set_phase("two servers");
+          id(heap_before) = esp_get_free_heap_size();
+      - sql_server.execute:
+          id: db
+          query: "SELECT SUSER_SNAME(), DB_NAME()"
+          on_result:
+            - lambda: 'dt::check(result.get_string(0) == "sa" && result.get_string(1) == "tempdb", "action with id: db uses the sa login", result.get_string(0));'
+          on_error:
+            - lambda: 'dt::failed("db: " + result.error);'
+      - sql_server.execute:
+          id: door
+          query: "SELECT SUSER_SNAME(), DB_NAME()"
+          on_result:
+            - lambda: 'dt::check(result.get_string(0) == "door_reader" && result.get_string(1) == "home", "action with id: door uses the door_reader login", result.get_string(0));'
+          on_error:
+            - lambda: 'dt::failed("door: " + result.error);'
+      # Each keeps its own permissions: door_reader may not read readings
+      - sql_server.execute:
+          id: door
+          query: "SELECT COUNT(*) FROM dbo.readings"
+          on_result:
+            - lambda: 'dt::failed("door_reader read dbo.readings");'
+          on_error:
+            - lambda: 'dt::check(result.error_code == 229, "door_reader keeps its own permissions (229)", result.error);'
+      - delay: 3s
+      # The server's view: one connection encrypted, the other not
+      - sql_server.execute:
+          id: db
+          query: >-
+            SELECT
+              (SELECT TOP 1 c.encrypt_option FROM sys.dm_exec_connections c JOIN sys.dm_exec_sessions s
+                 ON s.session_id = c.session_id WHERE s.program_name = 'door-tls'),
+              (SELECT encrypt_option FROM sys.dm_exec_connections WHERE session_id = @@SPID)
+          on_result:
+            - lambda: 'dt::check(result.get_string(0) == "TRUE" && result.get_string(1) == "FALSE", "door is encrypted, db is not", result.get_string(0) + " / " + result.get_string(1));'
+          on_error:
+            - lambda: 'dt::failed("encryption check: " + result.error);'
+      - delay: 3s
+      - lambda: |-
+          dt::check(id(db_login).state == "sa" && id(door_login).state == "door_reader",
+                    "sensors use the server their sql_server_id names", id(db_login).state + " / " + id(door_login).state);
+          dt::check(id(db).is_connected() && id(door).is_connected(), "both connected");
+          uint32_t heap = esp_get_free_heap_size();
+          ESP_LOGI("test", "INFO: heap before connecting %u, with both connected %u: %d bytes",
+                   (unsigned) id(heap_before), (unsigned) heap, int(id(heap_before)) - int(heap));
+      - lambda: 'dt::finish();'
+
+globals:
+  - { id: heap_before, type: uint32_t, initial_value: "0" }
+
+sql_server:
+  - id: db
+    host: ${sql_host}
+    database: tempdb
+    username: sa
+    password: !secret sql_password
+    app_name: db-plain
+  - id: door
+    host: ${sql_host}
+    database: home
+    username: door_reader
+    password: ${door_reader_password}
+    app_name: door-tls
+    tls:
+      ca_certificate: ${tls_ca}
+
+text_sensor:
+  - platform: sql_server
+    sql_server_id: db
+    id: db_login
+    name: "db login"
+    query: "SELECT SUSER_SNAME()"
+    update_interval: 1s
+  - platform: sql_server
+    sql_server_id: door
+    id: door_login
+    name: "door login"
+    query: "SELECT SUSER_SNAME()"
+    update_interval: 1s

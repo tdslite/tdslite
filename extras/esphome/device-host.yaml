@@ -1,0 +1,229 @@
+# ____________________________________________________
+# On-device run of test/host.yaml's end-to-end checks,
+# on an ESP32 dev board against SQL Server on the LAN.
+# Each check logs "OK: <name>" or "FAIL: <name>"; all
+# 13 must be OK, then "DONE: all checks ran".
+#
+#   cd extras/esphome
+#   esphome -s sql_host <server> run device-host.yaml
+#
+# See README.md, "On real hardware".
+#
+# SPDX-License-Identifier:    MIT
+# ____________________________________________________
+
+substitutions:
+  title: "host.yaml checks"
+
+packages:
+  common: !include device/common.yaml
+
+esphome:
+  name: ${device_name}
+  on_boot:
+    priority: -100
+    then:
+      # Unlike on the host platform, the network takes a while to come up
+      - wait_until: wifi.connected
+      - sql_server.execute:
+          query: >-
+            IF OBJECT_ID('dbo.esphome_e2e') IS NOT NULL DROP TABLE dbo.esphome_e2e;
+            CREATE TABLE dbo.esphome_e2e (src VARCHAR(16), r REAL, i BIGINT, b BIT, t VARCHAR(32))
+      # Constants of each type
+      - sql_server.execute:
+          query: "INSERT INTO dbo.esphome_e2e VALUES ('const', @p0, @p1, @p2, @p3)"
+          parameters: [21.5, -5000000000, true, "greenhouse"]
+      # Lambdas of each type, and a templated query
+      - sql_server.execute:
+          query: !lambda 'return std::string("INSERT INTO dbo.esphome_e2e VALUES (") + "''lambda'', @p0, @p1, @p2, @p3)";'
+          parameters:
+            - !lambda "return -3.25f;"
+            - !lambda "return uint32_t{7};"
+            - !lambda "return false;"
+            - !lambda 'return std::string("garden");'
+      # Skipped: SQL Server can't store NaN. on_error sees why.
+      - sql_server.execute:
+          query: "INSERT INTO dbo.esphome_e2e VALUES ('nan', @p0, 0, 0, '')"
+          parameters: [!lambda "return NAN;"]
+          on_result:
+            - logger.log: "FAIL: nan skipped"
+          on_error:
+            - lambda: |-
+                if (result.error.find("not a number") != std::string::npos)
+                  ESP_LOGI("test", "OK: nan skipped");
+                else
+                  ESP_LOGE("test", "FAIL: nan skipped (%s)", result.error.c_str());
+      # Skipped too: an unsigned value beyond BIGINT's range
+      - sql_server.execute:
+          query: "SELECT @p0"
+          parameters: [!lambda "return UINT64_MAX;"]
+          on_result:
+            - logger.log: "FAIL: uint64 skipped"
+          on_error:
+            - lambda: |-
+                if (result.error.find("beyond BIGINT") != std::string::npos)
+                  ESP_LOGI("test", "OK: uint64 skipped");
+                else
+                  ESP_LOGE("test", "FAIL: uint64 skipped (%s)", result.error.c_str());
+      # A nested sql_server.execute: its result, and the enclosing one's
+      # as outer_result, also after a delay
+      - sql_server.execute:
+          query: "SELECT 1"
+          on_result:
+            - sql_server.execute:
+                query: "SELECT @p0 + 1"
+                parameters: [!lambda "return result.get_int(0);"]
+                on_result:
+                  - delay: 100ms
+                  - lambda: |-
+                      if (result.get_int(0) == 2 && outer_result.get_int(0) == 1)
+                        ESP_LOGI("test", "OK: nested");
+                      else
+                        ESP_LOGE("test", "FAIL: nested");
+                on_error:
+                  - logger.log: "FAIL: nested (on_error)"
+      # A result, with a parameter
+      - sql_server.execute:
+          query: "SELECT @p0 * 2, NCHAR(233), CAST(NULL AS INT)"
+          parameters: [21]
+          on_result:
+            - lambda: |-
+                if (result.get_int(0) == 42 && result.get_string(1) == "\xC3\xA9" && result.is_null(2))
+                  ESP_LOGI("test", "OK: result");
+                else
+                  ESP_LOGE("test", "FAIL: result");
+          on_error:
+            - logger.log: "FAIL: result (on_error)"
+      # Constants: a number with a decimal point is a FLOAT, beyond REAL's
+      # range; the BIGINT limits; text is NVARCHAR
+      - sql_server.execute:
+          query: >-
+            SELECT CASE WHEN @p0 = 1e300 AND SQL_VARIANT_PROPERTY(@p0, 'BaseType') = 'float'
+            AND @p1 = 9223372036854775807 AND @p2 = -9223372036854775808
+            AND @p3 = N'Müller' THEN 1 ELSE 0 END
+          parameters: [1.0e+300, 9223372036854775807, -9223372036854775808, "Müller"]
+          on_result:
+            - lambda: |-
+                if (result.get_bool(0))
+                  ESP_LOGI("test", "OK: constants");
+                else
+                  ESP_LOGE("test", "FAIL: constants");
+          on_error:
+            - lambda: 'ESP_LOGE("test", "FAIL: constants (%s)", result.error.c_str());'
+      # A server error
+      - sql_server.execute:
+          query: "THROW 50005, 'on purpose', 1"
+          on_result:
+            - logger.log: "FAIL: server error (on_result)"
+          on_error:
+            - lambda: |-
+                if (result.error_code == 50005 && result.error == "on purpose")
+                  ESP_LOGI("test", "OK: server error");
+                else
+                  ESP_LOGE("test", "FAIL: server error");
+      - delay: 5s
+      - if:
+          condition: sql_server.is_connected
+          then:
+            - logger.log: "OK: connected"
+          else:
+            - logger.log: "FAIL: connected"
+      # The rows the inserts above stored
+      - sql_server.execute:
+          query: >-
+            SELECT
+              (SELECT COUNT(*) FROM dbo.esphome_e2e WHERE src IN ('const', 'lambda', 'nan')),
+              (SELECT COUNT(*) FROM dbo.esphome_e2e WHERE src = 'const' AND r = 21.5
+                 AND i = -5000000000 AND b = 1 AND t = 'greenhouse'),
+              (SELECT COUNT(*) FROM dbo.esphome_e2e WHERE src = 'lambda' AND r = -3.25
+                 AND i = 7 AND b = 0 AND t = 'garden'),
+              (SELECT COUNT(*) FROM dbo.esphome_e2e WHERE src = 'sensor' AND r = 42)
+          on_result:
+            - lambda: |-
+                if (result.get_int(0) == 2 && result.get_int(1) == 1 && result.get_int(2) == 1 &&
+                    result.get_int(3) >= 1)
+                  ESP_LOGI("test", "OK: stored rows");
+                else
+                  ESP_LOGE("test", "FAIL: stored rows");
+          on_error:
+            - logger.log: "FAIL: stored rows (on_error)"
+      - sql_server.execute:
+          query: "DROP TABLE dbo.esphome_e2e"
+      - delay: 3s
+      # The sql_server sensor platforms
+      - lambda: |-
+          if (id(sql_number).state == 42.5f)
+            ESP_LOGI("test", "OK: sensor");
+          else
+            ESP_LOGE("test", "FAIL: sensor (%f)", id(sql_number).state);
+          if (id(sql_text).state == "hello")
+            ESP_LOGI("test", "OK: text_sensor");
+          else
+            ESP_LOGE("test", "FAIL: text_sensor");
+          if (id(sql_flag).has_state() && id(sql_flag).state)
+            ESP_LOGI("test", "OK: binary_sensor");
+          else
+            ESP_LOGE("test", "FAIL: binary_sensor");
+          if (std::isnan(id(sql_broken).state))
+            ESP_LOGI("test", "OK: sensor with an error");
+          else
+            ESP_LOGE("test", "FAIL: sensor with an error");
+          // A row, then an error: the row isn't published
+          if (std::isnan(id(sql_partial).state))
+            ESP_LOGI("test", "OK: sensor with a row and an error");
+          else
+            ESP_LOGE("test", "FAIL: sensor with a row and an error (%f)", id(sql_partial).state);
+      - logger.log: "DONE: all checks ran"
+
+sql_server:
+  id: db
+  host: ${sql_host}
+  database: tempdb
+  username: sa
+  password: !secret sql_password
+
+sensor:
+  # A sensor's on_value, with the reading as x: stored, and passed on to
+  # on_result
+  - platform: template
+    id: answer
+    lambda: "return 42.0f;"
+    update_interval: 2s
+    on_value:
+      - sql_server.execute:
+          query: "IF OBJECT_ID('dbo.esphome_e2e') IS NOT NULL INSERT INTO dbo.esphome_e2e (src, r) VALUES ('sensor', @p0); SELECT @p0"
+          parameters: [!lambda "return x;"]
+          on_result:
+            - lambda: |-
+                if (result.get_float(0) != x)
+                  ESP_LOGE("test", "FAIL: x in on_result");
+  - platform: sql_server
+    id: sql_number
+    name: "Number"
+    query: "SELECT CAST(42.5 AS FLOAT)"
+    update_interval: 1s
+  - platform: sql_server
+    id: sql_broken
+    name: "Broken"
+    query: "SELECT x FROM dbo.no_such_table"
+    update_interval: 1s
+  - platform: sql_server
+    id: sql_partial
+    name: "Partial"
+    query: "SELECT 42; THROW 50007, 'after the row', 1"
+    update_interval: 1s
+
+text_sensor:
+  - platform: sql_server
+    id: sql_text
+    name: "Text"
+    query: "SELECT 'x', N'hello'"
+    column: 1
+    update_interval: 1s
+
+binary_sensor:
+  - platform: sql_server
+    id: sql_flag
+    name: "Flag"
+    query: "SELECT CAST(1 AS BIT)"
+    update_interval: 1s

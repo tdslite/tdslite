@@ -1,0 +1,61 @@
+# ____________________________________________________
+# On-device check that TLS refuses a server it can't
+# verify: a CA that didn't sign the server's certificate,
+# a name that isn't in it, or (with use_bundle: "true")
+# ESP-IDF's public certificate bundle.
+#
+#   esphome -s tls_ca "$(cat other-ca.pem)" run device-tls-neg.yaml
+#   esphome -s tls_ca "$(cat ca.pem)" -s tls_server_name wrong.example run device-tls-neg.yaml
+#
+# SPDX-License-Identifier:    MIT
+# ____________________________________________________
+
+substitutions:
+  title: "TLS refuses"
+  tls_ca: ""
+  tls_server_name: ""
+  case: "wrong CA"
+
+packages:
+  common: !include device/common.yaml
+
+esphome:
+  name: ${device_name}
+  on_boot:
+    priority: -100
+    then:
+      - wait_until: wifi.connected
+      - delay: 2s
+      - lambda: 'dt::set_phase("${case}");'
+      - sql_server.execute:
+          query: "SELECT 1"
+          wait_for_connection: false
+          on_result:
+            - lambda: 'dt::failed("${case}: connected");'
+          on_error:
+            - lambda: 'dt::check(result.error.find("could not connect") != std::string::npos, "${case}: refused", result.error);'
+      - delay: 3s
+      - lambda: 'dt::check(!id(db).is_connected() && id(tls_errors) > 0, "${case}: TLS error logged", std::to_string(id(tls_errors)));'
+      - lambda: 'dt::finish();'
+
+globals:
+  - { id: tls_errors, type: int, initial_value: "0" }
+
+logger:
+  on_message:
+    - level: DEBUG
+      then:
+        - lambda: |-
+            if (strstr(message, "mbedtls") != nullptr || strstr(message, "esp-tls") != nullptr ||
+                strstr(message, "TLS") != nullptr)
+              id(tls_errors)++;
+
+sql_server:
+  id: db
+  host: ${sql_host}
+  database: tempdb
+  username: sa
+  password: !secret sql_password
+  tls:
+    ca_certificate: ${tls_ca}
+    server_name: ${tls_server_name}

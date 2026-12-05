@@ -1,0 +1,67 @@
+# Shared by the on-device test firmwares (../device-*.yaml): an ESP32 board
+# with a 128x64 SSD1306 OLED on SDA GPIO5 / SCL GPIO4 (Lolin32 OLED layout),
+# Wi-Fi from secrets.yaml, OTA, and a status screen. Each firmware defines
+# the sql_server with id "db" that the screen shows.
+substitutions:
+  framework: esp-idf
+  device_name: sqltest-esp32
+  # The SQL Server: override with -s sql_host <name or IP address>
+  sql_host: 192.168.1.10
+  title: tdslite test
+
+esphome:
+  includes:
+    - device/device_test.h
+
+esp32:
+  board: esp32dev
+  framework:
+    type: ${framework}
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+
+ota:
+  - platform: esphome
+
+logger:
+  level: DEBUG
+
+external_components:
+  - source:
+      type: local
+      path: components
+    components: [sql_server]
+
+text_sensor:
+  - platform: wifi_info
+    ip_address:
+      id: ip_addr
+
+i2c:
+  sda: GPIO5
+  scl: GPIO4
+  scan: false
+  frequency: 400kHz
+
+font:
+  - file: "gfonts://Roboto Mono"
+    id: font_s
+    size: 10
+
+display:
+  - platform: ssd1306_i2c
+    model: "SSD1306 128x64"
+    address: 0x3C
+    update_interval: 500ms
+    lambda: |-
+      it.printf(0, 0, id(font_s), "%s", "${title}");
+      it.printf(0, 10, id(font_s), "%s", dt::phase.substr(0, 21).c_str());
+      it.printf(0, 21, id(font_s), "OK %d  FAIL %d", dt::ok, dt::fail);
+      it.printf(0, 32, id(font_s), "%s", dt::note.c_str());
+      it.printf(0, 43, id(font_s), "SQL %s heap %uk", id(db).is_connected() ? "up" : "--",
+                (unsigned) (esp_get_free_heap_size() / 1024));
+      it.printf(0, 53, id(font_s), "%s", id(ip_addr).state.c_str());
+      if (dt::done)
+        it.rectangle(0, 0, 128, 64);
