@@ -39,6 +39,20 @@ sensor:
     update_interval: 5min
 ```
 
+The table, and a login that may only add and read its rows:
+
+```sql
+CREATE TABLE dbo.readings (
+    id          INT IDENTITY PRIMARY KEY,
+    device      VARCHAR(32) NOT NULL,
+    temperature REAL        NOT NULL,
+    recorded_at DATETIME2   NOT NULL DEFAULT SYSUTCDATETIME()
+);
+CREATE LOGIN weather WITH PASSWORD = '<a strong password>';
+CREATE USER weather FOR LOGIN weather;
+GRANT INSERT, SELECT ON dbo.readings TO weather;
+```
+
 ## Files
 
 - `components/sql_server/`: the component. It builds against the tdslite
@@ -56,6 +70,8 @@ sensor:
 - `test/sql_worker_test.cpp`: tests the worker against a real SQL Server.
 - `test/host.yaml`: tests the whole component against a real SQL Server,
   built for ESPHome's host platform (a Linux program).
+- `test/host-multi.yaml`: the same, for two `sql_server` components in one
+  firmware.
 - `test/qemu-tls.yaml`, `test/run-qemu.sh`: tests TLS on a simulated
   ESP32 (Espressif's QEMU) against SQL Server 2025.
 - `test/tls-bundle.yaml`: TLS with the certificate bundle; CI compiles it.
@@ -71,9 +87,12 @@ esphome compile example.yaml
 c++ -std=c++11 -pthread -I ../../src test/sql_worker_test.cpp -o sql_worker_test
 ./sql_worker_test '<sa password>'
 
-# The whole component (Linux or macOS): 9 "OK:" lines, no "FAIL:"
+# The whole component (Linux or macOS): 13 "OK:" lines, no "FAIL:"
 esphome -s sa_password '<sa password>' compile test/host.yaml
 test/.esphome/build/sqltest/.pioenvs/sqltest/program
+# Two sql_server components: 4 "OK:" lines
+esphome -s sa_password '<sa password>' compile test/host-multi.yaml
+test/.esphome/build/sqltest-multi/.pioenvs/sqltest-multi/program
 
 # TLS on a simulated ESP32, against SQL Server 2025 with a certificate from
 # ca.pem that's valid for localhost (see tests/integration/tls/make-test-certs.sh)

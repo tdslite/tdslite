@@ -35,6 +35,17 @@ boards:
 
 and runs a test firmware on a simulated Arduino Uno and in QEMU for ESP32.
 
+## ESPHome component
+
+The [`sql_server` component](../how-to/esphome.md) has run on:
+
+| Board | Frameworks | Checked |
+|---|---|---|
+| ESP32-D0WDQ6 (rev. 1), 4 MB flash, Wi-Fi | ESP-IDF, Arduino | Every claim of the guide, its examples, TLS against SQL Server 2025, limits, stress and an 8-minute soak test |
+
+The on-device tests are in
+[`extras/esphome`](https://github.com/tdslite/tdslite/tree/main/extras/esphome#on-real-hardware).
+
 ## Help this list grow
 
 You can donate hardware, or a few bucks, to get more boards tested. See
