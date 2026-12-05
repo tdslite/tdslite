@@ -166,6 +166,12 @@ Public Member Functions</h2></td></tr>
 <tr class="memitem:a0e52cf969b36e5312624290401ca19b6" id="r_a0e52cf969b36e5312624290401ca19b6"><td class="memItemLeft" align="right" valign="top"><a class="el" href="structtdsl_1_1expected.html">tdsl::expected</a>&lt; tdsl::traits::true_type, int &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structtdsl_1_1net_1_1network__io__base.html#a0e52cf969b36e5312624290401ca19b6">connect</a> (T host, tdsl::uint16_t port) noexcept</td></tr>
 <tr class="memdesc:a0e52cf969b36e5312624290401ca19b6"><td class="mdescLeft">&#160;</td><td class="mdescRight">Connect to <code>host:</code> <code>port</code>.  <br /></td></tr>
 <tr class="separator:a0e52cf969b36e5312624290401ca19b6"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:af27a805ccdaf631bc1e85f71e9820714" id="r_af27a805ccdaf631bc1e85f71e9820714"><td class="memItemLeft" align="right" valign="top">tdsl::uint32_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structtdsl_1_1net_1_1network__io__base.html#af27a805ccdaf631bc1e85f71e9820714">abandon_response</a> (tdsl::uint32_t processed) noexcept</td></tr>
+<tr class="memdesc:af27a805ccdaf631bc1e85f71e9820714"><td class="mdescLeft">&#160;</td><td class="mdescRight">Give up on the response currently being received.  <br /></td></tr>
+<tr class="separator:af27a805ccdaf631bc1e85f71e9820714"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:af04205dbd3ee3745588d9783865eb8f5" id="r_af04205dbd3ee3745588d9783865eb8f5"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structtdsl_1_1net_1_1network__io__base.html#af04205dbd3ee3745588d9783865eb8f5">is_response_too_large</a> () const noexcept</td></tr>
+<tr class="memdesc:af04205dbd3ee3745588d9783865eb8f5"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether the last response had an item (e.g.  <br /></td></tr>
+<tr class="separator:af04205dbd3ee3745588d9783865eb8f5"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:add19e1a6f8c3610d3e9f9653a18d15da" id="r_add19e1a6f8c3610d3e9f9653a18d15da"><td class="memItemLeft" align="right" valign="top">tdsl::uint32_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structtdsl_1_1net_1_1network__io__base.html#add19e1a6f8c3610d3e9f9653a18d15da">do_receive_tds_pdu</a> () noexcept</td></tr>
 <tr class="memdesc:add19e1a6f8c3610d3e9f9653a18d15da"><td class="mdescLeft">&#160;</td><td class="mdescRight">Receive one, complete TDS PDU.  <br /></td></tr>
 <tr class="separator:add19e1a6f8c3610d3e9f9653a18d15da"><td class="memSeparator" colspan="2">&#160;</td></tr>
@@ -215,6 +221,8 @@ Static Protected Member Functions</h2></td></tr>
 Protected Attributes</h2></td></tr>
 <tr class="memitem:ab094aff0556c95e26522be3522e66539" id="r_ab094aff0556c95e26522be3522e66539"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structtdsl_1_1net_1_1network__io__base.html#ab094aff0556c95e26522be3522e66539">strict_encryption</a></td></tr>
 <tr class="separator:ab094aff0556c95e26522be3522e66539"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a10414fa47d93c2c9fa14d345c60ef1d5" id="r_a10414fa47d93c2c9fa14d345c60ef1d5"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structtdsl_1_1net_1_1network__io__base.html#a10414fa47d93c2c9fa14d345c60ef1d5">response_too_large</a></td></tr>
+<tr class="separator:a10414fa47d93c2c9fa14d345c60ef1d5"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a2a6bcc5a04cf48568c4d1d9d0d75619b" id="r_a2a6bcc5a04cf48568c4d1d9d0d75619b"><td class="memItemLeft" align="right" valign="top">tdsl::uint16_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structtdsl_1_1net_1_1network__io__base.html#a2a6bcc5a04cf48568c4d1d9d0d75619b">conn_retry_count</a></td></tr>
 <tr class="separator:a2a6bcc5a04cf48568c4d1d9d0d75619b"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:ae7c87809bdeaf1ef174fa8a25f7f0b33" id="r_ae7c87809bdeaf1ef174fa8a25f7f0b33"><td class="memItemLeft" align="right" valign="top">tdsl::uint16_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structtdsl_1_1net_1_1network__io__base.html#ae7c87809bdeaf1ef174fa8a25f7f0b33">conn_retry_delay_ms</a></td></tr>
@@ -682,6 +690,70 @@ one of <a class="el" href="structtdsl_1_1net_1_1tdsl__netimpl__asio__tls.html#ae
 
 </div>
 </div>
+<a id="af27a805ccdaf631bc1e85f71e9820714" name="af27a805ccdaf631bc1e85f71e9820714"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#af27a805ccdaf631bc1e85f71e9820714">&#9670;&#160;</a></span>abandon_response()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">tdsl::uint32_t <a class="el" href="structtdsl_1_1net_1_1network__io__base.html">tdsl::net::network_io_base</a>&lt; <a class="el" href="structtdsl_1_1net_1_1tdsl__netimpl__asio__tls.html">tdsl_netimpl_asio_tls</a>  &gt;::abandon_response </td>
+          <td>(</td>
+          <td class="paramtype">tdsl::uint32_t&#160;</td>
+          <td class="paramname"><em>processed</em></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">inline</span><span class="mlabel">noexcept</span><span class="mlabel">inherited</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Give up on the response currently being received. </p>
+<p>The rest of the response (if any) is still on its way, and nothing tells where it ends: the next request would read it as its own response (e.g. the previous query's result, as a success). The only way to keep the stream in step is to close the connection, so that the next request fails instead and the application reconnects.</p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramdir">[in]</td><td class="paramname">processed</td><td>Number of complete TDS messages so far</td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd><code>processed</code> </dd></dl>
+
+</div>
+</div>
+<a id="af04205dbd3ee3745588d9783865eb8f5" name="af04205dbd3ee3745588d9783865eb8f5"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#af04205dbd3ee3745588d9783865eb8f5">&#9670;&#160;</a></span>is_response_too_large()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool <a class="el" href="structtdsl_1_1net_1_1network__io__base.html">tdsl::net::network_io_base</a>&lt; <a class="el" href="structtdsl_1_1net_1_1tdsl__netimpl__asio__tls.html">tdsl_netimpl_asio_tls</a>  &gt;::is_response_too_large </td>
+          <td>(</td>
+          <td class="paramname"></td><td>)</td>
+          <td> const</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">inline</span><span class="mlabel">noexcept</span><span class="mlabel">inherited</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Whether the last response had an item (e.g. </p>
+<p>a row, the column metadata or a message) larger than the network buffer. Such a response is given up on, and the connection closed (see <a class="el" href="structtdsl_1_1net_1_1network__io__base.html#af27a805ccdaf631bc1e85f71e9820714" title="Give up on the response currently being received.">abandon_response()</a>). </p>
+
+</div>
+</div>
 <a id="add19e1a6f8c3610d3e9f9653a18d15da" name="add19e1a6f8c3610d3e9f9653a18d15da"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#add19e1a6f8c3610d3e9f9653a18d15da">&#9670;&#160;</a></span>do_receive_tds_pdu()</h2>
 
@@ -1139,6 +1211,28 @@ e_send_status::network_error if sending failed </dd></dl>
       <table class="memname">
         <tr>
           <td class="memname">bool <a class="el" href="structtdsl_1_1net_1_1network__io__base.html">tdsl::net::network_io_base</a>&lt; <a class="el" href="structtdsl_1_1net_1_1tdsl__netimpl__asio__tls.html">tdsl_netimpl_asio_tls</a>  &gt;::strict_encryption</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">protected</span><span class="mlabel">inherited</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="a10414fa47d93c2c9fa14d345c60ef1d5" name="a10414fa47d93c2c9fa14d345c60ef1d5"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a10414fa47d93c2c9fa14d345c60ef1d5">&#9670;&#160;</a></span>response_too_large</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool <a class="el" href="structtdsl_1_1net_1_1network__io__base.html">tdsl::net::network_io_base</a>&lt; <a class="el" href="structtdsl_1_1net_1_1tdsl__netimpl__asio__tls.html">tdsl_netimpl_asio_tls</a>  &gt;::response_too_large</td>
         </tr>
       </table>
   </td>

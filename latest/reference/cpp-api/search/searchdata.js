@@ -5,7 +5,7 @@ var indexSectionsWithContent =
   2: "t",
   3: "mnst",
   4: "abcdefghilmnoprstuvw~",
-  5: "_acdefhklmnoprstuv",
+  5: "_abcdefhklmnoprstuv",
   6: "abcdefhilmnprstuvw",
   7: "e",
   8: "abcdefhilmnprstuw",

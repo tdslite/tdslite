@@ -1512,6 +1512,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#how-long-connect-blocks" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        How long connect blocks
+      
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -2023,6 +2034,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#how-long-connect-blocks" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        How long connect blocks
+      
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -2146,7 +2168,7 @@ same fields and differ in the string type:</p>
 <td><code>conn_retry_count</code></td>
 <td><code>uint32_t</code></td>
 <td><code>10</code></td>
-<td>Connection attempts before <code>connect</code> gives up, at most 65535</td>
+<td>Connection attempts before <code>connect</code> gives up, at most 65535. <code>0</code> makes no attempt: <code>connect</code> fails at once with <code>connection_failed</code></td>
 </tr>
 <tr>
 <td><code>conn_retry_delay_ms</code></td>
@@ -2171,6 +2193,39 @@ login itself is sent in packets of at most 4096 bytes.</p>
 <li>On TLS connections, the packet size must not exceed what one TLS record can
   hold; see <a href="../../how-to/tls/">Connect with TLS</a>.</li>
 </ul>
+<h2 id="how-long-connect-blocks">How long <code>connect</code> blocks<a class="headerlink" href="#how-long-connect-blocks" title="Permanent link">&para;</a></h2>
+<p><code>connect</code> doesn't return until it's logged in or its last attempt has
+failed. The worst case is about</p>
+<div class="language-text highlight"><pre><span></span><code>conn_retry_count × (time of one failed attempt + conn_retry_delay_ms)
+</code></pre></div>
+<p>One failed attempt takes as long as the network library takes to give up:</p>
+<table>
+<thead>
+<tr>
+<th>Situation</th>
+<th>Measured time of one attempt</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Host name doesn't resolve</td>
+<td>~2 s (ESP8266)</td>
+</tr>
+<tr>
+<td>Server refuses the connection (port closed)</td>
+<td>~12 s for 2 attempts (ESP8266)</td>
+</tr>
+<tr>
+<td>Server unreachable (no reply at all)</td>
+<td>~21 s (Uno WiFi Rev. 2), the library's connect timeout</td>
+</tr>
+</tbody>
+</table>
+<p>With the defaults (10 attempts, 3 s apart) and an unreachable server, that is
+about 4 minutes, during which the sketch does nothing else. To keep a sketch
+responsive, use few attempts (e.g. <code>conn_retry_count = 1</code>) and retry from
+<code>loop()</code> instead; on the socket backends, set a shorter connect timeout
+with <code>set_socket_timeouts</code>.</p>
 
 
 
@@ -2191,7 +2246,7 @@ login itself is sent in packets of at most 4096 bytes.</p>
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 2, 2026 12:21:14 UTC">December 2, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 5, 2026 20:40:45 UTC">December 5, 2026</span>
   </span>
 
     

@@ -1,6 +1,6 @@
 var searchData=
 [
-  ['option_5fflags_5f1_0',['option_flags_1',['../structtdsl_1_1detail_1_1login__context_1_1login__parameters__type.html#afbaecf79ecf15ca1cf5086284e29c5e6',1,'tdsl::detail::login_context::login_parameters_type']]],
-  ['option_5fflags_5f2_1',['option_flags_2',['../structtdsl_1_1detail_1_1login__context_1_1login__parameters__type.html#a0b96260fa30187a01886a2c4621a9114',1,'tdsl::detail::login_context::login_parameters_type']]],
-  ['option_5fflags_5f3_2',['option_flags_3',['../structtdsl_1_1detail_1_1login__context_1_1login__parameters__type.html#a988f945c39ce264e9df003e724bb3671',1,'tdsl::detail::login_context::login_parameters_type']]]
+  ['network_5fbuffer_0',['network_buffer',['../structtdsl_1_1net_1_1network__io__base.html#aef1f7eaebfcbc22f3d0f4ba76c4cc3c6',1,'tdsl::net::network_io_base']]],
+  ['network_5ferror_1',['network_error',['../structtdsl_1_1detail_1_1command__context_1_1query__result.html#a76e0726dc4b11e19e2519212aee1c6fe',1,'tdsl::detail::command_context::query_result']]],
+  ['number_2',['number',['../structtdsl_1_1tds__info__token.html#a7c4c4aa96c586df9e5a4054916893da9',1,'tdsl::tds_info_token']]]
 ];

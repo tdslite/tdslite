@@ -4,56 +4,66 @@
 
 `driver.connect(params)` returns a `decltype(driver)::e_driver_error_code`:
 
-| Value                                  | Meaning                                                                           |
-| -------------------------------------- | --------------------------------------------------------------------------------- |
-| `success`                              | Connected and logged in                                                           |
-| `connection_failed`                    | Every connection attempt failed, TLS failures included                            |
-| `login_failed`                         | Connected, but the server refused the login. The reason went to the info callback |
-| `connection_param_server_name_empty`   | `server_name` is empty                                                            |
-| `connection_param_packet_size_invalid` | `packet_size` is not between 512 and 32767                                        |
-| `connection_param_retry_invalid`       | `conn_retry_count` or `conn_retry_delay_ms` is above 65535                        |
+| Value                                  | Meaning                                                                                 |
+| -------------------------------------- | --------------------------------------------------------------------------------------- |
+| `success`                              | Connected and logged in                                                                 |
+| `connection_failed`                    | Every connection attempt failed, TLS failures included                                  |
+| `login_failed`                         | Connected, but the server refused the login. The reason went to the info callback       |
+| `connection_param_server_name_empty`   | `server_name` is empty                                                                  |
+| `connection_param_packet_size_invalid` | `packet_size` is not between 512 and 32767                                              |
+| `connection_param_retry_invalid`       | `conn_retry_count` or `conn_retry_delay_ms` is above 65535                              |
+| `busy`                                 | Called from one of the driver's callbacks, while a request is running. Nothing was done |
+
+`connect` blocks until it succeeds or the last attempt fails. See [Connection parameters](https://tdslite.github.io/tdslite/latest/reference/connection-parameters/#how-long-connect-blocks) for the worst case.
 
 ## `execute_query`
 
 `execute_query` returns a query result. It converts to `true` when the query succeeded.
 
-| Member              | Type                          | Meaning                                                                                                                                    |
-| ------------------- | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| `affected_rows`     | `uint32_t`                    | Rows affected or returned by the last statement that reports a count                                                                       |
-| `request_too_large` | `bool`                        | The query doesn't fit into the network buffer. Nothing was sent                                                                            |
-| `network_error`     | `bool`                        | Sending or receiving failed. The query may or may not have run. Reconnect                                                                  |
-| `response_error`    | `bool`                        | The response couldn't be processed (unsupported column type, out of memory). The result set may be incomplete. The connection stays usable |
-| `status`            | `tds_done_token::status_type` | The status of SQL Server's last DONE token                                                                                                 |
+| Member               | Type                          | Meaning                                                                                                                                                                                                                                                                           |
+| -------------------- | ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `affected_rows`      | `uint32_t`                    | Rows affected or returned by the last statement that reports a count                                                                                                                                                                                                              |
+| `request_too_large`  | `bool`                        | The query doesn't fit into the network buffer. Nothing was sent                                                                                                                                                                                                                   |
+| `network_error`      | `bool`                        | Sending or receiving failed, or SQL Server ended the session with a fatal error (severity 20 or above, e.g. the session was killed), and the connection is closed. The query may or may not have run. Also set when the driver isn't logged in (e.g. `connect` failed). Reconnect |
+| `response_too_large` | `bool`                        | A row, the column list or a message of the response is larger than the network buffer. The query ran. The connection is closed, so `network_error` is set too. Reconnect                                                                                                          |
+| `response_error`     | `bool`                        | The response couldn't be processed (unsupported column type, out of memory). The result set may be incomplete. The connection stays usable                                                                                                                                        |
+| `busy`               | `bool`                        | Called from one of the driver's callbacks (e.g. the row callback), while another request is running. Nothing was sent, and the running request isn't affected                                                                                                                     |
+| `status`             | `tds_done_token::status_type` | The status of SQL Server's last DONE token                                                                                                                                                                                                                                        |
 
-When the result is `false` and none of the three flags is set, SQL Server reported an error; its message went to the info callback. The connection stays usable.
+When the result is `false` and none of the flags is set, SQL Server reported an error; its message went to the info callback. The connection stays usable.
 
 ## `execute_rpc`
 
 `execute_rpc` returns a `tdsl::expected<tdsl::uint32_t, e_rpc_error_code>`. When it converts to `true`, `get()` is the number of rows affected or returned. Otherwise `error()` is a `tdsl::detail::e_rpc_error_code`:
 
-| Value               | Meaning                                                                                                                                                                                                                                                          |
-| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `invalid_mode`      | The mode isn't supported. Only `tdsl::rpc_mode::executesql` is                                                                                                                                                                                                   |
-| `request_too_large` | The request doesn't fit into the network buffer. Nothing was sent                                                                                                                                                                                                |
-| `invalid_response`  | The response couldn't be processed completely                                                                                                                                                                                                                    |
-| `server_error`      | SQL Server reported an error. Its message went to the info callback. Not reported for some errors inside stored procedures; see [Call a stored procedure](https://tdslite.github.io/tdslite/latest/how-to/stored-procedures/#detect-errors-inside-the-procedure) |
-| `network_error`     | Sending or receiving failed. Reconnect                                                                                                                                                                                                                           |
-| `invalid_parameter` | A parameter has an unsupported type or an invalid size. Nothing was sent                                                                                                                                                                                         |
+| Value                | Meaning                                                                                                                                                                                                                                                          |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `invalid_mode`       | The mode isn't supported. Only `tdsl::rpc_mode::executesql` is                                                                                                                                                                                                   |
+| `request_too_large`  | The request doesn't fit into the network buffer. Nothing was sent                                                                                                                                                                                                |
+| `invalid_response`   | The response couldn't be processed completely                                                                                                                                                                                                                    |
+| `server_error`       | SQL Server reported an error. Its message went to the info callback. Not reported for some errors inside stored procedures; see [Call a stored procedure](https://tdslite.github.io/tdslite/latest/how-to/stored-procedures/#detect-errors-inside-the-procedure) |
+| `network_error`      | Sending or receiving failed, or SQL Server ended the session with a fatal error (severity 20 or above), and the connection is closed; or the driver isn't logged in. Reconnect                                                                                   |
+| `response_too_large` | A row, the column list or a message of the response is larger than the network buffer. The request ran. The connection is closed. Reconnect                                                                                                                      |
+| `invalid_parameter`  | A parameter has an unsupported type or an invalid size. Nothing was sent                                                                                                                                                                                         |
+| `busy`               | Called from one of the driver's callbacks, while another request is running. Nothing was sent                                                                                                                                                                    |
+
+The driver can't be called from its own callbacks (row, info, column names): the running request uses the connection and the network buffer. Store what you need in the callback, and send the next request after the running one returns.
 
 ## Info callback
 
 The info callback receives a `tdsl::tds_info_token` for each message from SQL Server:
 
-| Member                    | Meaning                                                                           |
-| ------------------------- | --------------------------------------------------------------------------------- |
-| `number`                  | SQL Server's message number, e.g. 18456 (login failed), 208 (invalid object name) |
-| `state`                   | The error state                                                                   |
-| `class_`                  | The severity. Above 10 is an error                                                |
-| `line_number`             | Line of the batch or procedure the message is about                               |
-| `msgtext`                 | The message, as `tdsl::u16le_view` (UTF-16)                                       |
-| `server_name`             | The server's name, UTF-16                                                         |
-| `proc_name`               | The stored procedure's name, if any, UTF-16                                       |
-| `is_error()`, `is_info()` | Whether the severity makes it an error                                            |
+| Member                    | Meaning                                                                                                          |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `number`                  | SQL Server's message number, e.g. 18456 (login failed), 208 (invalid object name)                                |
+| `state`                   | The error state                                                                                                  |
+| `class_`                  | The severity. Above 10 is an error; 20 and above is fatal: SQL Server ends the session and closes the connection |
+| `line_number`             | Line of the batch or procedure the message is about                                                              |
+| `msgtext`                 | The message, as `tdsl::u16le_view` (UTF-16)                                                                      |
+| `server_name`             | The server's name, UTF-16                                                                                        |
+| `proc_name`               | The stored procedure's name, if any, UTF-16                                                                      |
+| `is_error()`, `is_info()` | Whether the severity makes it an error                                                                           |
+| `is_fatal()`              | Severity 20 or above: the session ends. The request then reports a network error                                 |
 
 ## Backends
 

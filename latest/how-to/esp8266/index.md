@@ -71,7 +71,7 @@ Then connect and query as on any board:
 1. **The CA certificate**, as a `BearSSL::X509List` that outlives the connection: a global or `static`, not a local variable.
 1. **A record size that fits a TDS packet.** BearSSL puts at most 512 bytes into a TLS record by default, and SQL Server drops a strict connection when a TDS packet is split over several records. Raise the send buffer to the packet size with `setBufferSizes`, tell tdslite that limit with `set_tls_client(true, packet_size)`, and use the same `packet_size` in the connection parameters.
 1. **The current time**, to check the certificate's dates. Get it over NTP before connecting.
-1. **A host name that the certificate lists**, as `server_name`. An IP address only works if the certificate lists it.
+1. **A host name that the certificate lists**, as `server_name`, and that the ESP8266 can resolve. Not an IP address: BearSSL checks only the certificate's DNS names, so it refuses an IP address even when the certificate lists it ("Expected server name was not found in the chain").
 
 The globals:
 
@@ -112,7 +112,7 @@ and in `setup()`, after Wi-Fi is up and before `connect`:
 #endif
 ```
 
-The server must accept TDS 8.0 strict connections: see [Connect with TLS](https://tdslite.github.io/tdslite/latest/how-to/tls/#check-the-server-first) for what that needs. With TLS, the sketch's static RAM grows by about 2.6 kB (mostly the larger network buffer), and BearSSL takes its 16 kB receive buffer from the heap when it connects.
+The server must accept TDS 8.0 strict connections: see [Connect with TLS](https://tdslite.github.io/tdslite/latest/how-to/tls/#check-the-server-first) for what that needs. With TLS, the sketch's static RAM grows by about 2.6 kB (mostly the larger network buffer), and BearSSL takes about 31 kB of heap when it connects, its 16 kB receive buffer included: of the ~45 kB free, about 12 kB is left. With `setBufferSizes(4096, 1024)` (below), about 25 kB is left.
 
 ## The complete sketch
 

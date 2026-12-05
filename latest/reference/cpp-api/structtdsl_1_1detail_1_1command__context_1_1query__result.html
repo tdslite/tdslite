@@ -125,6 +125,12 @@ Public Attributes</h2></td></tr>
 <tr class="memitem:a76e0726dc4b11e19e2519212aee1c6fe" id="r_a76e0726dc4b11e19e2519212aee1c6fe"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structtdsl_1_1detail_1_1command__context_1_1query__result.html#a76e0726dc4b11e19e2519212aee1c6fe">network_error</a> = {false}</td></tr>
 <tr class="memdesc:a76e0726dc4b11e19e2519212aee1c6fe"><td class="mdescLeft">&#160;</td><td class="mdescRight">Sending the request or receiving the response failed (e.g.  <br /></td></tr>
 <tr class="separator:a76e0726dc4b11e19e2519212aee1c6fe"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a09e068e563af576dd765c66917eae5c4" id="r_a09e068e563af576dd765c66917eae5c4"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structtdsl_1_1detail_1_1command__context_1_1query__result.html#a09e068e563af576dd765c66917eae5c4">response_too_large</a> = {false}</td></tr>
+<tr class="memdesc:a09e068e563af576dd765c66917eae5c4"><td class="mdescLeft">&#160;</td><td class="mdescRight">The response has an item (e.g.  <br /></td></tr>
+<tr class="separator:a09e068e563af576dd765c66917eae5c4"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:abfba9a5a1ad2d24d83744f1cb8a18089" id="r_abfba9a5a1ad2d24d83744f1cb8a18089"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structtdsl_1_1detail_1_1command__context_1_1query__result.html#abfba9a5a1ad2d24d83744f1cb8a18089">busy</a> = {false}</td></tr>
+<tr class="memdesc:abfba9a5a1ad2d24d83744f1cb8a18089"><td class="mdescLeft">&#160;</td><td class="mdescRight">The driver was called from one of its own callbacks (e.g.  <br /></td></tr>
+<tr class="separator:abfba9a5a1ad2d24d83744f1cb8a18089"><td class="memSeparator" colspan="2">&#160;</td></tr>
 </table>
 <h2 class="groupheader">Member Function Documentation</h2>
 <a id="ab27d69322734cf51588893b615db8b3b" name="ab27d69322734cf51588893b615db8b3b"></a>
@@ -242,7 +248,45 @@ template&lt;typename NetImpl &gt; </div>
 </div><div class="memdoc">
 
 <p>Sending the request or receiving the response failed (e.g. </p>
-<p>the connection is lost). The query might or might not have been executed. </p>
+<p>the connection is lost), or the driver is not logged in. The query might or might not have been executed. A response that could not be received completely closes the connection, so that its remainder is never read as the next query's response: reconnect. </p>
+
+</div>
+</div>
+<a id="a09e068e563af576dd765c66917eae5c4" name="a09e068e563af576dd765c66917eae5c4"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a09e068e563af576dd765c66917eae5c4">&#9670;&#160;</a></span>response_too_large</h2>
+
+<div class="memitem">
+<div class="memproto">
+<div class="memtemplate">
+template&lt;typename NetImpl &gt; </div>
+      <table class="memname">
+        <tr>
+          <td class="memname">bool <a class="el" href="structtdsl_1_1detail_1_1command__context.html">tdsl::detail::command_context</a>&lt; NetImpl &gt;::query_result::response_too_large = {false}</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>The response has an item (e.g. </p>
+<p>a row, the column metadata or a message) larger than the network buffer. The server ran the query (running it again would end the same way). The connection is closed, so <code>network_error</code> is set too: reconnect. </p>
+
+</div>
+</div>
+<a id="abfba9a5a1ad2d24d83744f1cb8a18089" name="abfba9a5a1ad2d24d83744f1cb8a18089"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#abfba9a5a1ad2d24d83744f1cb8a18089">&#9670;&#160;</a></span>busy</h2>
+
+<div class="memitem">
+<div class="memproto">
+<div class="memtemplate">
+template&lt;typename NetImpl &gt; </div>
+      <table class="memname">
+        <tr>
+          <td class="memname">bool <a class="el" href="structtdsl_1_1detail_1_1command__context.html">tdsl::detail::command_context</a>&lt; NetImpl &gt;::query_result::busy = {false}</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>The driver was called from one of its own callbacks (e.g. </p>
+<p>the row callback), while another request is running. Nothing is sent; the running request is not affected. </p>
 
 </div>
 </div>

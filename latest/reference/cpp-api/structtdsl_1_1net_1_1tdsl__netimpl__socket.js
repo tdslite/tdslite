@@ -30,6 +30,8 @@ var structtdsl_1_1net_1_1tdsl__netimpl__socket =
     [ "do_recv", "structtdsl_1_1net_1_1tdsl__netimpl__socket.html#a18d70a488ef6be3ba066fc80a37330af", null ],
     [ "do_recv", "structtdsl_1_1net_1_1tdsl__netimpl__socket.html#ad79b224466b922398f3fa5ace5122bf1", null ],
     [ "connect", "structtdsl_1_1net_1_1tdsl__netimpl__socket.html#a0e52cf969b36e5312624290401ca19b6", null ],
+    [ "abandon_response", "structtdsl_1_1net_1_1tdsl__netimpl__socket.html#af27a805ccdaf631bc1e85f71e9820714", null ],
+    [ "is_response_too_large", "structtdsl_1_1net_1_1tdsl__netimpl__socket.html#af04205dbd3ee3745588d9783865eb8f5", null ],
     [ "do_receive_tds_pdu", "structtdsl_1_1net_1_1tdsl__netimpl__socket.html#add19e1a6f8c3610d3e9f9653a18d15da", null ],
     [ "do_send_tds_pdu", "structtdsl_1_1net_1_1tdsl__netimpl__socket.html#ad8089006af8f9408d864a62e6fb6d6cd", null ],
     [ "discard_tx", "structtdsl_1_1net_1_1tdsl__netimpl__socket.html#a066b4a66c443c91415e4938dc829e0ae", null ],
@@ -41,6 +43,7 @@ var structtdsl_1_1net_1_1tdsl__netimpl__socket =
     [ "set_connection_timeout_params", "structtdsl_1_1net_1_1tdsl__netimpl__socket.html#a2263cd14ae80d13d4bb1685a54f071ba", null ],
     [ "is_strict_encryption", "structtdsl_1_1net_1_1tdsl__netimpl__socket.html#a801be8b51d462b32f3ff60695daa8152", null ],
     [ "strict_encryption", "structtdsl_1_1net_1_1tdsl__netimpl__socket.html#ab094aff0556c95e26522be3522e66539", null ],
+    [ "response_too_large", "structtdsl_1_1net_1_1tdsl__netimpl__socket.html#a10414fa47d93c2c9fa14d345c60ef1d5", null ],
     [ "conn_retry_count", "structtdsl_1_1net_1_1tdsl__netimpl__socket.html#a2a6bcc5a04cf48568c4d1d9d0d75619b", null ],
     [ "conn_retry_delay_ms", "structtdsl_1_1net_1_1tdsl__netimpl__socket.html#ae7c87809bdeaf1ef174fa8a25f7f0b33", null ],
     [ "network_buffer", "structtdsl_1_1net_1_1tdsl__netimpl__socket.html#aef1f7eaebfcbc22f3d0f4ba76c4cc3c6", null ]

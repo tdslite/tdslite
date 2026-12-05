@@ -2155,8 +2155,10 @@ not sent: the result reports <code>request_too_large</code>.</p>
 <p><strong>Your largest row.</strong> Each row of a result set must fit into the buffer as a
 whole. Add up the column sizes of your widest row, with some room to spare: a
 row with a single <code>varchar</code> of 760 characters fits into 768 bytes, one of 800
-doesn't. A row that doesn't fit ends the query with <code>network_error</code>, and the
-driver has to reconnect.</p>
+doesn't. A row that doesn't fit ends the query with <code>response_too_large</code> (and
+<code>network_error</code>): tdslite closes the connection, and the driver has to
+reconnect. The same goes for the column list of a result set, and for a
+message from the server (e.g. from <code>PRINT</code> or <code>RAISERROR</code>).</p>
 <p>The <strong>number</strong> of rows doesn't matter: rows go to your callback one at a time,
 so a 500-row result set reads through a 256-byte buffer.</p>
 <p>Start with the smallest buffer that holds both, then round up. The tutorials
@@ -2220,7 +2222,7 @@ query is running (inside the row callback).</p>
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 2, 2026 12:21:14 UTC">December 2, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 5, 2026 18:55:16 UTC">December 5, 2026</span>
   </span>
 
     

@@ -14,7 +14,7 @@ buffer size >= 8 + 2 × (characters in the query)
 
 A 768-byte buffer sends queries of up to 380 characters. On a TLS connection, subtract another 11 characters (a 22-byte header). A query that doesn't fit is not sent: the result reports `request_too_large`.
 
-**Your largest row.** Each row of a result set must fit into the buffer as a whole. Add up the column sizes of your widest row, with some room to spare: a row with a single `varchar` of 760 characters fits into 768 bytes, one of 800 doesn't. A row that doesn't fit ends the query with `network_error`, and the driver has to reconnect.
+**Your largest row.** Each row of a result set must fit into the buffer as a whole. Add up the column sizes of your widest row, with some room to spare: a row with a single `varchar` of 760 characters fits into 768 bytes, one of 800 doesn't. A row that doesn't fit ends the query with `response_too_large` (and `network_error`): tdslite closes the connection, and the driver has to reconnect. The same goes for the column list of a result set, and for a message from the server (e.g. from `PRINT` or `RAISERROR`).
 
 The **number** of rows doesn't matter: rows go to your callback one at a time, so a 500-row result set reads through a 256-byte buffer.
 

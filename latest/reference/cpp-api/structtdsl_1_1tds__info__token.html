@@ -112,6 +112,9 @@ Public Member Functions</h2></td></tr>
 <tr class="memitem:a72d4d6e033241da3adac0ef57ef27957" id="r_a72d4d6e033241da3adac0ef57ef27957"><td class="memItemLeft" align="right" valign="top">auto&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structtdsl_1_1tds__info__token.html#a72d4d6e033241da3adac0ef57ef27957">is_info</a> () const noexcept -&gt; bool</td></tr>
 <tr class="memdesc:a72d4d6e033241da3adac0ef57ef27957"><td class="mdescLeft">&#160;</td><td class="mdescRight">Check whether the token is an INFO token or not.  <br /></td></tr>
 <tr class="separator:a72d4d6e033241da3adac0ef57ef27957"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a5ebf3fbe3831f215e35000d4e7071c53" id="r_a5ebf3fbe3831f215e35000d4e7071c53"><td class="memItemLeft" align="right" valign="top">auto&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structtdsl_1_1tds__info__token.html#a5ebf3fbe3831f215e35000d4e7071c53">is_fatal</a> () const noexcept -&gt; bool</td></tr>
+<tr class="memdesc:a5ebf3fbe3831f215e35000d4e7071c53"><td class="mdescLeft">&#160;</td><td class="mdescRight">Check whether the error is fatal: severity 20 and above (e.g.  <br /></td></tr>
+<tr class="separator:a5ebf3fbe3831f215e35000d4e7071c53"><td class="memSeparator" colspan="2">&#160;</td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 class="groupheader"><a id="pub-attribs" name="pub-attribs"></a>
 Public Attributes</h2></td></tr>
@@ -188,6 +191,34 @@ false Token is an INFO token </dd></dl>
 <dl class="section return"><dt>Returns</dt><dd>true Token is an INFO token </dd>
 <dd>
 false Token is an ERROR token </dd></dl>
+
+</div>
+</div>
+<a id="a5ebf3fbe3831f215e35000d4e7071c53" name="a5ebf3fbe3831f215e35000d4e7071c53"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a5ebf3fbe3831f215e35000d4e7071c53">&#9670;&#160;</a></span>is_fatal()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">auto tdsl::tds_info_token::is_fatal </td>
+          <td>(</td>
+          <td class="paramname"></td><td>)</td>
+          <td> const -&gt; bool </td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">inline</span><span class="mlabel">noexcept</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Check whether the error is fatal: severity 20 and above (e.g. </p>
+<p>the session was killed). SQL Server closes the connection after it. </p>
 
 </div>
 </div>

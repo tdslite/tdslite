@@ -1459,7 +1459,7 @@ Then connect and query as on any board:
 1. **The CA certificate**, as a `BearSSL::X509List` that outlives the connection: a global or `static`, not a local variable.
 1. **A record size that fits a TDS packet.** BearSSL puts at most 512 bytes into a TLS record by default, and SQL Server drops a strict connection when a TDS packet is split over several records. Raise the send buffer to the packet size with `setBufferSizes`, tell tdslite that limit with `set_tls_client(true, packet_size)`, and use the same `packet_size` in the connection parameters.
 1. **The current time**, to check the certificate's dates. Get it over NTP before connecting.
-1. **A host name that the certificate lists**, as `server_name`. An IP address only works if the certificate lists it.
+1. **A host name that the certificate lists**, as `server_name`, and that the ESP8266 can resolve. Not an IP address: BearSSL checks only the certificate's DNS names, so it refuses an IP address even when the certificate lists it ("Expected server name was not found in the chain").
 
 The globals:
 
@@ -1500,7 +1500,7 @@ and in `setup()`, after Wi-Fi is up and before `connect`:
 #endif
 ```
 
-The server must accept TDS 8.0 strict connections: see [Connect with TLS](https://tdslite.github.io/tdslite/latest/how-to/tls/#check-the-server-first) for what that needs. With TLS, the sketch's static RAM grows by about 2.6 kB (mostly the larger network buffer), and BearSSL takes its 16 kB receive buffer from the heap when it connects.
+The server must accept TDS 8.0 strict connections: see [Connect with TLS](https://tdslite.github.io/tdslite/latest/how-to/tls/#check-the-server-first) for what that needs. With TLS, the sketch's static RAM grows by about 2.6 kB (mostly the larger network buffer), and BearSSL takes about 31 kB of heap when it connects, its 16 kB receive buffer included: of the ~45 kB free, about 12 kB is left. With `setBufferSizes(4096, 1024)` (below), about 25 kB is left.
 
 ## The complete sketch
 
@@ -2644,6 +2644,13 @@ Errors are also logged (the same error again only at debug level), and set the c
 ## Encrypt the connection
 
 Add `tls:`, and say which certificate authority (CA) to trust. The component then makes a TDS 8.0 *strict* connection: TLS first, before the login, with the server's certificate verified. There's no option to skip the verification.
+
+The certificate's validity dates are checked too, against the device's clock, so the configuration needs a time component to set it. The component doesn't connect until the clock is set:
+
+```yaml
+time:
+  - platform: sntp
+```
 
 For a server with a certificate from your own CA, give the CA's certificate:
 
@@ -4324,8 +4331,13 @@ auto result = driver.execute_query("SELECT * FROM fruits", print_row);
 if (not result) {
     if (result.request_too_large) {
         // The query doesn't fit into the network buffer. Nothing was sent.
+    } else if (result.response_too_large) {
+        // A row, the column list or a message is larger than the network
+        // buffer. The query ran. tdslite closed the connection: call
+        // driver.connect(...) again, and select less.
     } else if (result.network_error) {
-        // The connection is lost. Call driver.connect(...) again.
+        // The connection is lost (or timed out), and closed. Call
+        // driver.connect(...) again.
     } else if (result.response_error) {
         // The response could not be processed (e.g. unsupported column
         // type, out of memory). The result set might be incomplete.
@@ -4344,12 +4356,13 @@ For `execute_rpc`, check `result.error()` instead; see [Run parameterized querie
 
 ## Recover
 
-| What happened                | The connection | What to do                                        |
-| ---------------------------- | -------------- | ------------------------------------------------- |
-| SQL Server reported an error | still usable   | Fix the query and carry on.                       |
-| `request_too_large`          | still usable   | Shorten the query, or enlarge the network buffer. |
-| `response_error`             | still usable   | Avoid the column type, or free some memory.       |
-| `network_error`              | lost           | Call `driver.connect(params)` again.              |
+| What happened                               | The connection | What to do                                                                                        |
+| ------------------------------------------- | -------------- | ------------------------------------------------------------------------------------------------- |
+| SQL Server reported an error                | still usable   | Fix the query and carry on.                                                                       |
+| `request_too_large`                         | still usable   | Shorten the query, or enlarge the network buffer.                                                 |
+| `response_error`                            | still usable   | Avoid the column type, or free some memory.                                                       |
+| `network_error`                             | closed         | Call `driver.connect(params)` again.                                                              |
+| `response_too_large` (with `network_error`) | closed         | Reconnect. Select less per row, or enlarge the network buffer: the same query fails the same way. |
 
 A reconnect starts a new session: temporary (`#`) tables of the old session are gone, and an open transaction of the old session isn't carried over.
 
@@ -4367,7 +4380,7 @@ void loop() {
 }
 ```
 
-`connect` itself retries `params.conn_retry_count` times, waiting `params.conn_retry_delay_ms` between attempts.
+`connect` itself makes `params.conn_retry_count` attempts, waiting `params.conn_retry_delay_ms` between them. It blocks the whole time: with the defaults and an unreachable server, that can be minutes. See [how long `connect` blocks](https://tdslite.github.io/tdslite/latest/reference/connection-parameters/#how-long-connect-blocks).
 
 ## Related
 
@@ -4467,7 +4480,7 @@ driver.network().set_tls_options(tls);
 // then driver.connect(params) as usual
 ```
 
-**Check certificate dates (optional).** By default ESP-IDF doesn't check a certificate's validity dates (`CONFIG_MBEDTLS_HAVE_TIME_DATE=n`), so an expired certificate from a trusted CA is accepted. To check them, enable `CONFIG_MBEDTLS_HAVE_TIME_DATE` and set the clock (e.g. over SNTP) before connecting. Without a set clock, every certificate then looks not yet valid.
+**Check certificate dates.** By default ESP-IDF doesn't check a certificate's validity dates (`CONFIG_MBEDTLS_HAVE_TIME_DATE=n`), so an expired certificate from a trusted CA is accepted. To check them, enable `CONFIG_MBEDTLS_HAVE_TIME_DATE` and set the clock (e.g. over SNTP, with `esp_sntp`) before connecting. Without a set clock, every certificate then looks not yet valid, and the connection fails. The ESPHome component does both for you.
 
 **Record size.** `CONFIG_MBEDTLS_SSL_OUT_CONTENT_LEN` must be at least the TDS packet size (`params.packet_size`, 4096 by default, which is also mbedTLS's default).
 
@@ -4544,7 +4557,7 @@ buffer size >= 8 + 2 × (characters in the query)
 
 A 768-byte buffer sends queries of up to 380 characters. On a TLS connection, subtract another 11 characters (a 22-byte header). A query that doesn't fit is not sent: the result reports `request_too_large`.
 
-**Your largest row.** Each row of a result set must fit into the buffer as a whole. Add up the column sizes of your widest row, with some room to spare: a row with a single `varchar` of 760 characters fits into 768 bytes, one of 800 doesn't. A row that doesn't fit ends the query with `network_error`, and the driver has to reconnect.
+**Your largest row.** Each row of a result set must fit into the buffer as a whole. Add up the column sizes of your widest row, with some room to spare: a row with a single `varchar` of 760 characters fits into 768 bytes, one of 800 doesn't. A row that doesn't fit ends the query with `response_too_large` (and `network_error`): tdslite closes the connection, and the driver has to reconnect. The same goes for the column list of a result set, and for a message from the server (e.g. from `PRINT` or `RAISERROR`).
 
 The **number** of rows doesn't matter: rows go to your callback one at a time, so a 500-row result set reads through a 256-byte buffer.
 
@@ -4882,7 +4895,7 @@ The query doesn't fit into the network buffer. Shorten it, or enlarge the buffer
 
 ### The result reports `network_error` while reading rows
 
-Either the connection was lost, or a row is larger than the network buffer. Reconnect with `driver.connect(...)`, and if it happens with the same query again, enlarge the buffer or select fewer columns.
+The connection was lost, the response took longer than the receive timeout, or, with `response_too_large` set too, a row, the column list or a message (e.g. from `PRINT`) is larger than the network buffer. In each case tdslite closes the connection, so that the rest of the response is never read as the next query's result. Reconnect with `driver.connect(...)`. For `response_too_large`, enlarge the buffer, select shorter values or fewer columns, or shorten the message: running the query again ends the same way. For a slow query on an Arduino-core board, raise the timeout with `driver.network().set_receive_timeout(ms)`.
 
 ### The result reports `response_error`
 
@@ -4936,19 +4949,19 @@ The whole documentation is also available as plain Markdown, in the [llms.txt](h
 
 ## Fields
 
-| Field                 | Type       | Default     | Description                                                           |
-| --------------------- | ---------- | ----------- | --------------------------------------------------------------------- |
-| `server_name`         | string     | (required)  | Host name or IP address of the server                                 |
-| `port`                | `uint16_t` | `1433`      | TCP port of the server                                                |
-| `user_name`           | string     | empty       | SQL Server login name                                                 |
-| `password`            | string     | empty       | Password of the login                                                 |
-| `db_name`             | string     | empty       | Database to use after logging in. Empty: the login's default database |
-| `app_name`            | string     | empty       | Application name, shown in SQL Server's session list                  |
-| `client_name`         | string     | empty       | Client machine name, shown in SQL Server's session list               |
-| `library_name`        | string     | `"tdslite"` | Client library name sent to the server                                |
-| `packet_size`         | `uint32_t` | `4096`      | TDS packet size to ask the server for, 512 – 32767                    |
-| `conn_retry_count`    | `uint32_t` | `10`        | Connection attempts before `connect` gives up, at most 65535          |
-| `conn_retry_delay_ms` | `uint32_t` | `3000`      | Milliseconds between connection attempts, at most 65535               |
+| Field                 | Type       | Default     | Description                                                                                                                          |
+| --------------------- | ---------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `server_name`         | string     | (required)  | Host name or IP address of the server                                                                                                |
+| `port`                | `uint16_t` | `1433`      | TCP port of the server                                                                                                               |
+| `user_name`           | string     | empty       | SQL Server login name                                                                                                                |
+| `password`            | string     | empty       | Password of the login                                                                                                                |
+| `db_name`             | string     | empty       | Database to use after logging in. Empty: the login's default database                                                                |
+| `app_name`            | string     | empty       | Application name, shown in SQL Server's session list                                                                                 |
+| `client_name`         | string     | empty       | Client machine name, shown in SQL Server's session list                                                                              |
+| `library_name`        | string     | `"tdslite"` | Client library name sent to the server                                                                                               |
+| `packet_size`         | `uint32_t` | `4096`      | TDS packet size to ask the server for, 512 – 32767                                                                                   |
+| `conn_retry_count`    | `uint32_t` | `10`        | Connection attempts before `connect` gives up, at most 65535. `0` makes no attempt: `connect` fails at once with `connection_failed` |
+| `conn_retry_delay_ms` | `uint32_t` | `3000`      | Milliseconds between connection attempts, at most 65535                                                                              |
 
 `connect` checks the parameters before connecting, and returns an [error code](https://tdslite.github.io/tdslite/latest/reference/errors/#connect) when one is out of range.
 
@@ -4960,6 +4973,24 @@ The packet size is the size of the TDS packets that client and server exchange. 
 
 - On small boards, use 512 with a network buffer somewhat larger than that.
 - On TLS connections, the packet size must not exceed what one TLS record can hold; see [Connect with TLS](https://tdslite.github.io/tdslite/latest/how-to/tls/index.md).
+
+## How long `connect` blocks
+
+`connect` doesn't return until it's logged in or its last attempt has failed. The worst case is about
+
+```text
+conn_retry_count × (time of one failed attempt + conn_retry_delay_ms)
+```
+
+One failed attempt takes as long as the network library takes to give up:
+
+| Situation                                   | Measured time of one attempt                           |
+| ------------------------------------------- | ------------------------------------------------------ |
+| Host name doesn't resolve                   | ~2 s (ESP8266)                                         |
+| Server refuses the connection (port closed) | ~12 s for 2 attempts (ESP8266)                         |
+| Server unreachable (no reply at all)        | ~21 s (Uno WiFi Rev. 2), the library's connect timeout |
+
+With the defaults (10 attempts, 3 s apart) and an unreachable server, that is about 4 minutes, during which the sketch does nothing else. To keep a sketch responsive, use few attempts (e.g. `conn_retry_count = 1`) and retry from `loop()` instead; on the socket backends, set a shorter connect timeout with `set_socket_timeouts`.
 
 # Data types
 
@@ -5020,56 +5051,66 @@ tdslite logs in as a TDS 7.1 client, so SQL Server converts the types that came 
 
 `driver.connect(params)` returns a `decltype(driver)::e_driver_error_code`:
 
-| Value                                  | Meaning                                                                           |
-| -------------------------------------- | --------------------------------------------------------------------------------- |
-| `success`                              | Connected and logged in                                                           |
-| `connection_failed`                    | Every connection attempt failed, TLS failures included                            |
-| `login_failed`                         | Connected, but the server refused the login. The reason went to the info callback |
-| `connection_param_server_name_empty`   | `server_name` is empty                                                            |
-| `connection_param_packet_size_invalid` | `packet_size` is not between 512 and 32767                                        |
-| `connection_param_retry_invalid`       | `conn_retry_count` or `conn_retry_delay_ms` is above 65535                        |
+| Value                                  | Meaning                                                                                 |
+| -------------------------------------- | --------------------------------------------------------------------------------------- |
+| `success`                              | Connected and logged in                                                                 |
+| `connection_failed`                    | Every connection attempt failed, TLS failures included                                  |
+| `login_failed`                         | Connected, but the server refused the login. The reason went to the info callback       |
+| `connection_param_server_name_empty`   | `server_name` is empty                                                                  |
+| `connection_param_packet_size_invalid` | `packet_size` is not between 512 and 32767                                              |
+| `connection_param_retry_invalid`       | `conn_retry_count` or `conn_retry_delay_ms` is above 65535                              |
+| `busy`                                 | Called from one of the driver's callbacks, while a request is running. Nothing was done |
+
+`connect` blocks until it succeeds or the last attempt fails. See [Connection parameters](https://tdslite.github.io/tdslite/latest/reference/connection-parameters/#how-long-connect-blocks) for the worst case.
 
 ## `execute_query`
 
 `execute_query` returns a query result. It converts to `true` when the query succeeded.
 
-| Member              | Type                          | Meaning                                                                                                                                    |
-| ------------------- | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| `affected_rows`     | `uint32_t`                    | Rows affected or returned by the last statement that reports a count                                                                       |
-| `request_too_large` | `bool`                        | The query doesn't fit into the network buffer. Nothing was sent                                                                            |
-| `network_error`     | `bool`                        | Sending or receiving failed. The query may or may not have run. Reconnect                                                                  |
-| `response_error`    | `bool`                        | The response couldn't be processed (unsupported column type, out of memory). The result set may be incomplete. The connection stays usable |
-| `status`            | `tds_done_token::status_type` | The status of SQL Server's last DONE token                                                                                                 |
+| Member               | Type                          | Meaning                                                                                                                                                                                                                                                                           |
+| -------------------- | ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `affected_rows`      | `uint32_t`                    | Rows affected or returned by the last statement that reports a count                                                                                                                                                                                                              |
+| `request_too_large`  | `bool`                        | The query doesn't fit into the network buffer. Nothing was sent                                                                                                                                                                                                                   |
+| `network_error`      | `bool`                        | Sending or receiving failed, or SQL Server ended the session with a fatal error (severity 20 or above, e.g. the session was killed), and the connection is closed. The query may or may not have run. Also set when the driver isn't logged in (e.g. `connect` failed). Reconnect |
+| `response_too_large` | `bool`                        | A row, the column list or a message of the response is larger than the network buffer. The query ran. The connection is closed, so `network_error` is set too. Reconnect                                                                                                          |
+| `response_error`     | `bool`                        | The response couldn't be processed (unsupported column type, out of memory). The result set may be incomplete. The connection stays usable                                                                                                                                        |
+| `busy`               | `bool`                        | Called from one of the driver's callbacks (e.g. the row callback), while another request is running. Nothing was sent, and the running request isn't affected                                                                                                                     |
+| `status`             | `tds_done_token::status_type` | The status of SQL Server's last DONE token                                                                                                                                                                                                                                        |
 
-When the result is `false` and none of the three flags is set, SQL Server reported an error; its message went to the info callback. The connection stays usable.
+When the result is `false` and none of the flags is set, SQL Server reported an error; its message went to the info callback. The connection stays usable.
 
 ## `execute_rpc`
 
 `execute_rpc` returns a `tdsl::expected<tdsl::uint32_t, e_rpc_error_code>`. When it converts to `true`, `get()` is the number of rows affected or returned. Otherwise `error()` is a `tdsl::detail::e_rpc_error_code`:
 
-| Value               | Meaning                                                                                                                                                                                                                                                          |
-| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `invalid_mode`      | The mode isn't supported. Only `tdsl::rpc_mode::executesql` is                                                                                                                                                                                                   |
-| `request_too_large` | The request doesn't fit into the network buffer. Nothing was sent                                                                                                                                                                                                |
-| `invalid_response`  | The response couldn't be processed completely                                                                                                                                                                                                                    |
-| `server_error`      | SQL Server reported an error. Its message went to the info callback. Not reported for some errors inside stored procedures; see [Call a stored procedure](https://tdslite.github.io/tdslite/latest/how-to/stored-procedures/#detect-errors-inside-the-procedure) |
-| `network_error`     | Sending or receiving failed. Reconnect                                                                                                                                                                                                                           |
-| `invalid_parameter` | A parameter has an unsupported type or an invalid size. Nothing was sent                                                                                                                                                                                         |
+| Value                | Meaning                                                                                                                                                                                                                                                          |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `invalid_mode`       | The mode isn't supported. Only `tdsl::rpc_mode::executesql` is                                                                                                                                                                                                   |
+| `request_too_large`  | The request doesn't fit into the network buffer. Nothing was sent                                                                                                                                                                                                |
+| `invalid_response`   | The response couldn't be processed completely                                                                                                                                                                                                                    |
+| `server_error`       | SQL Server reported an error. Its message went to the info callback. Not reported for some errors inside stored procedures; see [Call a stored procedure](https://tdslite.github.io/tdslite/latest/how-to/stored-procedures/#detect-errors-inside-the-procedure) |
+| `network_error`      | Sending or receiving failed, or SQL Server ended the session with a fatal error (severity 20 or above), and the connection is closed; or the driver isn't logged in. Reconnect                                                                                   |
+| `response_too_large` | A row, the column list or a message of the response is larger than the network buffer. The request ran. The connection is closed. Reconnect                                                                                                                      |
+| `invalid_parameter`  | A parameter has an unsupported type or an invalid size. Nothing was sent                                                                                                                                                                                         |
+| `busy`               | Called from one of the driver's callbacks, while another request is running. Nothing was sent                                                                                                                                                                    |
+
+The driver can't be called from its own callbacks (row, info, column names): the running request uses the connection and the network buffer. Store what you need in the callback, and send the next request after the running one returns.
 
 ## Info callback
 
 The info callback receives a `tdsl::tds_info_token` for each message from SQL Server:
 
-| Member                    | Meaning                                                                           |
-| ------------------------- | --------------------------------------------------------------------------------- |
-| `number`                  | SQL Server's message number, e.g. 18456 (login failed), 208 (invalid object name) |
-| `state`                   | The error state                                                                   |
-| `class_`                  | The severity. Above 10 is an error                                                |
-| `line_number`             | Line of the batch or procedure the message is about                               |
-| `msgtext`                 | The message, as `tdsl::u16le_view` (UTF-16)                                       |
-| `server_name`             | The server's name, UTF-16                                                         |
-| `proc_name`               | The stored procedure's name, if any, UTF-16                                       |
-| `is_error()`, `is_info()` | Whether the severity makes it an error                                            |
+| Member                    | Meaning                                                                                                          |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `number`                  | SQL Server's message number, e.g. 18456 (login failed), 208 (invalid object name)                                |
+| `state`                   | The error state                                                                                                  |
+| `class_`                  | The severity. Above 10 is an error; 20 and above is fatal: SQL Server ends the session and closes the connection |
+| `line_number`             | Line of the batch or procedure the message is about                                                              |
+| `msgtext`                 | The message, as `tdsl::u16le_view` (UTF-16)                                                                      |
+| `server_name`             | The server's name, UTF-16                                                                                        |
+| `proc_name`               | The stored procedure's name, if any, UTF-16                                                                      |
+| `is_error()`, `is_info()` | Whether the severity makes it an error                                                                           |
+| `is_fatal()`              | Severity 20 or above: the session ends. The request then reports a network error                                 |
 
 ## Backends
 
@@ -5160,7 +5201,7 @@ Backend options are set through `driver.network()`, before `connect`.
 | `driver.network().client()`                                           | The client object, e.g. to configure a TLS client                                                                                                                       |
 | `driver.network().set_tls_client(enabled, max_record_payload = 4096)` | Tell tdslite that the client encrypts the connection, and the most data the client puts into one TLS record. A larger TDS packet is refused instead of being sent split |
 
-A receive gives up after 30 seconds without data.
+| `driver.network().set_receive_timeout(ms)` | How long a receive waits for data (default 30000 ms). A receive that times out closes the connection |
 
 ## BSD sockets
 
@@ -5223,11 +5264,11 @@ Queries are sent as UTF-16, so every character takes two bytes. 8 bytes of the b
 
 ## Result sets
 
-| Limit                | Value                                           |
-| -------------------- | ----------------------------------------------- |
-| Rows per result set  | No limit: rows go to the callback one at a time |
-| Size of one row      | Must fit into the network buffer                |
-| Row that doesn't fit | The query ends with `network_error`; reconnect  |
+| Limit                                        | Value                                                                                             |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| Rows per result set                          | No limit: rows go to the callback one at a time                                                   |
+| Size of one row                              | Must fit into the network buffer                                                                  |
+| Row, column list or message that doesn't fit | The query ends with `response_too_large` and `network_error`; the connection is closed; reconnect |
 
 For example, a row with a single `varchar` of 760 characters can be read with a 768-byte buffer, one of 800 characters can't. A 500-row result set reads through a 256-byte buffer.
 

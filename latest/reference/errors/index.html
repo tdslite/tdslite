@@ -2227,8 +2227,15 @@
 <td><code>connection_param_retry_invalid</code></td>
 <td><code>conn_retry_count</code> or <code>conn_retry_delay_ms</code> is above 65535</td>
 </tr>
+<tr>
+<td><code>busy</code></td>
+<td>Called from one of the driver's callbacks, while a request is running. Nothing was done</td>
+</tr>
 </tbody>
 </table>
+<p><code>connect</code> blocks until it succeeds or the last attempt fails. See
+<a href="../connection-parameters/#how-long-connect-blocks">Connection parameters</a>
+for the worst case.</p>
 <h2 id="execute_query"><code>execute_query</code><a class="headerlink" href="#execute_query" title="Permanent link">&para;</a></h2>
 <p><code>execute_query</code> returns a query result. It converts to <code>true</code> when the query
 succeeded.</p>
@@ -2254,12 +2261,22 @@ succeeded.</p>
 <tr>
 <td><code>network_error</code></td>
 <td><code>bool</code></td>
-<td>Sending or receiving failed. The query may or may not have run. Reconnect</td>
+<td>Sending or receiving failed, or SQL Server ended the session with a fatal error (severity 20 or above, e.g. the session was killed), and the connection is closed. The query may or may not have run. Also set when the driver isn't logged in (e.g. <code>connect</code> failed). Reconnect</td>
+</tr>
+<tr>
+<td><code>response_too_large</code></td>
+<td><code>bool</code></td>
+<td>A row, the column list or a message of the response is larger than the network buffer. The query ran. The connection is closed, so <code>network_error</code> is set too. Reconnect</td>
 </tr>
 <tr>
 <td><code>response_error</code></td>
 <td><code>bool</code></td>
 <td>The response couldn't be processed (unsupported column type, out of memory). The result set may be incomplete. The connection stays usable</td>
+</tr>
+<tr>
+<td><code>busy</code></td>
+<td><code>bool</code></td>
+<td>Called from one of the driver's callbacks (e.g. the row callback), while another request is running. Nothing was sent, and the running request isn't affected</td>
 </tr>
 <tr>
 <td><code>status</code></td>
@@ -2268,7 +2285,7 @@ succeeded.</p>
 </tr>
 </tbody>
 </table>
-<p>When the result is <code>false</code> and none of the three flags is set, SQL Server
+<p>When the result is <code>false</code> and none of the flags is set, SQL Server
 reported an error; its message went to the info callback. The connection stays
 usable.</p>
 <h2 id="execute_rpc"><code>execute_rpc</code><a class="headerlink" href="#execute_rpc" title="Permanent link">&para;</a></h2>
@@ -2301,14 +2318,26 @@ returned. Otherwise <code>error()</code> is a <code>tdsl::detail::e_rpc_error_co
 </tr>
 <tr>
 <td><code>network_error</code></td>
-<td>Sending or receiving failed. Reconnect</td>
+<td>Sending or receiving failed, or SQL Server ended the session with a fatal error (severity 20 or above), and the connection is closed; or the driver isn't logged in. Reconnect</td>
+</tr>
+<tr>
+<td><code>response_too_large</code></td>
+<td>A row, the column list or a message of the response is larger than the network buffer. The request ran. The connection is closed. Reconnect</td>
 </tr>
 <tr>
 <td><code>invalid_parameter</code></td>
 <td>A parameter has an unsupported type or an invalid size. Nothing was sent</td>
 </tr>
+<tr>
+<td><code>busy</code></td>
+<td>Called from one of the driver's callbacks, while another request is running. Nothing was sent</td>
+</tr>
 </tbody>
 </table>
+<p>The driver can't be called from its own callbacks (row, info, column
+names): the running request uses the connection and the network buffer.
+Store what you need in the callback, and send the next request after the
+running one returns.</p>
 <h2 id="info-callback">Info callback<a class="headerlink" href="#info-callback" title="Permanent link">&para;</a></h2>
 <p>The info callback receives a <code>tdsl::tds_info_token</code> for each message from SQL
 Server:</p>
@@ -2330,7 +2359,7 @@ Server:</p>
 </tr>
 <tr>
 <td><code>class_</code></td>
-<td>The severity. Above 10 is an error</td>
+<td>The severity. Above 10 is an error; 20 and above is fatal: SQL Server ends the session and closes the connection</td>
 </tr>
 <tr>
 <td><code>line_number</code></td>
@@ -2351,6 +2380,10 @@ Server:</p>
 <tr>
 <td><code>is_error()</code>, <code>is_info()</code></td>
 <td>Whether the severity makes it an error</td>
+</tr>
+<tr>
+<td><code>is_fatal()</code></td>
+<td>Severity 20 or above: the session ends. The request then reports a network error</td>
 </tr>
 </tbody>
 </table>
@@ -2545,7 +2578,7 @@ the BSD sockets backend, plus:</p>
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 2, 2026 12:21:14 UTC">December 2, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 5, 2026 20:40:45 UTC">December 5, 2026</span>
   </span>
 
     

@@ -26,6 +26,8 @@ var tdsl__tds__procedure__id_8hpp =
       [ "invalid_response", "tdsl__tds__procedure__id_8hpp.html#a39cbaaf982f2b4b91feac47c743207c0af12018a4e7e4d82390a0dda77156caa0", null ],
       [ "server_error", "tdsl__tds__procedure__id_8hpp.html#a39cbaaf982f2b4b91feac47c743207c0a0317120d5eccfe09a241439b7dc3af2c", null ],
       [ "network_error", "tdsl__tds__procedure__id_8hpp.html#a39cbaaf982f2b4b91feac47c743207c0a294ea92b1494a8527fab4be63404daec", null ],
-      [ "invalid_parameter", "tdsl__tds__procedure__id_8hpp.html#a39cbaaf982f2b4b91feac47c743207c0ad251e6fb723481cde9cc592fa724dd10", null ]
+      [ "invalid_parameter", "tdsl__tds__procedure__id_8hpp.html#a39cbaaf982f2b4b91feac47c743207c0ad251e6fb723481cde9cc592fa724dd10", null ],
+      [ "response_too_large", "tdsl__tds__procedure__id_8hpp.html#a39cbaaf982f2b4b91feac47c743207c0af39b2e5b9b501f83ae45d65a76407b4f", null ],
+      [ "busy", "tdsl__tds__procedure__id_8hpp.html#a39cbaaf982f2b4b91feac47c743207c0a8bc1b2f84252c3df4edd53e4aad097a7", null ]
     ] ]
 ];

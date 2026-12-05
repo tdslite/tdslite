@@ -1,6 +1,8 @@
 var searchData=
 [
-  ['length_0',['length',['../structtdsl_1_1tds__column__info.html#a71fa8f536e0fef2a2affc47e4e9607fa',1,'tdsl::tds_column_info::length'],['../structtdsl_1_1tds__column__info.html#ac60cfd736dd48166a5a0ac641c04f5ce',1,'tdsl::tds_column_info::length'],['../structtdsl_1_1tds__column__info.html#af8f5e132d213888e99746b6d15788f8e',1,'tdsl::tds_column_info::length']]],
-  ['library_5fname_1',['library_name',['../structtdsl_1_1detail_1_1login__context_1_1login__parameters__type.html#aea202918c88e2ec254a4b90aa8401b63',1,'tdsl::detail::login_context::login_parameters_type']]],
-  ['line_5fnumber_2',['line_number',['../structtdsl_1_1tds__info__token.html#a90464f7ec45e3ffe25e488d1eefb2918',1,'tdsl::tds_info_token']]]
+  ['k_5fdefault_5freceive_5ftimeout_5fms_0',['k_default_receive_timeout_ms',['../structtdsl_1_1net_1_1tdsl__netimpl__arduino.html#ac6fb1bc8cb2240c3707cdf33ffd070b6',1,'tdsl::net::tdsl_netimpl_arduino']]],
+  ['k_5fdefault_5ftls_5fmax_5frecord_5fpayload_1',['k_default_tls_max_record_payload',['../structtdsl_1_1net_1_1tdsl__netimpl__arduino.html#afa8ca09abea8e5613bb1966ae56c87d3',1,'tdsl::net::tdsl_netimpl_arduino']]],
+  ['k_5fmax_5ftds_5fpacket_5fsize_2',['k_max_tds_packet_size',['../structtdsl_1_1net_1_1network__io__base.html#a6733c3f9cba823792fabb115bf7c1c2c',1,'tdsl::net::network_io_base']]],
+  ['k_5fmax_5ftls_5frecord_5fpayload_3',['k_max_tls_record_payload',['../namespacetdsl_1_1net.html#a03faa178976e45fe304216837049a968',1,'tdsl::net']]],
+  ['k_5fmin_5ftds_5fpacket_5fsize_4',['k_min_tds_packet_size',['../structtdsl_1_1net_1_1network__io__base.html#a43890405986a5b2033a1ea015b08994a',1,'tdsl::net::network_io_base']]]
 ];

@@ -22,7 +22,8 @@ var structtdsl_1_1detail_1_1tdsl__driver =
       [ "login_failed", "structtdsl_1_1detail_1_1tdsl__driver.html#a0a3069bb6c618ba0f420bcc07d40a429ad5016e1fdbf1838ada1521e9d985820e", null ],
       [ "connection_param_server_name_empty", "structtdsl_1_1detail_1_1tdsl__driver.html#a0a3069bb6c618ba0f420bcc07d40a429aaff68b1e705355205c31c638e38ee104", null ],
       [ "connection_param_packet_size_invalid", "structtdsl_1_1detail_1_1tdsl__driver.html#a0a3069bb6c618ba0f420bcc07d40a429aa5e6a31d01f4f0cbc908d6a53561ea62", null ],
-      [ "connection_param_retry_invalid", "structtdsl_1_1detail_1_1tdsl__driver.html#a0a3069bb6c618ba0f420bcc07d40a429a2d67ba9510249ad8f8402f475484c30f", null ]
+      [ "connection_param_retry_invalid", "structtdsl_1_1detail_1_1tdsl__driver.html#a0a3069bb6c618ba0f420bcc07d40a429a2d67ba9510249ad8f8402f475484c30f", null ],
+      [ "busy", "structtdsl_1_1detail_1_1tdsl__driver.html#a0a3069bb6c618ba0f420bcc07d40a429a8bc1b2f84252c3df4edd53e4aad097a7", null ]
     ] ],
     [ "tdsl_driver", "structtdsl_1_1detail_1_1tdsl__driver.html#affe34a6c306413af3243702fa2e94b74", null ],
     [ "connect", "structtdsl_1_1detail_1_1tdsl__driver.html#a86e53082fe877f410d78070c26da699b", null ],

@@ -1,5 +1,6 @@
 var searchData=
 [
-  ['has_5fexpected_0',['has_expected',['../structtdsl_1_1expected.html#aaadacf8d0a078114524c0eca90c62cda',1,'tdsl::expected']]],
-  ['host_5fname_1',['host_name',['../structtdsl_1_1net_1_1tdsl__esp__tls__options.html#af134c3c98f3ec5341ef1e71caea357b0',1,'tdsl::net::tdsl_esp_tls_options::host_name'],['../structtdsl_1_1net_1_1tdsl__asio__tls__options.html#a526a115f60644061837c72fd8a7f7a43',1,'tdsl::net::tdsl_asio_tls_options::host_name']]]
+  ['f_0',['f',['../structtdsl_1_1mfctx.html#a890c61e69f4a99806d7921c0b5d552b2',1,'tdsl::mfctx']]],
+  ['fixed_1',['fixed',['../structtdsl_1_1tds__column__info.html#a46f7593e056aad713aac969b9502c48c',1,'tdsl::tds_column_info']]],
+  ['flags_2',['flags',['../structtdsl_1_1detail_1_1command__context_1_1command__options.html#a6e5bb18d859f0a1099582246cc75f509',1,'tdsl::detail::command_context::command_options::flags'],['../structtdsl_1_1tds__column__info.html#ac09b77aa7350d1e72305d960ec4c40fb',1,'tdsl::tds_column_info::flags']]]
 ];
