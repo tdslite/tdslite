@@ -13,7 +13,7 @@ must run stable for at least three days straight on this hardware:
 | Arduino Mega | [Arduino sketch](https://github.com/tdslite/tdslite/blob/main/tests/sketches/arduino/arduino.cpp) |
 | Arduino Nano | Arduino sketch |
 | Arduino Uno | Arduino sketch |
-| Arduino Uno WiFi Rev. 2 | Arduino sketch |
+| Arduino Uno WiFi Rev. 2 | ESP sketch (its WiFiNINA variant) |
 | Arduino Portenta H7 | Arduino sketch |
 | NodeMCU-32 (ESP32S) | [ESP sketch](https://github.com/tdslite/tdslite/blob/main/tests/sketches/esp/esp.cpp) |
 | NodeMCU V3 (ESP8266MOD) | ESP sketch |
