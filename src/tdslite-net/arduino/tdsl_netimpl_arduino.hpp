@@ -304,7 +304,10 @@ namespace tdsl { namespace net {
                 unexpected_read_amount = -99
             };
 
-            const tdsl::uint32_t poll_interval = 300, timeout = receive_timeout_ms;
+            // How long to wait before checking for data again. Short: a
+            // longer wait adds up to that much to every packet that hasn't
+            // fully arrived yet (300 ms made large results ~20x slower).
+            const tdsl::uint32_t poll_interval = 1, timeout = receive_timeout_ms;
 
             if (transfer_exactly > dst_buf.size_bytes()) {
                 // Destination buffer does not have the capacity

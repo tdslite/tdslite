@@ -111,12 +111,13 @@ Strict mode needs:
     // then driver.connect(params) as usual
     ```
 
-    **Check certificate dates (optional).** By default ESP-IDF doesn't check
-    a certificate's validity dates (`CONFIG_MBEDTLS_HAVE_TIME_DATE=n`), so an
+    **Check certificate dates.** By default ESP-IDF doesn't check a
+    certificate's validity dates (`CONFIG_MBEDTLS_HAVE_TIME_DATE=n`), so an
     expired certificate from a trusted CA is accepted. To check them, enable
-    `CONFIG_MBEDTLS_HAVE_TIME_DATE` and set the clock (e.g. over SNTP) before
-    connecting. Without a set clock, every certificate then looks not yet
-    valid.
+    `CONFIG_MBEDTLS_HAVE_TIME_DATE` and set the clock (e.g. over SNTP, with
+    `esp_sntp`) before connecting. Without a set clock, every certificate
+    then looks not yet valid, and the connection fails. The ESPHome
+    component does both for you.
 
     **Record size.** `CONFIG_MBEDTLS_SSL_OUT_CONTENT_LEN` must be at least the
     TDS packet size (`params.packet_size`, 4096 by default, which is also

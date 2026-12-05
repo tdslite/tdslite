@@ -97,6 +97,31 @@ namespace tdsl { namespace detail {
         } callbacks;
 
     private:
+        // Closes the connection on destruction if the response had a fatal
+        // error (for network implementations with do_disconnect())
+        struct disconnect_if_session_ended {
+            explicit disconnect_if_session_ended(tds_context & c) noexcept : ctx(c) {}
+
+            ~disconnect_if_session_ended() noexcept {
+                if (ctx.flags.session_ended) {
+                    disconnect_of(static_cast<NetworkImplementation &>(ctx), 0);
+                }
+            }
+
+            disconnect_if_session_ended(const disconnect_if_session_ended &)             = delete;
+            disconnect_if_session_ended & operator=(const disconnect_if_session_ended &) = delete;
+            tds_context & ctx;
+        };
+
+        template <typename T>
+        static inline auto disconnect_of(T & n, int) noexcept
+            -> decltype(static_cast<void>(n.do_disconnect())) {
+            n.do_disconnect();
+        }
+
+        template <typename T>
+        static inline void disconnect_of(T &, long) noexcept {}
+
         template <typename T>
         static inline auto response_too_large_of(const T & n, int) noexcept
             -> decltype(n.is_response_too_large()) {
@@ -127,7 +152,11 @@ namespace tdsl { namespace detail {
             // 64-bit DONE row counts). Set after a login on a strict
             // connection, see uses_tds72_framing().
             bool tds72_framing : 1;
-            bool reserved : 3;
+            // The current response has a fatal error (severity 20+, e.g.
+            // the session was killed): the server closes the connection.
+            // Reset at the start of each response.
+            bool session_ended : 1;
+            bool reserved : 2;
         } flags = {};
 
     private:
@@ -205,6 +234,17 @@ namespace tdsl { namespace detail {
         // --------------------------------------------------------------------------------
 
         /**
+         * Whether the last response had a fatal error (severity 20 and
+         * above, e.g. the session was killed). The server ends the session
+         * and closes the connection after it, so tdslite closes it too.
+         */
+        inline bool is_session_ended() const noexcept {
+            return flags.session_ended;
+        }
+
+        // --------------------------------------------------------------------------------
+
+        /**
          * Whether the last response had an item (e.g. a row) larger than the
          * network buffer (see network_io_base::is_response_too_large()).
          * False for a network implementation that doesn't tell.
@@ -226,6 +266,9 @@ namespace tdsl { namespace detail {
             flags.response_error    = false;
             flags.stop_parsing      = false;
             flags.response_complete = false;
+            flags.session_ended     = false;
+            // The server closes the connection after a fatal error
+            const disconnect_if_session_ended guard{*this};
             return NetworkImplementation::do_receive_tds_pdu();
         }
 
@@ -607,6 +650,9 @@ namespace tdsl { namespace detail {
             TDSL_DEBUG_PRINT_U16_AS_MB(info_msg.proc_name);
             TDSL_DEBUG_PRINT("]\n");
 
+            if (info_msg.is_fatal()) {
+                flags.session_ended = true;
+            }
             callbacks.info(info_msg);
             return 0;
         }

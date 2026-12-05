@@ -260,6 +260,8 @@ namespace tdsl { namespace detail {
                 result.size_type                   = e_tds_data_size_type::var_precision;
                 result.length.variable.length_size = 2;
                 result.flags.has_precision         = {true};
+                // A NULL value is sent with a zero length byte
+                result.flags.zero_represents_null  = {true};
                 result.corresponding_varsize_type  = type;
                 break;
 

@@ -28,6 +28,11 @@ wifi:
   ssid: "<your Wi-Fi name>"
   password: "<your Wi-Fi password>"
 
+# The clock: with tls, the server certificate's validity dates are
+# checked against it
+time:
+  - platform: sntp
+
 logger:
 
 external_components:

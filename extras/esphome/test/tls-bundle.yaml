@@ -15,6 +15,10 @@ wifi:
   ssid: "<your Wi-Fi name>"
   password: "<your Wi-Fi password>"
 
+# The clock: the server certificate's validity dates are checked
+time:
+  - platform: sntp
+
 logger:
 
 external_components:

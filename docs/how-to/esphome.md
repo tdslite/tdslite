@@ -270,6 +270,15 @@ component then makes a TDS 8.0 *strict* connection: TLS first, before the
 login, with the server's certificate verified. There's no option to skip
 the verification.
 
+The certificate's validity dates are checked too, against the device's
+clock, so the configuration needs a time component to set it. The
+component doesn't connect until the clock is set:
+
+```yaml
+time:
+  - platform: sntp
+```
+
 For a server with a certificate from your own CA, give the CA's
 certificate:
 
