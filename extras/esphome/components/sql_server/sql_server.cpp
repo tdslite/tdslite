@@ -40,6 +40,9 @@ void SQLServerComponent::setup() {
         }
     };
     if (tls_) {
+        // The server certificate's validity dates are checked against
+        // the clock (CONFIG_MBEDTLS_HAVE_TIME_DATE): wait until it's set
+        settings_.wait_for_clock = true;
 #ifdef USE_SQL_SERVER_TLS
         // The options point into this component's strings, which live as
         // long as the worker

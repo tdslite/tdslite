@@ -38,6 +38,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <ctime>
 #include <deque>
 #include <functional>
 #include <mutex>
@@ -240,7 +241,13 @@ struct sql_settings {
     uint32_t reconnect_max_ms = 60000;
     /// Longer text values of a result are cut to this many bytes
     size_t max_text_size = 255;
+    /// Don't connect before the clock is set (e.g. by SNTP): with TLS,
+    /// the server certificate's validity dates are checked against it
+    bool wait_for_clock = false;
 };
+
+/// A clock earlier than this hasn't been set (2024-01-01 UTC)
+constexpr time_t k_clock_set_after = 1704067200;
 
 /// Counters, for diagnostics
 struct sql_stats {
@@ -776,6 +783,17 @@ private:
     }
 
     bool connect() {
+        clock_wait_ = settings_.wait_for_clock && ::time(nullptr) < k_clock_set_after;
+        if (clock_wait_) {
+            const std::string why =
+                "waiting for the clock to be set (e.g. by SNTP): the server certificate's "
+                "validity dates are checked against it";
+            if (connect_error_ != why) {
+                connect_error_ = why;
+                log(log_level::warning, "Not connecting yet: " + why);
+            }
+            return false;
+        }
         driver_.network().set_socket_timeouts(settings_.connect_timeout_ms,
                                               settings_.io_timeout_ms);
         driver_.set_info_callback(&on_server_message, this);
@@ -1122,6 +1140,9 @@ private:
                     if (connect()) {
                         set_connected(true);
                         backoff = settings_.reconnect_min_ms;
+                    } else if (clock_wait_) {
+                        // Not a failed attempt: check the clock again soon
+                        next_connect = clock::now() + std::chrono::seconds{1};
                     } else {
                         next_connect = clock::now() + std::chrono::milliseconds{backoff};
                         backoff = backoff * 2 > settings_.reconnect_max_ms ? settings_.reconnect_max_ms
@@ -1193,12 +1214,8 @@ private:
                 log(log_level::error, result_.error);
             }
             if (result == outcome::connection_lost) {
-                // A failed read closes the socket. One that's still open
-                // has the rest of a response tdslite couldn't take: one
-                // larger than the network buffer. The server ran the
-                // request, and running it again would end the same way.
-                const bool too_large = driver_.network().is_connected();
-                // Close it now, with whatever is left unread
+                // tdslite has closed the connection already (a failed
+                // receive, a fatal server error); closing it again is harmless
                 driver_.network().do_disconnect();
                 set_connected(false);
                 {
@@ -1206,17 +1223,12 @@ private:
                     stats_.reconnects++;
                 }
                 next_connect = clock::now(); // reconnect at once
-                if (not too_large && request.resend_if_lost && ++attempts < max_attempts) {
+                if (request.resend_if_lost && ++attempts < max_attempts) {
                     log(log_level::warning, "Connection lost; reconnecting, to send the request again");
                     continue;
                 }
                 result_       = sql_result{};
-                result_.error = too_large
-                                    ? std::string{"Response too large for the 4 KB network buffer: "
-                                                  "a row of the result is longer than about 4 KB "
-                                                  "(the server ran the request). Select shorter "
-                                                  "values, e.g. LEFT(x, 1000)"}
-                                : request.resend_if_lost
+                result_.error = request.resend_if_lost
                                     ? "Connection lost " + std::to_string(max_attempts) +
                                           " times sending this request"
                                     : std::string{"Connection lost: the server may or may not have "
@@ -1291,6 +1303,8 @@ private:
     bool session_ended_  = false;
     sql_result result_;
     std::string connect_error_;
+    // The last connect() waited for the clock, rather than failing
+    bool clock_wait_ = false;
     tdsl::uint8_t net_buf_ [4096] = {};
     Driver driver_{net_buf_};
 };

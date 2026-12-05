@@ -102,6 +102,10 @@ esp32:
 ethernet:
   type: OPENETH
 
+# The clock: the server certificate's validity dates are checked
+time:
+  - platform: sntp
+
 logger:
   level: DEBUG
 

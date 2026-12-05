@@ -1656,7 +1656,7 @@ TEST(connect_host, host_filling_the_buffer_is_rejected) {
 namespace {
 
     constexpr tdsl::uint32_t k_recv_timeout_ms  = 30000;
-    constexpr tdsl::uint32_t k_poll_interval_ms = 300;
+    constexpr tdsl::uint32_t k_poll_interval_ms = 1;
     constexpr int k_errc_timeout                = -2;
 
     /**
@@ -2406,4 +2406,202 @@ TEST(not_logged_in, requests_after_failed_login_fail) {
     params.password    = "wrong";
     ASSERT_EQ(driver_t::e_driver_error_code::login_failed, driver.connect(params));
     expect_requests_fail_without_sending(driver, tx);
+}
+
+// --------------------------------------------------------------------------------
+// A fatal error (severity 20 and above, e.g. the session was killed) ends the
+// session: the server closes the connection after it. tdslite reports a
+// network error, and closes the connection too.
+// --------------------------------------------------------------------------------
+
+namespace {
+    /**
+     * ERROR token (0xAA) with the given number and class (severity)
+     */
+    inline byte_vec make_error_token(tdsl::uint32_t number, tdsl::uint8_t class_) {
+        byte_vec body{static_cast<tdsl::uint8_t>(number), static_cast<tdsl::uint8_t>(number >> 8),
+                      static_cast<tdsl::uint8_t>(number >> 16),
+                      static_cast<tdsl::uint8_t>(number >> 24),
+                      0x01,   // state
+                      class_, // class
+                      0x01,   0x00, 'x', 0x00, // message: "x"
+                      0x00,                    // server name
+                      0x00,                    // procedure name
+                      0x01,   0x00, 0x00, 0x00};
+        byte_vec token{0xAA, static_cast<tdsl::uint8_t>(body.size() & 0xFF),
+                       static_cast<tdsl::uint8_t>(body.size() >> 8)};
+        token.insert(token.end(), body.begin(), body.end());
+        return token;
+    }
+
+    // DONE with DONE_ERROR
+    inline byte_vec make_done_error_token() {
+        return byte_vec{0xFD, 0x02, 0x00, 0xC1, 0x00, 0x00, 0x00, 0x00, 0x00};
+    }
+} // namespace
+
+TEST(fatal_error, query_reports_network_error_and_closes_connection) {
+    for (const tdsl::uint8_t class_ : {tdsl::uint8_t{20}, tdsl::uint8_t{21}, tdsl::uint8_t{25}}) {
+        tdsl::uint8_t nbuf [512] = {0};
+        const auto response =
+            make_tds_packet(k_tabular_result, true,
+                            concat({make_error_token(596, class_), make_done_error_token()}));
+        e2e_tds_ctx_t tds_ctx{nbuf, concat({response, make_next_response()})};
+        e2e_cmd_ctx_t cmd_ctx{tds_ctx};
+
+        const auto r1 = cmd_ctx.execute_query(tdsl::string_view{"SELECT 1;"});
+        EXPECT_FALSE(static_cast<bool>(r1));
+        EXPECT_TRUE(r1.network_error) << "class " << int{class_};
+        EXPECT_TRUE(tds_ctx.client().stopped) << "class " << int{class_};
+    }
+}
+
+// An ordinary error (severity 16) keeps the connection
+TEST(fatal_error, ordinary_error_keeps_connection) {
+    tdsl::uint8_t nbuf [512] = {0};
+    const auto response      = make_tds_packet(
+        k_tabular_result, true, concat({make_error_token(8134, 16), make_done_error_token()}));
+    e2e_tds_ctx_t tds_ctx{nbuf, concat({response, make_next_response()})};
+    e2e_cmd_ctx_t cmd_ctx{tds_ctx};
+
+    const auto r1 = cmd_ctx.execute_query(tdsl::string_view{"SELECT 1/0;"});
+    EXPECT_FALSE(static_cast<bool>(r1));
+    EXPECT_FALSE(r1.network_error);
+    EXPECT_FALSE(tds_ctx.client().stopped);
+
+    row_collector rc;
+    const auto r2 =
+        cmd_ctx.execute_query(tdsl::string_view{"SELECT 0;"}, &row_collector::cb, &rc);
+    EXPECT_TRUE(static_cast<bool>(r2));
+    ASSERT_EQ(1u, rc.values.size());
+}
+
+TEST(fatal_error, rpc_reports_network_error) {
+    tdsl::uint8_t nbuf [512] = {0};
+    const auto response      = make_tds_packet(
+        k_tabular_result, true, concat({make_error_token(596, 21), make_done_error_token()}));
+    e2e_tds_ctx_t tds_ctx{nbuf, response};
+    e2e_cmd_ctx_t cmd_ctx{tds_ctx};
+
+    const auto r = cmd_ctx.execute_rpc(tdsl::string_view{"SELECT 1;"}, {});
+    ASSERT_FALSE(static_cast<bool>(r));
+    EXPECT_EQ(tdsl::detail::e_rpc_error_code::network_error, r.error());
+    EXPECT_TRUE(tds_ctx.client().stopped);
+}
+
+// --------------------------------------------------------------------------------
+// A NULL DECIMAL/NUMERIC value is reported as NULL
+// --------------------------------------------------------------------------------
+
+TEST(null_values, decimal_and_numeric_null) {
+    for (const tdsl::uint8_t type : {tdsl::uint8_t{0x6A}, tdsl::uint8_t{0x6C}}) {
+        const byte_vec colmetadata{0x81, 0x02, 0x00,                               // 2 columns
+                                   0x00, 0x00, 0x00, 0x00, type, 0x05, 0x0A, 0x02, // DECIMAL(10,2)
+                                   0x01, 'a', 0x00,                               // name "a"
+                                   0x00, 0x00, 0x00, 0x00, type, 0x05, 0x0A, 0x02, // DECIMAL(10,2)
+                                   0x01, 'b', 0x00};                              // name "b"
+        const byte_vec row{0xD1,
+                           0x00, // a: NULL
+                           0x05, 0x01, 0xE8, 0x03, 0x00, 0x00}; // b: +10.00
+        const auto tokens = concat({colmetadata, row, make_done_token(1)});
+
+        tdsl::uint8_t nbuf [512] = {0};
+        e2e_tds_ctx_t tds_ctx{nbuf, make_tds_packet(k_tabular_result, true, tokens)};
+        e2e_cmd_ctx_t cmd_ctx{tds_ctx};
+
+        struct seen_t {
+            int rows    = 0;
+            bool a_null = false, b_null = true;
+            tdsl::uint32_t b_size = 0;
+        } seen;
+        const auto r = cmd_ctx.execute_query(
+            tdsl::string_view{"SELECT a, b FROM t;"},
+            +[](void * u, const tdsl::tds_colmetadata_token &, const tdsl::tdsl_row & row) {
+                auto & s  = *static_cast<seen_t *>(u);
+                s.rows++;
+                s.a_null  = row [0].is_null();
+                s.b_null  = row [1].is_null();
+                s.b_size  = row [1].size_bytes();
+            },
+            &seen);
+        EXPECT_TRUE(static_cast<bool>(r)) << "type " << int{type};
+        EXPECT_EQ(1, seen.rows);
+        EXPECT_TRUE(seen.a_null) << "type " << int{type};
+        EXPECT_FALSE(seen.b_null);
+        EXPECT_EQ(5u, seen.b_size);
+    }
+}
+
+// --------------------------------------------------------------------------------
+// Calling the driver from one of its callbacks, while a request is running,
+// fails with `busy` instead of asserting. The running request is not affected.
+// --------------------------------------------------------------------------------
+
+namespace {
+    struct reentry_t {
+        driver_t * driver = nullptr;
+        byte_vec * tx     = nullptr;
+        std::vector<tdsl::int32_t> values;
+        int calls          = 0;
+        bool inner_busy    = false;
+        bool inner_bool    = true;
+        bool rpc_busy      = false;
+        bool connect_busy  = false;
+        size_t tx_before   = 0;
+        size_t tx_after    = 0;
+    };
+} // namespace
+
+TEST(reentrancy, requests_from_a_row_callback_fail_with_busy) {
+    const auto login_response = concat({make_loginack_token(), make_done_token()});
+    const auto stream         = concat({make_tds_packet(k_tabular_result, true, login_response),
+                                        make_tds_packet(k_tabular_result, true, make_int_result_set(3)),
+                                        make_next_response()});
+    tdsl::uint8_t nbuf [512]  = {0};
+    byte_vec tx;
+    driver_t driver{nbuf, stream, k_no_limit, k_no_limit, &tx};
+    driver_t::connection_parameters params;
+    params.server_name = "server";
+    params.user_name   = "user";
+    params.password    = "pass";
+    ASSERT_EQ(driver_t::e_driver_error_code::success, driver.connect(params));
+
+    reentry_t re;
+    re.driver     = &driver;
+    re.tx         = &tx;
+    const auto r1 = driver.execute_query(
+        "SELECT n FROM t;",
+        +[](void * u, const tdsl::tds_colmetadata_token &, const tdsl::tdsl_row & row) {
+            auto & s = *static_cast<reentry_t *>(u);
+            s.values.push_back(row [0].as<tdsl::int32_t>());
+            if (s.calls++ == 0) {
+                s.tx_before    = s.tx->size();
+                const auto q   = s.driver->execute_query("SELECT 2;");
+                s.inner_busy   = q.busy;
+                s.inner_bool   = static_cast<bool>(q);
+                const auto rp  = s.driver->execute_rpc(tdsl::string_view{"SELECT 2;"});
+                s.rpc_busy     = not rp && rp.error() == tdsl::detail::e_rpc_error_code::busy;
+                driver_t::connection_parameters p;
+                p.server_name  = "server";
+                s.connect_busy = s.driver->connect(p) == driver_t::e_driver_error_code::busy;
+                s.tx_after     = s.tx->size();
+            }
+        },
+        &re);
+    EXPECT_TRUE(re.inner_busy);
+    EXPECT_FALSE(re.inner_bool);
+    EXPECT_TRUE(re.rpc_busy);
+    EXPECT_TRUE(re.connect_busy);
+    EXPECT_EQ(re.tx_before, re.tx_after) << "a nested request was sent";
+
+    // The running query was not affected
+    EXPECT_TRUE(static_cast<bool>(r1));
+    EXPECT_EQ((std::vector<tdsl::int32_t>{0, 1, 2}), re.values);
+
+    // ... and the driver works afterwards
+    row_collector rc;
+    const auto r2 = driver.execute_query("SELECT 0;", &row_collector::cb, &rc);
+    EXPECT_TRUE(static_cast<bool>(r2));
+    EXPECT_FALSE(r2.busy);
+    ASSERT_EQ(1u, rc.values.size());
 }

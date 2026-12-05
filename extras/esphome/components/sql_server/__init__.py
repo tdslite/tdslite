@@ -23,6 +23,7 @@ from esphome.const import (
     PLATFORM_HOST,
 )
 from esphome.core import CORE, Lambda
+import esphome.final_validate as fv
 from esphome.helpers import cpp_string_escape
 
 CODEOWNERS = ["@mustafakemalgilor"]
@@ -132,6 +133,23 @@ def _validate_tls_platform(config):
     return config
 
 
+def _final_validate_clock(config):
+    # With tls, the server certificate's validity dates are checked, which
+    # needs the device's clock: a time component must set it
+    entries = config if isinstance(config, list) else [config]
+    if any(CONF_TLS in c for c in entries) and "time" not in fv.full_config.get():
+        raise cv.Invalid(
+            "tls checks the server certificate's validity dates, against the "
+            "device's clock: add a time component to set it, e.g.\n"
+            "time:\n  - platform: sntp",
+            [CONF_TLS],
+        )
+    return config
+
+
+FINAL_VALIDATE_SCHEMA = _final_validate_clock
+
+
 CONFIG_SCHEMA = cv.All(
     cv.Schema(
         {
@@ -173,6 +191,10 @@ async def to_code(config):
         # It requires esp-tls, which ESPHome leaves out unless asked.
         esp32.add_idf_component(name="tdslite", path=root.as_posix())
         esp32.request_tls()
+        if CONF_TLS in config:
+            # Check the validity dates of the server's certificate (off in
+            # ESP-IDF's defaults). The worker waits for the clock to be set.
+            esp32.add_idf_sdkconfig_option("CONFIG_MBEDTLS_HAVE_TIME_DATE", True)
     else:
         cg.add_build_flag(f"-I{(root / 'src').as_posix()}")
 

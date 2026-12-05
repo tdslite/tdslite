@@ -49,6 +49,16 @@ namespace tdsl {
         inline auto is_info() const noexcept -> bool {
             return !is_error();
         }
+
+        // --------------------------------------------------------------------------------
+
+        /**
+         * Check whether the error is fatal: severity 20 and above (e.g. the
+         * session was killed). SQL Server closes the connection after it.
+         */
+        inline auto is_fatal() const noexcept -> bool {
+            return class_ >= 20;
+        }
     };
 } // namespace tdsl
 

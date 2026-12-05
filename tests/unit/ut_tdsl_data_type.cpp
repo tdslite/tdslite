@@ -87,7 +87,8 @@ TEST_P(dtype_var_precision_len_fixture, props) {
     EXPECT_FALSE(prop.flags.has_table_name);
     EXPECT_FALSE(prop.flags.has_textptr);
     EXPECT_FALSE(prop.flags.maxlen_represents_null);
-    EXPECT_FALSE(prop.flags.zero_represents_null);
+    // A NULL DECIMAL/NUMERIC has a zero length byte
+    EXPECT_TRUE(prop.flags.zero_represents_null);
 }
 
 // --------------------------------------------------------------------------------

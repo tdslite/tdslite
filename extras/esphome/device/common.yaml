@@ -25,6 +25,10 @@ wifi:
 ota:
   - platform: esphome
 
+# The clock: TLS checks the server certificate's validity dates
+time:
+  - platform: sntp
+
 logger:
   level: DEBUG
 

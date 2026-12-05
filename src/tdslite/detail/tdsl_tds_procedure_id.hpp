@@ -71,6 +71,10 @@ namespace tdsl { namespace detail {
         // request (running it again would end the same way). The
         // connection is closed: reconnect.
         response_too_large = 7,
+        // The driver was called from one of its own callbacks (e.g. the
+        // row callback), while another request is running. Nothing is
+        // sent; the running request is not affected.
+        busy = 8,
     };
 }} // namespace tdsl::detail
 

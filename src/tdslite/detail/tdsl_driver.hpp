@@ -49,7 +49,10 @@ namespace tdsl { namespace detail {
             login_failed,
             connection_param_server_name_empty,
             connection_param_packet_size_invalid,
-            connection_param_retry_invalid
+            connection_param_retry_invalid,
+            // Called from one of the driver's callbacks (e.g. the row
+            // callback), while a request is running. Nothing is done.
+            busy
         };
 
         // --------------------------------------------------------------------------------
@@ -136,6 +139,13 @@ namespace tdsl { namespace detail {
         inline auto connect(const connection_parameters_base<T> & p) noexcept
             -> e_driver_error_code {
 
+            if (busy) {
+                // Called from a callback: the running request uses the
+                // connection and the network buffer
+                return e_driver_error_code::busy;
+            }
+            const busy_scope scope{busy};
+
             // Validate the parameters first
             auto pvr = p.validate();
             if (not(e_driver_error_code::success == pvr)) {
@@ -213,12 +223,19 @@ namespace tdsl { namespace detail {
             sql_command_row_callback row_callback = +[](void *, const tds_colmetadata_token &,
                                                         const tdsl_row &) -> void {},
             void * uptr                           = nullptr) noexcept -> sql_command_query_result {
+            if (busy) {
+                // Called from a callback, while another request is running
+                sql_command_query_result r{};
+                r.busy = true;
+                return r;
+            }
             if (not tds_ctx.is_authenticated()) {
                 // Not logged in (e.g. connect() failed): nothing to send to
                 sql_command_query_result r{};
                 r.network_error = true;
                 return r;
             }
+            const busy_scope scope{busy};
             return sql_command_type{tds_ctx, command_options}.execute_query(command, row_callback,
                                                                             uptr);
         }
@@ -328,10 +345,15 @@ namespace tdsl { namespace detail {
             sql_command_row_callback row_callback = +[](void *, const tds_colmetadata_token &,
                                                         const tdsl_row &) -> void {},
             void * rcb_uptr                       = nullptr) noexcept {
+            if (busy) {
+                // Called from a callback, while another request is running
+                return tdsl::unexpected(e_rpc_error_code::busy);
+            }
             if (not tds_ctx.is_authenticated()) {
                 // Not logged in (e.g. connect() failed): nothing to send to
                 return tdsl::unexpected(e_rpc_error_code::network_error);
             }
+            const busy_scope scope{busy};
             return sql_command_type{tds_ctx, command_options}.execute_rpc(command, params, mode,
                                                                           row_callback, rcb_uptr);
         }
@@ -364,6 +386,22 @@ namespace tdsl { namespace detail {
          * operations are routed through this object.
          */
         tds_context_type tds_ctx;
+
+        // A request (or connect()) is running: set while the callbacks run
+        bool busy = {false};
+
+        // Sets `busy` for its lifetime
+        struct busy_scope {
+            explicit busy_scope(bool & b) noexcept : flag(b) {
+                flag = true;
+            }
+            ~busy_scope() noexcept {
+                flag = false;
+            }
+            busy_scope(const busy_scope &)             = delete;
+            busy_scope & operator=(const busy_scope &) = delete;
+            bool & flag;
+        };
 
         /**
          * Command options

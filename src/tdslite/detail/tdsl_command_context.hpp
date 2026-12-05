@@ -104,8 +104,16 @@ namespace tdsl { namespace detail {
              */
             bool response_too_large            = {false};
 
+            /**
+             * The driver was called from one of its own callbacks (e.g.
+             * the row callback), while another request is running. Nothing
+             * is sent; the running request is not affected.
+             */
+            bool busy                          = {false};
+
             inline explicit operator bool() const noexcept {
-                return !(request_too_large || response_error || network_error || status.error() ||
+                return !(request_too_large || response_error || network_error || busy ||
+                         status.error() ||
                          status.srverror());
             }
         };
@@ -226,8 +234,11 @@ namespace tdsl { namespace detail {
             qstate.result.response_error = tds_ctx.has_response_error();
             // A response that ends prematurely (and could be parsed so far)
             // means the connection is lost.
+            // A response that ends prematurely (and could be parsed so far),
+            // or a fatal error, means the connection is lost.
             qstate.result.network_error =
-                not qstate.result.response_error && not tds_ctx.is_response_complete();
+                (not qstate.result.response_error && not tds_ctx.is_response_complete()) ||
+                tds_ctx.is_session_ended();
             qstate.result.response_too_large = tds_ctx.is_response_too_large();
 
             // The state will be updated upon receiving the response
@@ -456,6 +467,10 @@ namespace tdsl { namespace detail {
                 return tdsl::unexpected(e_rpc_error_code::invalid_response);
             }
             if (not tds_ctx.is_response_complete()) {
+                return tdsl::unexpected(e_rpc_error_code::network_error);
+            }
+            if (tds_ctx.is_session_ended()) {
+                // A fatal error: the server ended the session
                 return tdsl::unexpected(e_rpc_error_code::network_error);
             }
             if (qstate.result.status.error() || qstate.result.status.srverror()) {

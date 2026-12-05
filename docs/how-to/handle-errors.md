@@ -100,8 +100,10 @@ void loop() {
 }
 ```
 
-`connect` itself retries `params.conn_retry_count` times, waiting
-`params.conn_retry_delay_ms` between attempts.
+`connect` itself makes `params.conn_retry_count` attempts, waiting
+`params.conn_retry_delay_ms` between them. It blocks the whole time: with
+the defaults and an unreachable server, that can be minutes. See
+[how long `connect` blocks](../reference/connection-parameters.md#how-long-connect-blocks).
 
 ## Related
 
