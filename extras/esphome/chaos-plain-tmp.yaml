@@ -1,0 +1,12 @@
+substitutions:
+  chaos_kind: plain
+packages:
+  base: !include device-chaos-tmp.yaml
+sql_server:
+  - id: db
+    host: ${sql_host}
+    port: 14410
+    username: sa
+    password: !secret sql_password
+    database: tempdb
+    app_name: chaos-component

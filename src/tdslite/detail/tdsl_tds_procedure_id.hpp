@@ -49,8 +49,9 @@ namespace tdsl { namespace detail {
     enum class e_rpc_error_code : tdsl::uint8_t
     {
         invalid_mode      = 1,
-        // The request does not fit into the network buffer.
-        // Nothing is sent to the server.
+        // The request does not fit into the network buffer, or its
+        // command or parameter declarations are longer than 4000
+        // characters. Nothing is sent to the server.
         request_too_large = 2,
         // The response could not be processed completely (e.g. it
         // contained malformed data or an unsupported column type,

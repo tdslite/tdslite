@@ -1,0 +1,45 @@
+# Chaos torture (test-only, temporary): tdslite through chaos.py's damaging
+# ports, from a thread of its own, plus the sql_server component on the
+# "mix" port. Set -s chaos_tls true|false.
+substitutions:
+  title: "chaos"
+  sql_host: 192.168.35.35
+  pw: !secret sql_password
+  tls_ca: ""
+
+packages:
+  common: !include device/common.yaml
+
+esphome:
+  name: ${device_name}
+  includes:
+    - device/device_test.h
+    - chaos_ca_tmp.h
+    - chaos_esp32_tmp.h
+  on_boot:
+    - priority: -100
+      then:
+        - wait_until: wifi.connected
+        - delay: 5s
+        - lambda: |-
+            dt::set_phase("chaos ${chaos_kind}");
+            #ifdef USE_SQL_SERVER_TLS
+            chaos::start_tls("${sql_host}", R"PW(${pw})PW", R"PEM(${tls_ca})PEM");
+            #else
+            chaos::start_plain("${sql_host}", R"PW(${pw})PW");
+            #endif
+
+interval:
+  - interval: 3s
+    then:
+      - sql_server.execute:
+          id: db
+          query: "SELECT CAST(42 AS INT)"
+          parameters: []
+
+sensor:
+  - platform: sql_server
+    sql_server_id: db
+    name: "objects"
+    query: "SELECT COUNT(*) FROM sys.objects"
+    update_interval: 10s
