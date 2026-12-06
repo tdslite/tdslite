@@ -62,6 +62,7 @@ add_subdirectory(src)
 add_subdirectory(src/tdslite-net/asio)
 add_subdirectory(tests/unit)
 add_subdirectory(tests/integration)
+add_subdirectory(tests/conformance)
 add_subdirectory(tests/cxxcompat)
 add_subdirectory(examples/minimal-sql-shell)
 
