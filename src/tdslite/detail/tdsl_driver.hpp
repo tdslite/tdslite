@@ -319,7 +319,8 @@ namespace tdsl { namespace detail {
          *          value is invalid
          * @returns execute_rpc_result::unexpected(e_rpc_error_code::request_too_large) if the
          *          request does not fit into the network buffer, less the 8 bytes
-         *          kept for the packet header (not executed)
+         *          kept for the packet header, or @p command or the parameter
+         *          declarations are longer than 4000 characters (not executed)
          * @returns execute_rpc_result::unexpected(e_rpc_error_code::invalid_response) if the
          *          response could not be processed completely
          * @returns execute_rpc_result::unexpected(e_rpc_error_code::server_error) if the

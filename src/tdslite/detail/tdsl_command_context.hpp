@@ -342,7 +342,7 @@ namespace tdsl { namespace detail {
                 tds_ctx.write(tdsl::uint8_t{0}); // name len
                 tds_ctx.write(tdsl::uint8_t{0}); // status flags
                 tds_ctx.write(static_cast<tdsl::uint8_t>(e_tds_data_type::NVARCHARTYPE)); // type
-                tds_ctx.write(tdsl::uint16_t{8000});                                      // maxlen
+                tds_ctx.write(tdsl::uint16_t{k_max_nvarchar_bytes});                      // maxlen
                 tds_ctx.write(tdsl::uint8_t{0});  // collation
                 tds_ctx.write(tdsl::uint32_t{0}); // collation
 
@@ -367,6 +367,15 @@ namespace tdsl { namespace detail {
                         break;
                     }
                     cw.write(",");
+                }
+
+                // The declarations are sent as NVARCHAR(4000) too. Sizing them
+                // up front would take a second pass over the parameters (and
+                // more flash), so drop the request now if they're too long.
+                // (Longer ones used to be sent, and rejected by the server.)
+                if (cw.get() > k_max_nvarchar_bytes) {
+                    tds_ctx.discard_tx();
+                    return tdsl::unexpected(e_rpc_error_code::request_too_large);
                 }
 
                 // Write parameter declaration string length (in bytes)

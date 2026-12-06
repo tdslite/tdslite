@@ -53,6 +53,11 @@ namespace {
 
         inline void do_send(void) noexcept {}
 
+        // Drop the message being built (network_io_base::discard_tx())
+        inline void discard_tx() noexcept {
+            send_buffer.clear();
+        }
+
         inline tdsl::detail::e_send_status
         do_send_tds_pdu(tdsl::detail::e_tds_message_type) noexcept {
             return tdsl::detail::e_send_status::success;
@@ -376,6 +381,47 @@ TEST_F(rpc_param_fixture, command_longer_than_4000_chars_is_rejected) {
     ASSERT_FALSE(static_cast<bool>(r));
     EXPECT_EQ(tdsl::detail::e_rpc_error_code::request_too_large, r.error());
     EXPECT_TRUE(tds_ctx.send_buffer.empty());
+}
+
+// The parameter declarations ("@p0 INT,@p1 INT,...") are sent as
+// NVARCHAR(4000) too. Longer ones used to be sent anyway, and the server
+// rejected the request (error 8016, the RPC stream is incorrect).
+TEST_F(rpc_param_fixture, parameter_declarations_longer_than_4000_chars_are_rejected) {
+    // The most INT parameters whose declarations fit in 4000 characters
+    std::string decls;
+    std::size_t fit = 0;
+    for (;; fit++) {
+        const std::string next = (fit ? "," : "") + std::string{"@p"} + std::to_string(fit) + " INT";
+        if (decls.size() + next.size() > 4000) {
+            break;
+        }
+        decls += next;
+    }
+
+    std::vector<tdsl::detail::sql_parameter_int> ints(fit + 1);
+    std::vector<tdsl::detail::sql_parameter_binding> params;
+    for (auto & i : ints) {
+        params.push_back(i);
+    }
+
+    {
+        const auto r = command_ctx.execute_rpc(
+            tdsl::string_view{"SELECT 1"},
+            tdsl::span<tdsl::detail::sql_parameter_binding>{params.data(), fit});
+        // Sent (the mock gives no response, so it can't succeed)
+        EXPECT_TRUE(r || r.error() != tdsl::detail::e_rpc_error_code::request_too_large);
+        EXPECT_TRUE(request_contains(tds_ctx.send_buffer, decls));
+    }
+
+    tds_ctx.send_buffer.clear();
+    {
+        const auto r = command_ctx.execute_rpc(
+            tdsl::string_view{"SELECT 1"},
+            tdsl::span<tdsl::detail::sql_parameter_binding>{params.data(), fit + 1});
+        ASSERT_FALSE(static_cast<bool>(r));
+        EXPECT_EQ(tdsl::detail::e_rpc_error_code::request_too_large, r.error());
+        EXPECT_TRUE(tds_ctx.send_buffer.empty());
+    }
 }
 
 // --------------------------------------------------------------------------------

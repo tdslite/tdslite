@@ -51,7 +51,7 @@ returned. Otherwise `error()` is a `tdsl::detail::e_rpc_error_code`:
 | Value | Meaning |
 |---|---|
 | `invalid_mode` | The mode isn't supported. Only `tdsl::rpc_mode::executesql` is |
-| `request_too_large` | The request doesn't fit into the network buffer. Nothing was sent |
+| `request_too_large` | The request doesn't fit into the network buffer, or its query text or parameter declarations are longer than 4000 characters (see [Limits](limits.md)). Nothing was sent |
 | `invalid_response` | The response couldn't be processed completely |
 | `server_error` | SQL Server reported an error. Its message went to the info callback. Not reported for some errors inside stored procedures; see [Call a stored procedure](../how-to/stored-procedures.md#detect-errors-inside-the-procedure) |
 | `network_error` | Sending or receiving failed, or SQL Server ended the session with a fatal error (severity 20 or above), and the connection is closed; or the driver isn't logged in. Reconnect |
