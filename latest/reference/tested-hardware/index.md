@@ -30,9 +30,9 @@ and runs a test firmware on a simulated Arduino Uno and in QEMU for ESP32.
 
 The [`sql_server` component](https://tdslite.github.io/tdslite/latest/how-to/esphome/index.md) has run on:
 
-| Board                                    | Frameworks       | Checked                                                                                                       |
-| ---------------------------------------- | ---------------- | ------------------------------------------------------------------------------------------------------------- |
-| ESP32-D0WDQ6 (rev. 1), 4 MB flash, Wi-Fi | ESP-IDF, Arduino | Every claim of the guide, its examples, TLS against SQL Server 2025, limits, stress and an 8-minute soak test |
+| Board                                                 | Frameworks       | Checked                                                                                                                                                                                                                                                                          |
+| ----------------------------------------------------- | ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ESP32-D0WDQ6 (rev. 1), 4 MB flash, Wi-Fi (two boards) | ESP-IDF, Arduino | Every claim of the guide, its examples, TLS against SQL Server 2025 (expired and not yet valid certificates rejected), limits, stress, and a 45-minute soak test: 26,984 inserts while the server killed the session 60 times, at most one request lost per kill, no heap growth |
 
 The on-device tests are in [`extras/esphome`](https://github.com/tdslite/tdslite/tree/main/extras/esphome#on-real-hardware).
 

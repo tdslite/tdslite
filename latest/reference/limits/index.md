@@ -2,12 +2,13 @@
 
 ## Queries
 
-| Limit                            | Value                                                                |
-| -------------------------------- | -------------------------------------------------------------------- |
-| Longest `execute_query` text     | (network buffer size − 8) / 2 characters. 380 with a 768-byte buffer |
-| ... on a TLS connection          | 11 characters fewer (a 22-byte header)                               |
-| Longest `execute_rpc` query text | 4000 characters, and the request must fit into the network buffer    |
-| Query that doesn't fit           | Not sent; the result reports `request_too_large`                     |
+| Limit                                        | Value                                                                                                                                      |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| Longest `execute_query` text                 | (network buffer size − 8) / 2 characters. 380 with a 768-byte buffer                                                                       |
+| ... on a TLS connection                      | 11 characters fewer (a 22-byte header)                                                                                                     |
+| Longest `execute_rpc` query text             | 4000 characters, and the request must fit into the network buffer                                                                          |
+| Longest `execute_rpc` parameter declarations | 4000 characters. tdslite declares each parameter as `@p0 INT`, `@p1 VARCHAR(30)` and so on, joined with commas: about 400 `INT` parameters |
+| Query that doesn't fit                       | Not sent; the result reports `request_too_large`                                                                                           |
 
 Queries are sent as UTF-16, so every character takes two bytes. 8 bytes of the buffer are kept for the packet header.
 

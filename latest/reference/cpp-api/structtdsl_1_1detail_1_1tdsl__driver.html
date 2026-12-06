@@ -858,7 +858,7 @@ template&lt;typename T , traits::enable_when::same_any_of&lt; T, <a class="el" h
 <p>The result set returned by query <code>command</code> can be read by providing a row callback function</p>
 <dl class="section return"><dt>Returns</dt><dd>execute_rpc_result::unexpected(e_rpc_error_code::invalid_mode) if <code>mode</code> value is invalid </dd>
 <dd>
-execute_rpc_result::unexpected(e_rpc_error_code::request_too_large) if the request does not fit into the network buffer, less the 8 bytes kept for the packet header (not executed) </dd>
+execute_rpc_result::unexpected(e_rpc_error_code::request_too_large) if the request does not fit into the network buffer, less the 8 bytes kept for the packet header, or <code>command</code> or the parameter declarations are longer than 4000 characters (not executed) </dd>
 <dd>
 execute_rpc_result::unexpected(e_rpc_error_code::invalid_response) if the response could not be processed completely </dd>
 <dd>

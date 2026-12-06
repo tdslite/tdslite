@@ -5086,7 +5086,7 @@ When the result is `false` and none of the flags is set, SQL Server reported an 
 | Value                | Meaning                                                                                                                                                                                                                                                          |
 | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `invalid_mode`       | The mode isn't supported. Only `tdsl::rpc_mode::executesql` is                                                                                                                                                                                                   |
-| `request_too_large`  | The request doesn't fit into the network buffer. Nothing was sent                                                                                                                                                                                                |
+| `request_too_large`  | The request doesn't fit into the network buffer, or its query text or parameter declarations are longer than 4000 characters (see [Limits](https://tdslite.github.io/tdslite/latest/reference/limits/index.md)). Nothing was sent                                |
 | `invalid_response`   | The response couldn't be processed completely                                                                                                                                                                                                                    |
 | `server_error`       | SQL Server reported an error. Its message went to the info callback. Not reported for some errors inside stored procedures; see [Call a stored procedure](https://tdslite.github.io/tdslite/latest/how-to/stored-procedures/#detect-errors-inside-the-procedure) |
 | `network_error`      | Sending or receiving failed, or SQL Server ended the session with a fatal error (severity 20 or above), and the connection is closed; or the driver isn't logged in. Reconnect                                                                                   |
@@ -5253,12 +5253,13 @@ Compiled libraries, built by tdslite's CMake project: link with `tdslite.net.asi
 
 ## Queries
 
-| Limit                            | Value                                                                |
-| -------------------------------- | -------------------------------------------------------------------- |
-| Longest `execute_query` text     | (network buffer size − 8) / 2 characters. 380 with a 768-byte buffer |
-| ... on a TLS connection          | 11 characters fewer (a 22-byte header)                               |
-| Longest `execute_rpc` query text | 4000 characters, and the request must fit into the network buffer    |
-| Query that doesn't fit           | Not sent; the result reports `request_too_large`                     |
+| Limit                                        | Value                                                                                                                                      |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| Longest `execute_query` text                 | (network buffer size − 8) / 2 characters. 380 with a 768-byte buffer                                                                       |
+| ... on a TLS connection                      | 11 characters fewer (a 22-byte header)                                                                                                     |
+| Longest `execute_rpc` query text             | 4000 characters, and the request must fit into the network buffer                                                                          |
+| Longest `execute_rpc` parameter declarations | 4000 characters. tdslite declares each parameter as `@p0 INT`, `@p1 VARCHAR(30)` and so on, joined with commas: about 400 `INT` parameters |
+| Query that doesn't fit                       | Not sent; the result reports `request_too_large`                                                                                           |
 
 Queries are sent as UTF-16, so every character takes two bytes. 8 bytes of the buffer are kept for the packet header.
 
@@ -5413,9 +5414,9 @@ and runs a test firmware on a simulated Arduino Uno and in QEMU for ESP32.
 
 The [`sql_server` component](https://tdslite.github.io/tdslite/latest/how-to/esphome/index.md) has run on:
 
-| Board                                    | Frameworks       | Checked                                                                                                       |
-| ---------------------------------------- | ---------------- | ------------------------------------------------------------------------------------------------------------- |
-| ESP32-D0WDQ6 (rev. 1), 4 MB flash, Wi-Fi | ESP-IDF, Arduino | Every claim of the guide, its examples, TLS against SQL Server 2025, limits, stress and an 8-minute soak test |
+| Board                                                 | Frameworks       | Checked                                                                                                                                                                                                                                                                          |
+| ----------------------------------------------------- | ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ESP32-D0WDQ6 (rev. 1), 4 MB flash, Wi-Fi (two boards) | ESP-IDF, Arduino | Every claim of the guide, its examples, TLS against SQL Server 2025 (expired and not yet valid certificates rejected), limits, stress, and a 45-minute soak test: 26,984 inserts while the server killed the session 60 times, at most one request lost per kill, no heap growth |
 
 The on-device tests are in [`extras/esphome`](https://github.com/tdslite/tdslite/tree/main/extras/esphome#on-real-hardware).
 
